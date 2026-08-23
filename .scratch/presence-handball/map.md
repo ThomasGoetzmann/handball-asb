@@ -18,7 +18,7 @@ Un spec technique complet — architecture, modèle de données, écrans par rô
 
 ## Decisions so far
 
-_(aucune pour l'instant — le cadrage initial du scope/destination est capturé dans [CONTEXT.md](../../CONTEXT.md) et ci-dessus, pas ici)_
+- [Recherche : options de stack technique et d'hébergement (<2€/mois)](issues/01-recherche-stack-hebergement.md) : deux options viables sous 2€/mois (Blazor WASM+Azure vs Next.js/SvelteKit+Supabase) ; recommandation Blazor WASM + Azure Static Web Apps/Functions pour le coût nul fiable et l'absence de montée en compétence — reste à trancher formellement dans le ticket "Décider la stack technique".
 
 ## Not yet specified
 
