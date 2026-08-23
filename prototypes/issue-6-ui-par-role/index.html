@@ -42,15 +42,24 @@
 
   /* --- cadre "téléphone" réutilisé par variantes A et C --- */
   .phone{
-    width:360px; margin:0 auto; background:#fff; border:2px solid #222; border-radius:28px;
-    box-shadow:0 6px 18px rgba(0,0,0,.15); overflow:hidden; position:relative;
+    /* pas d'overflow:hidden ici : ça rognait le menu ⚙ contre le coin arrondi (voir .phone-tabs
+       pour le seul endroit où le rognage est encore nécessaire). */
+    /* Mobile = usage principal ; sur PC, la même disposition s'élargit un peu (jusqu'à 480px)
+       plutôt que de basculer vers une toute autre mise en page (cf. variante B, écartée). */
+    width:100%; max-width:480px; margin:0 auto; background:#fff; border:2px solid #222; border-radius:28px;
+    box-shadow:0 6px 18px rgba(0,0,0,.15); position:relative;
   }
   .phone .notch{
     width:14px;height:14px;border-radius:50%;background:#7bc96f;margin:8px auto 0;
   }
-  .phone-body{padding:10px 10px 0;min-height:520px;}
+  .phone-body{padding:10px 10px 0; height:560px; display:flex; flex-direction:column;}
+  /* liste centrale scrollable ; l'en-tête (topline / onglets admin) ne défile pas avec elle */
+  .card-list{flex:1; min-height:0; overflow-y:auto; padding-right:4px;}
+  .prefs-row{display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;}
+  .prefs-row button.back{border:none; background:transparent; font-size:14px; cursor:pointer;}
+  .prefs-label{font-size:13px; color:var(--muted); margin-bottom:6px;}
   .phone-tabs{
-    display:flex; border-top:1px solid var(--line); margin-top:10px;
+    display:flex; border-top:1px solid var(--line); margin-top:10px; border-radius:0 0 26px 26px; overflow:hidden;
   }
   .phone-tabs button{
     flex:1; padding:12px 0; border:none; background:#fff; font-size:14px; cursor:pointer;
@@ -58,9 +67,12 @@
   .phone-tabs button.active{font-weight:700; border-top:2px solid var(--accent); margin-top:-1px;}
 
   .topline{
-    display:flex; align-items:center; justify-content:space-between; padding:6px 6px 10px;
+    display:flex; align-items:center; justify-content:space-between; gap:6px; padding:6px 6px 10px;
     font-size:13px; color:var(--muted); border-bottom:1px solid var(--line); margin-bottom:8px;
   }
+  /* deux groupes, chacun un seul enfant flex de .topline : évite que justify-content:space-between
+     n'écarte le rôle et l'icône ⚙ l'un de l'autre. */
+  .topline-left, .topline-right{display:flex; align-items:center; gap:6px;}
   .role-pill{
     display:inline-flex; border:1px solid var(--line); border-radius:20px; overflow:hidden;
   }
@@ -71,6 +83,18 @@
     padding:4px 10px; font-size:12px; cursor:pointer;
   }
   .admin-switch button.active{background:var(--accent); color:#fff;}
+  .settings-menu{
+    position:absolute; right:0; top:calc(100% + 6px); background:#fff; border:1px solid var(--line);
+    border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,.15); min-width:170px; z-index:20; overflow:hidden;
+  }
+  .settings-menu button{
+    display:block; width:100%; text-align:left; border:none; background:#fff; padding:9px 12px;
+    font-size:13px; cursor:pointer; border-radius:0;
+  }
+  .settings-menu button:hover:not(:disabled){background:#f2f2f2;}
+  .settings-menu button:disabled{color:#aaa; cursor:default;}
+  .responded-row{display:flex; align-items:center; gap:8px; margin-top:8px; font-size:13px;}
+  .responded-row button{border:1px solid var(--line); background:#fafafa; border-radius:8px; width:28px; height:28px; cursor:pointer;}
 
   /* --- carte Rdv (variante A, sketch de l'utilisateur) --- */
   .card{
@@ -79,6 +103,8 @@
   .card.muted{opacity:.55;}
   .card .when{font-weight:700; font-size:14px;}
   .card .where{font-size:12px; color:var(--muted); margin-top:2px;}
+  .card .where a{color:var(--muted); text-decoration:underline;}
+  .summary-line{margin-top:8px; font-size:12px;}
   .card .chevron{
     float:right; border:1px solid #999; border-radius:6px; width:22px; height:22px; text-align:center;
     line-height:20px; cursor:pointer; font-size:12px; background:#fafafa;
@@ -181,8 +207,10 @@ const CURRENT_USER = {
   adhesions: [
     { team: "SM1", role: "Joueur" },
     { team: "SM1", role: "Entraîneur" },
+    { team: "SM2", role: "Joueur" }, // pour démontrer le filtre Tous/SM1/SM2 (cf. renfort, voir README)
   ],
 };
+function myTeams(){ return [...new Set(CURRENT_USER.adhesions.map(a=>a.team))]; }
 
 const PRESENT_NAMES = ["Anthony","Thomas","Julien","Mathieu","Kevin","Nicolas","Damien","Florian","Loïc","Benoît","Guillaume","Simon"];
 const ABSENT_NAMES  = ["Valentin","Romain","Alexandre","Yannick","Cédric"];
@@ -197,20 +225,32 @@ function reponses(present, absent, unknown){
 }
 
 // Rdv = Entraînement ou Match déjà daté. "tbc" = Match sans date fixée (pas encore un Rdv).
+// Entraînements : créneau récurrent partagé par toutes les Équipes du Club — mardi et jeudi,
+// 20h00-22h00 (précisé par Thomas en réagissant au prototype).
+// monthsAhead : simule l'écart à aujourd'hui pour pouvoir démontrer la préférence d'horizon
+// d'affichage (1 mois / 3 mois / saison) sans avoir à parser de vraies dates dans ce prototype.
+// order : ordre chronologique explicite (même limite : pas de vraies Date dans ce prototype) —
+// c'est lui qui pilote le tri à l'affichage, pas l'ordre de déclaration ci-dessous.
 const RDVS = {
   SM1: [
-    { id:"e1", team:"SM1", kind:"entrainement", when:"Mardi 25 Août, 20h30", where:"Gymnase, Betschdorf",
-      title:"Entraînement", reponses: reponses(10,2,13), defaultOpen:true },
+    { id:"e1", team:"SM1", kind:"entrainement", when:"Mardi 25 Août, 20h00 – 22h00", where:"Gymnase, Betschdorf",
+      title:"Entraînement", reponses: reponses(10,2,13), defaultOpen:false, monthsAhead:0, order:1 },
+    { id:"e1b", team:"SM1", kind:"entrainement", when:"Jeudi 27 Août, 20h00 – 22h00", where:"Gymnase, Betschdorf",
+      title:"Entraînement", reponses: reponses(0,0,25), defaultOpen:false, monthsAhead:0, order:2 },
+    { id:"e2", team:"SM1", kind:"entrainement", when:"Mardi 1 Sept, 20h00 – 22h00", where:"Gymnase, Betschdorf",
+      title:"Entraînement", reponses: reponses(0,0,25), defaultOpen:false, monthsAhead:0, order:3 },
     { id:"m1", team:"SM1", kind:"match", when:"Samedi 12 Sept, 20h00", where:"8 rue de Soeurs, 67110 Niederbronn",
-      title:"Vosges du Nord vs SM1", reponses: reponses(12,5,8), defaultOpen:true },
+      title:"Vosges du Nord vs SM1", reponses: reponses(12,5,8), defaultOpen:false, monthsAhead:0, order:4 },
     { id:"m2", team:"SM1", kind:"match", when:"Samedi 19 Sept, 21h00", where:"xx rue du Stade, 67660 Betschdorf",
-      title:"SM1 vs HBC Rhenan", reponses: reponses(0,0,25), defaultOpen:false },
-    { id:"e2", team:"SM1", kind:"entrainement", when:"Mardi 1 Sept, 20h30", where:"Gymnase, Betschdorf",
-      title:"Entraînement", reponses: reponses(0,0,25), defaultOpen:false },
+      title:"SM1 vs HBC Rhenan", reponses: reponses(0,0,25), defaultOpen:false, monthsAhead:1, order:6 },
+    { id:"m4", team:"SM1", kind:"match", when:"Samedi 14 Nov, 20h00", where:"12 rue des Sports, 67330 Haguenau",
+      title:"SM1 vs Haguenau HB", reponses: reponses(0,0,25), defaultOpen:false, monthsAhead:3, order:7 },
+    { id:"m5", team:"SM1", kind:"match", when:"Samedi 6 Fév, 15h00", where:"5 rue de l'École, 67590 Schweighouse",
+      title:"ES Schweighouse vs SM1", reponses: reponses(0,0,25), defaultOpen:false, monthsAhead:6, order:8 },
   ],
   SM2: [
     { id:"m3", team:"SM2", kind:"match", when:"Dimanche 13 Sept, 15h00", where:"Salle Rosteig, 67110 Rosteig",
-      title:"AS Rosteig vs SM2", reponses: reponses(9,1,8), defaultOpen:true },
+      title:"AS Rosteig vs SM2", reponses: reponses(9,1,8), defaultOpen:false, monthsAhead:0, order:5 },
   ],
 };
 const MATCHES_TBC = {
@@ -218,7 +258,10 @@ const MATCHES_TBC = {
   SM2: [],
 };
 
-const CRENEAUX = { SM1: "Mardi 20h30 — Gymnase, Betschdorf", SM2: "Jeudi 19h00 — Gymnase, Betschdorf" };
+const CRENEAUX = {
+  SM1: "Mardi et jeudi, 20h00 – 22h00 — Gymnase, Betschdorf (créneau partagé par toutes les Équipes)",
+  SM2: "Mardi et jeudi, 20h00 – 22h00 — Gymnase, Betschdorf (créneau partagé par toutes les Équipes)",
+};
 
 const ROSTER = {
   SM1: [
@@ -253,9 +296,14 @@ const state = {
   variant: VARIANTS.some(v=>v.key===params.get("variant")) ? params.get("variant") : "A",
   role: ROLES.some(r=>r.key===params.get("role")) ? params.get("role") : "joueur",
   team: "SM1",
+  teamFilterA: "Tous",   // variante A uniquement : "Tous" | "SM1" | "SM2"
   adminTab: "rdv",
   openCards: new Set(),   // ids explicitement basculés par l'utilisateur (override du defaultOpen)
   myResponses: {},        // { rdvId: "present" | "absent" }
+  editingResponse: new Set(), // ids pour lesquels on ré-affiche les boutons après une réponse déjà donnée
+  settingsMenuOpen: false,
+  prefsOpen: false,
+  horizonPref: "1mois",   // "1mois" | "3mois" | "saison" — réglable dans Préférences (⚙)
   selectedDay: "m1",
 };
 
@@ -303,9 +351,15 @@ root.addEventListener("click", (e)=>{
   if(!el) return;
   const a = el.dataset;
   if(a.action==="toggle-card"){ toggleCard(a.id); render(); }
-  if(a.action==="respond"){ state.myResponses[a.id] = a.value; render(); }
-  if(a.action==="set-role"){ state.role = a.value; updateUrl(); render(); }
+  if(a.action==="respond"){ state.myResponses[a.id] = a.value; state.editingResponse.delete(a.id); render(); }
+  if(a.action==="edit-response"){ state.editingResponse.add(a.id); render(); }
+  if(a.action==="set-role"){ state.role = a.value; state.settingsMenuOpen = false; updateUrl(); render(); }
   if(a.action==="set-team"){ state.team = a.value; render(); }
+  if(a.action==="set-team-filter"){ state.teamFilterA = a.value; render(); }
+  if(a.action==="toggle-settings-menu"){ state.settingsMenuOpen = !state.settingsMenuOpen; render(); }
+  if(a.action==="open-prefs"){ state.prefsOpen = true; state.settingsMenuOpen = false; render(); }
+  if(a.action==="close-prefs"){ state.prefsOpen = false; render(); }
+  if(a.action==="set-horizon"){ state.horizonPref = a.value; render(); }
   if(a.action==="admin-tab"){ state.adminTab = a.value; render(); }
   if(a.action==="select-day"){ state.selectedDay = a.id; render(); }
   if(a.action==="stub"){ alert("Prototype : action non implémentée (" + a.label + ")."); }
@@ -313,17 +367,68 @@ root.addEventListener("click", (e)=>{
 
 function esc(s){ return s; }
 
-function rolePillHtml(){
-  const canJoueur = CURRENT_USER.adhesions.some(a=>a.team===state.team && a.role==="Joueur");
-  const canCoach = CURRENT_USER.adhesions.some(a=>a.team===state.team && a.role==="Entraîneur");
-  let html = '<span class="role-pill">';
-  if(canJoueur) html += `<button data-action="set-role" data-value="joueur" class="${state.role==='joueur'?'active':''}">Joueur</button>`;
-  if(canCoach) html += `<button data-action="set-role" data-value="entraineur" class="${state.role==='entraineur'?'active':''}">Entraîneur</button>`;
-  html += '</span>';
-  if(CURRENT_USER.isAdmin){
-    html += ` <span class="admin-switch"><button data-action="set-role" data-value="admin" class="${state.role==='admin'?'active':''}">⚙ Vue admin</button></span>`;
-  }
-  return html;
+// teamScope: code d'équipe pour restreindre le calcul des rôles disponibles, ou null/"Tous" pour
+// considérer l'ensemble des Adhésions de l'Utilisateur (variante A avec le filtre "Tous").
+// Le pill Joueur/Entraîneur n'a de sens que si l'Utilisateur cumule bien les deux Adhésions sur
+// le périmètre considéré ; sinon il n'y a rien à basculer, donc rien à afficher à cet endroit.
+function rolePillOnlyHtml(teamScope){
+  const scoped = a => !teamScope || teamScope==="Tous" ? true : a.team===teamScope;
+  const canJoueur = CURRENT_USER.adhesions.some(a=>scoped(a) && a.role==="Joueur");
+  const canCoach = CURRENT_USER.adhesions.some(a=>scoped(a) && a.role==="Entraîneur");
+  if(!(canJoueur && canCoach)) return "";
+  return `<span class="role-pill">
+    <button data-action="set-role" data-value="joueur" class="${state.role==='joueur'?'active':''}">Joueur</button>
+    <button data-action="set-role" data-value="entraineur" class="${state.role==='entraineur'?'active':''}">Entraîneur</button>
+  </span>`;
+}
+// La roue des options : toujours là, indépendamment du pill Joueur/Entraîneur — c'est le seul
+// élément garanti visible à cet endroit pour un Utilisateur à rôle unique. "Préférences" (réglage
+// personnel) est ouvert à tout le monde ; "Administration" seulement si le flag Admin est posé.
+// -> écart avec la V précédente qui réservait toute la roue aux Admins : les Préférences n'ont
+// rien à voir avec ce flag, ça n'aurait laissé aucun accès aux Joueurs/Entraîneurs sans lui.
+const HORIZON_OPTIONS = [
+  { key:"1mois", label:"1 mois", months:1 },
+  { key:"3mois", label:"3 mois", months:3 },
+  { key:"saison", label:"Toute la saison", months:Infinity },
+];
+function settingsGearHtml(){
+  return `<span class="admin-switch" style="position:relative">
+    <button data-action="toggle-settings-menu" class="${state.role==='admin'?'active':''}" title="Paramètres">⚙</button>
+    ${state.settingsMenuOpen ? `<div class="settings-menu">
+      ${CURRENT_USER.isAdmin ? `<button data-action="set-role" data-value="admin">Administration</button>` : ""}
+      <button data-action="open-prefs">Préférences</button>
+    </div>` : ""}
+  </span>`;
+}
+function rolePillHtml(teamScope){
+  return rolePillOnlyHtml(teamScope) + settingsGearHtml();
+}
+
+// Panneau Préférences — plein écran dans le cadre "téléphone", remplace la liste centrale.
+// Seule préférence pour l'instant : l'horizon d'affichage des Matchs à venir.
+function prefsPanelHtml(){
+  return `<div class="card-list">
+    <div class="prefs-row">
+      <button class="back" data-action="close-prefs">← Retour</button>
+      <b>Préférences</b>
+      <span></span>
+    </div>
+    <div class="prefs-label">Afficher les matchs à venir sur :</div>
+    <span class="role-pill">
+      ${HORIZON_OPTIONS.map(o=>`<button data-action="set-horizon" data-value="${o.key}" class="${state.horizonPref===o.key?'active':''}">${o.label}</button>`).join("")}
+    </span>
+  </div>`;
+}
+
+// Segmented "Tous / SM1 / SM2" — équipes auxquelles l'Utilisateur a une Adhésion (variante A).
+function teamFilterHtml(){
+  const options = ["Tous", ...myTeams()];
+  return '<span class="role-pill">' + options.map(t=>
+    `<button data-action="set-team-filter" data-value="${t}" class="${state.teamFilterA===t?'active':''}">${t}</button>`
+  ).join("") + '</span>';
+}
+function teamsForFilterA(){
+  return state.teamFilterA==="Tous" ? myTeams() : [state.teamFilterA];
 }
 
 function breakdownHtml(r){
@@ -338,11 +443,33 @@ function breakdownHtml(r){
     ${col("unknown","sans réponse",r.unknown)}
   </div>`;
 }
+// Replié : une ligne de synthèse à la place du tableau détaillé.
+function summaryLineHtml(r){
+  const s = (n) => n>1 ? "s" : "";
+  return `<div class="summary-line">
+    <span style="color:var(--present-text)">${r.present.count} présent${s(r.present.count)}</span>,
+    <span style="color:var(--absent-text)">${r.absent.count} absent${s(r.absent.count)}</span>,
+    <span style="color:var(--unknown-text)">${r.unknown.count} sans réponse</span>
+  </div>`;
+}
 
 /* ---------- VARIANTE A : cartes + onglets bas (sketch) ---------- */
 function renderVariantA(){
   state.rdvTab = state.rdvTab || "match";
-  const rdvs = RDVS[state.team].filter(r => state.rdvTab==="match" ? r.kind==="match" : r.kind!=="match");
+  const isTrainingTab = state.rdvTab === "entrainement";
+  // Entraînement : créneau unique partagé par toutes les Équipes du Club (mardi/jeudi 20h00-22h00)
+  // -> ni filtre équipe, ni bascule Joueur/Entraîneur (les deux verraient la même chose).
+  // Une future notion de "catégorie d'âge" (ex. SM vs -18, entraînements communs ou non) pourrait
+  // réintroduire un filtre ici, réglable dans les options de l'Utilisateur — pas modélisé pour l'instant.
+  const scopeTeams = isTrainingTab ? myTeams() : teamsForFilterA();
+  const horizonMonths = HORIZON_OPTIONS.find(o=>o.key===state.horizonPref).months;
+  const rdvs = scopeTeams.flatMap(t => RDVS[t] || [])
+    .filter(r => state.rdvTab==="match" ? r.kind==="match" : r.kind!=="match")
+    // l'horizon (Préférences) ne s'applique qu'aux Matchs déjà datés, pas aux Entraînements
+    // (toujours proches) ni aux Matchs sans date fixée (pas encore sur la ligne du temps).
+    .filter(r => state.rdvTab!=="match" || r.monthsAhead <= horizonMonths)
+    // le plus proche en premier, le plus éloigné en bas — y compris en fusionnant SM1+SM2 ("Tous").
+    .sort((a,b) => a.order - b.order);
   const canRespond = state.role==="joueur";
 
   if(state.role==="admin") return renderVariantAAdmin();
@@ -350,31 +477,36 @@ function renderVariantA(){
   const cards = rdvs.map(rdv=>{
     const open = cardOpen(rdv);
     const mine = state.myResponses[rdv.id];
+    const showButtons = !mine || state.editingResponse.has(rdv.id);
+    const isTraining = rdv.kind === "entrainement";
+    // Pastille équipe : toujours visible sur un Match (même équipe filtrée) ; jamais sur un
+    // Entraînement, dont le créneau est commun à toutes les Équipes.
     return `<div class="card">
       <span class="chevron" data-action="toggle-card" data-id="${rdv.id}">${open?"v":"›"}</span>
+      ${!isTraining ? `<span style="float:right;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:1px 6px;margin-right:4px;">${rdv.team}</span>` : ""}
       <div class="when">${rdv.when}</div>
-      <div>${rdv.title}</div>
-      <div class="where">${rdv.where}</div>
-      ${open ? breakdownHtml(rdv.reponses) : ""}
-      ${canRespond ? `<div class="respond-row">
+      ${!isTraining ? `<div>${rdv.title}</div><div class="where">📍 <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(rdv.where)}" target="_blank" rel="noopener">${rdv.where}</a></div>` : ""}
+      ${open ? breakdownHtml(rdv.reponses) : summaryLineHtml(rdv.reponses)}
+      ${canRespond ? (showButtons ? `<div class="respond-row">
         <button class="btn-present ${mine==='present'?'selected':''}" data-action="respond" data-id="${rdv.id}" data-value="present">Présent</button>
         <button class="btn-absent ${mine==='absent'?'selected':''}" data-action="respond" data-id="${rdv.id}" data-value="absent">Absent</button>
-      </div>` : ""}
+      </div>` : `<div class="responded-row">Répondu : <b style="color:${mine==='present'?'var(--present-text)':'var(--absent-text)'}">${mine==='present'?'Présent':'Absent'}</b>
+        <button data-action="edit-response" data-id="${rdv.id}" title="Modifier ma réponse">✏️</button>
+      </div>`) : ""}
     </div>`;
   }).join("");
 
-  const tbc = state.rdvTab==="match" ? MATCHES_TBC[state.team].map(m=>
-    `<div class="tbc">${m.title} — <em>${m.note}</em></div>`).join("") : "";
+  const tbc = state.rdvTab==="match" ? scopeTeams.flatMap(t => MATCHES_TBC[t] || []).map(m=>
+    `<div class="tbc">${m.title} — <em>${m.note}</em> <span style="color:var(--muted)">(${m.team})</span></div>`).join("") : "";
 
   return `<div class="phone">
     <div class="notch"></div>
     <div class="phone-body">
       <div class="topline">
-        <span>${CLUB} · ${state.team}</span>
-        ${rolePillHtml()}
+        <div class="topline-left">${isTrainingTab ? "" : teamFilterHtml()}</div>
+        <div class="topline-right">${isTrainingTab ? settingsGearHtml() : rolePillHtml(state.teamFilterA)}</div>
       </div>
-      ${cards}
-      ${tbc}
+      ${state.prefsOpen ? prefsPanelHtml() : `<div class="card-list">${cards}${tbc}</div>`}
     </div>
     <div class="phone-tabs">
       <button class="${state.rdvTab==='entrainement'?'active':''}" data-action="set-rdvtab" data-value="entrainement">Entraînement</button>
@@ -406,11 +538,13 @@ function renderVariantAAdmin(){
     <div class="notch"></div>
     <div class="phone-body">
       <div class="topline">
-        <span>${CLUB} · ${state.team} · Admin</span>
-        ${rolePillHtml()}
+        <div class="topline-left"><span>${CLUB} · ${state.team} · Admin</span></div>
+        <div class="topline-right">${rolePillHtml(state.team)}</div>
       </div>
-      <div class="dash-tabs">${tabs.map(([k,l])=>`<button class="${state.adminTab===k?'active':''}" data-action="admin-tab" data-value="${k}">${l}</button>`).join("")}</div>
-      ${body}
+      ${state.prefsOpen ? prefsPanelHtml() : `<div class="card-list">
+        <div class="dash-tabs">${tabs.map(([k,l])=>`<button class="${state.adminTab===k?'active':''}" data-action="admin-tab" data-value="${k}">${l}</button>`).join("")}</div>
+        ${body}
+      </div>`}
     </div>
     <button class="fab" data-action="stub" data-label="+ Nouveau Rdv">+</button>
   </div>`;
@@ -423,7 +557,7 @@ function renderVariantB(){
     <h3>Équipes</h3>
     ${["SM1","SM2"].map(t=>`<button class="team ${state.team===t?'active':''}" data-action="set-team" data-value="${t}">${t}</button>`).join("")}
     <h3>Rôle simulé</h3>
-    ${rolePillHtml()}
+    ${rolePillHtml(state.team)}
   </div>`;
 
   let main = "";
@@ -516,8 +650,8 @@ function renderVariantC(){
     <div class="notch"></div>
     <div class="phone-body">
       <div class="topline">
-        <span>${CLUB} · ${state.team}</span>
-        ${rolePillHtml()}
+        <div class="topline-left"><span>${CLUB} · ${state.team}</span></div>
+        <div class="topline-right">${rolePillHtml(state.team)}</div>
       </div>
       <div class="calendar-strip">${strip}</div>
       ${drawer}

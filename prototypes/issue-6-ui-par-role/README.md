@@ -2,6 +2,21 @@
 
 Prototype **jetable**, ne pas fusionner tel quel dans une implémentation finale (voir `.claude/plugins/.../prototype/UI.md`, anti-patterns).
 
+## Décision retenue
+
+**Variante A** (cartes + onglets bas), affinée sur plusieurs itérations avec Thomas. Résumé de la disposition retenue :
+
+- En-tête : filtre d'équipe **Tous / SM1 / SM2** (à gauche) ; bascule **Joueur/Entraîneur** seulement si l'Utilisateur cumule les deux Adhésions sur le périmètre affiché, sinon rien à cet endroit ; icône **⚙** toujours présente (Préférences pour tous, Administration si flag Admin).
+- Onglets bas **Entraînement / Match**. Entraînement : pas de filtre équipe ni de bascule de rôle (créneau unique partagé par toutes les Équipes, mardi/jeudi 20h00-22h00) — juste l'horaire et l'état des Réponses. Match : pastille équipe toujours visible, adresse en lien cliquable (Maps), Matchs sans date affichés à part sous les Matchs datés.
+- Réponses : repliées par défaut (une ligne de synthèse "x présents, y absents, z sans réponse", vert/rouge/gris) ; dépliées → tableau détaillé avec les noms. Une fois répondu, "Répondu : Présent/Absent" (coloré) + crayon pour modifier.
+- **Préférences** (menu ⚙) : horizon d'affichage des Matchs à venir — 1 mois (défaut) / 3 mois / toute la saison.
+- Liste centrale scrollable, en-tête fixe ; Rdv triés du plus proche au plus lointain.
+- Cadre fluide (jusqu'à 480px) : usage principal mobile, s'élargit légèrement sur PC sans changer de disposition.
+
+**Contrainte pour l'implémentation** (pas modélisée dans ce prototype, à respecter dans le vrai code) : le thème (couleurs) et les icônes doivent pouvoir se changer facilement — prévoir des tokens de thème (variables CSS ou équivalent) plutôt que des couleurs/icônes en dur, et ne pas coupler la disposition à une bibliothèque d'icônes précise.
+
+Variantes B et C conservées sur cette branche à titre de comparaison (non retenues, ne pas les fusionner dans main).
+
 ## Lancer
 
 Ouvrir `index.html` directement dans un navigateur (double-clic) — fichier HTML/CSS/JS autonome, sans dépendance ni build.
