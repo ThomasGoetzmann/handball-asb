@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE — UI par rôle (issue #6)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* ============================================================
+     PROTOTYPE JETABLE — issue #6 "Prototyper l'UI par rôle"
+     Ne pas fusionner dans main tel quel : voir README.md du dossier.
+     3 variantes structurellement différentes, sélection via ?variant=A|B|C
+     Rôle courant (Joueur / Entraîneur / Admin) via ?role=joueur|entraineur|admin
+     ============================================================ */
+  :root{
+    --present:#bfe6a8; --present-text:#2f6b1f;
+    --absent:#f6b9c4; --absent-text:#8a2138;
+    --unknown:#e3e3e3; --unknown-text:#666;
+    --ink:#1c1c1c; --muted:#777; --line:#ddd; --bg:#f2f2f2;
+    --accent:#2f6b1f;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--ink);
+  }
+  /* meta-bar : outil du prototype, pas la vraie UI */
+  #meta{
+    position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:8px;
+    background:#111; color:#fff; padding:8px 12px; font-size:13px;
+  }
+  #meta b{color:#ffd166;}
+  #meta button{
+    background:#333;color:#fff;border:1px solid #555;border-radius:6px;
+    padding:4px 8px;cursor:pointer;font-size:13px;
+  }
+  #meta button:hover{background:#444;}
+  #meta select{background:#333;color:#fff;border:1px solid #555;border-radius:6px;padding:4px;}
+  #meta .spacer{flex:1;}
+  #meta a{color:#9ecbff;}
+
+  #root{padding:24px 12px 60px;}
+
+  /* --- cadre "téléphone" réutilisé par variantes A et C --- */
+  .phone{
+    width:360px; margin:0 auto; background:#fff; border:2px solid #222; border-radius:28px;
+    box-shadow:0 6px 18px rgba(0,0,0,.15); overflow:hidden; position:relative;
+  }
+  .phone .notch{
+    width:14px;height:14px;border-radius:50%;background:#7bc96f;margin:8px auto 0;
+  }
+  .phone-body{padding:10px 10px 0;min-height:520px;}
+  .phone-tabs{
+    display:flex; border-top:1px solid var(--line); margin-top:10px;
+  }
+  .phone-tabs button{
+    flex:1; padding:12px 0; border:none; background:#fff; font-size:14px; cursor:pointer;
+  }
+  .phone-tabs button.active{font-weight:700; border-top:2px solid var(--accent); margin-top:-1px;}
+
+  .topline{
+    display:flex; align-items:center; justify-content:space-between; padding:6px 6px 10px;
+    font-size:13px; color:var(--muted); border-bottom:1px solid var(--line); margin-bottom:8px;
+  }
+  .role-pill{
+    display:inline-flex; border:1px solid var(--line); border-radius:20px; overflow:hidden;
+  }
+  .role-pill button{border:none; background:#fff; padding:4px 10px; font-size:12px; cursor:pointer;}
+  .role-pill button.active{background:var(--accent); color:#fff;}
+  .admin-switch button{
+    border:1px solid var(--accent); color:var(--accent); background:#fff; border-radius:14px;
+    padding:4px 10px; font-size:12px; cursor:pointer;
+  }
+  .admin-switch button.active{background:var(--accent); color:#fff;}
+
+  /* --- carte Rdv (variante A, sketch de l'utilisateur) --- */
+  .card{
+    border:1.5px solid #222; border-radius:16px; padding:10px 12px; margin-bottom:14px; background:#fff;
+  }
+  .card.muted{opacity:.55;}
+  .card .when{font-weight:700; font-size:14px;}
+  .card .where{font-size:12px; color:var(--muted); margin-top:2px;}
+  .card .chevron{
+    float:right; border:1px solid #999; border-radius:6px; width:22px; height:22px; text-align:center;
+    line-height:20px; cursor:pointer; font-size:12px; background:#fafafa;
+  }
+  .breakdown{display:flex; border:1px solid #222; border-radius:10px; overflow:hidden; margin-top:8px;}
+  .breakdown > div{flex:1; padding:6px; font-size:11px; border-right:1px solid #222;}
+  .breakdown > div:last-child{border-right:none;}
+  .breakdown .present{background:var(--present); color:var(--present-text);}
+  .breakdown .absent{background:var(--absent); color:var(--absent-text);}
+  .breakdown .unknown{background:var(--unknown); color:var(--unknown-text);}
+  .breakdown .count{font-weight:700; display:block; margin-bottom:2px;}
+  .breakdown ul{list-style:none; margin:0; padding:0;}
+  .breakdown li{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .respond-row{display:flex; gap:8px; margin-top:8px;}
+  .respond-row button{
+    flex:1; border-radius:10px; border:1px solid #222; padding:8px 0; font-weight:600; cursor:pointer;
+  }
+  .btn-present{background:var(--present);}
+  .btn-present.selected{outline:3px solid var(--accent);}
+  .btn-absent{background:var(--absent);}
+  .btn-absent.selected{outline:3px solid var(--absent-text);}
+  .tbc{font-size:12px; color:var(--muted); border:1px dashed var(--line); border-radius:12px; padding:8px 12px; margin-bottom:10px;}
+  .fab{
+    position:absolute; right:14px; bottom:70px; width:40px; height:40px; border-radius:50%;
+    background:var(--accent); color:#fff; border:none; font-size:20px; cursor:pointer;
+    box-shadow:0 3px 8px rgba(0,0,0,.3);
+  }
+  .icon-btn{border:none;background:transparent;cursor:pointer;font-size:14px;}
+
+  /* --- variante B : dashboard desktop --- */
+  .dash{display:flex; max-width:960px; margin:0 auto; border:1px solid var(--line); background:#fff; min-height:560px;}
+  .dash-sidebar{width:200px; background:#1c1c1c; color:#eee; padding:16px;}
+  .dash-sidebar h3{font-size:13px; text-transform:uppercase; color:#999; margin:18px 0 6px;}
+  .dash-sidebar .team{display:block; width:100%; text-align:left; background:transparent; border:none; color:#eee; padding:8px 6px; border-radius:6px; cursor:pointer; font-size:14px;}
+  .dash-sidebar .team.active{background:#333; font-weight:700;}
+  .dash-sidebar .role-pill{border-color:#555;}
+  .dash-sidebar .role-pill button{background:#1c1c1c; color:#eee;}
+  .dash-sidebar .role-pill button.active{background:#7bc96f; color:#111;}
+  .dash-main{flex:1; padding:20px;}
+  .dash-main h2{margin-top:0;}
+  table.matrix{border-collapse:collapse; width:100%; font-size:13px;}
+  table.matrix th, table.matrix td{border:1px solid var(--line); padding:6px 8px; text-align:center;}
+  table.matrix th{background:#fafafa; font-weight:600;}
+  table.matrix td.name{text-align:left; font-weight:600; background:#fafafa;}
+  .pastille{display:inline-block; width:16px; height:16px; border-radius:50%; border:1px solid #999;}
+  .pastille.present{background:var(--present);}
+  .pastille.absent{background:var(--absent);}
+  .pastille.unknown{background:var(--unknown);}
+  .list-row{display:flex; justify-content:space-between; align-items:center; padding:10px; border-bottom:1px solid var(--line);}
+  .list-row .actions button{margin-left:4px;}
+  .dash-tabs{display:flex; gap:6px; margin-bottom:14px;}
+  .dash-tabs button{border:1px solid var(--line); background:#fafafa; border-radius:6px 6px 0 0; padding:6px 14px; cursor:pointer;}
+  .dash-tabs button.active{background:#fff; border-bottom-color:#fff; font-weight:700;}
+
+  /* --- variante C : agenda / tiroir --- */
+  .calendar-strip{display:flex; gap:6px; overflow-x:auto; padding:6px 2px 10px;}
+  .day-chip{
+    flex:0 0 auto; width:46px; text-align:center; border:1px solid var(--line); border-radius:10px;
+    padding:6px 2px; cursor:pointer; font-size:12px;
+  }
+  .day-chip.selected{border-color:var(--accent); background:#eef7ea;}
+  .day-chip .dot{display:flex; gap:2px; justify-content:center; margin-top:4px;}
+  .day-chip .dot span{width:6px;height:6px;border-radius:50%;display:inline-block;}
+  .dot-match{background:#c0392b;} .dot-training{background:#2f6b1f;}
+  .drawer{border-top:2px solid #222; margin-top:6px; padding-top:10px; min-height:220px;}
+  .chip-row{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;}
+  .chip{border:1px dashed var(--line); border-radius:14px; padding:4px 10px; font-size:11px; color:var(--muted);}
+
+  .note{
+    max-width:760px; margin:0 auto 18px; background:#fff8e1; border:1px solid #e6d18a; border-radius:8px;
+    padding:10px 14px; font-size:13px; color:#5c4a06;
+  }
+  h1.title{text-align:center; font-size:16px; color:var(--muted); margin:0 0 18px;}
+</style>
+</head>
+<body>
+<div id="meta">
+  <span>PROTOTYPE — issue <a href="https://github.com/ThomasGoetzmann/handball-asb/issues/6" target="_blank">#6</a></span>
+  <button data-action="prev-variant">←</button>
+  <b id="variant-label"></b>
+  <button data-action="next-variant">→</button>
+  <span class="spacer"></span>
+  <label>Rôle simulé :
+    <select id="role-select" data-action="set-role-select"></select>
+  </label>
+</div>
+<div id="root"></div>
+
+<script>
+/* ---------------------------------------------------------------
+   DONNÉES FICTIVES — pour juger la disposition uniquement.
+   Effectifs/compteurs alignés sur le sketch fourni (12/5/8), pas
+   représentatifs de la taille réelle d'une équipe du club (~15-18).
+   --------------------------------------------------------------- */
+const CLUB = "Betschdorf";
+
+const CURRENT_USER = {
+  name: "Thomas G.",
+  isAdmin: true, // cumule Admin + Adhésions pour pouvoir démontrer tous les toggles
+  adhesions: [
+    { team: "SM1", role: "Joueur" },
+    { team: "SM1", role: "Entraîneur" },
+  ],
+};
+
+const PRESENT_NAMES = ["Anthony","Thomas","Julien","Mathieu","Kevin","Nicolas","Damien","Florian","Loïc","Benoît","Guillaume","Simon"];
+const ABSENT_NAMES  = ["Valentin","Romain","Alexandre","Yannick","Cédric"];
+const UNKNOWN_NAMES = ["Arnaud","Maxime","Pierre","Antoine","Vincent","Adrien","Baptiste","Hugo"];
+
+function reponses(present, absent, unknown){
+  return {
+    present: { count: present, names: PRESENT_NAMES.slice(0, present) },
+    absent:  { count: absent,  names: ABSENT_NAMES.slice(0, absent) },
+    unknown: { count: unknown, names: UNKNOWN_NAMES.slice(0, unknown) },
+  };
+}
+
+// Rdv = Entraînement ou Match déjà daté. "tbc" = Match sans date fixée (pas encore un Rdv).
+const RDVS = {
+  SM1: [
+    { id:"e1", team:"SM1", kind:"entrainement", when:"Mardi 25 Août, 20h30", where:"Gymnase, Betschdorf",
+      title:"Entraînement", reponses: reponses(10,2,13), defaultOpen:true },
+    { id:"m1", team:"SM1", kind:"match", when:"Samedi 12 Sept, 20h00", where:"8 rue de Soeurs, 67110 Niederbronn",
+      title:"Vosges du Nord vs SM1", reponses: reponses(12,5,8), defaultOpen:true },
+    { id:"m2", team:"SM1", kind:"match", when:"Samedi 19 Sept, 21h00", where:"xx rue du Stade, 67660 Betschdorf",
+      title:"SM1 vs HBC Rhenan", reponses: reponses(0,0,25), defaultOpen:false },
+    { id:"e2", team:"SM1", kind:"entrainement", when:"Mardi 1 Sept, 20h30", where:"Gymnase, Betschdorf",
+      title:"Entraînement", reponses: reponses(0,0,25), defaultOpen:false },
+  ],
+  SM2: [
+    { id:"m3", team:"SM2", kind:"match", when:"Dimanche 13 Sept, 15h00", where:"Salle Rosteig, 67110 Rosteig",
+      title:"AS Rosteig vs SM2", reponses: reponses(9,1,8), defaultOpen:true },
+  ],
+};
+const MATCHES_TBC = {
+  SM1: [{ team:"SM1", title:"SM1 vs Handball Wissembourg", note:"date à confirmer (calendrier FFHB)" }],
+  SM2: [],
+};
+
+const CRENEAUX = { SM1: "Mardi 20h30 — Gymnase, Betschdorf", SM2: "Jeudi 19h00 — Gymnase, Betschdorf" };
+
+const ROSTER = {
+  SM1: [
+    ...PRESENT_NAMES.map(n=>({name:n, role:"Joueur"})),
+    ...ABSENT_NAMES.map(n=>({name:n, role:"Joueur"})),
+    { name:"Sophie M.", role:"Entraîneur" },
+  ],
+  SM2: [{ name:"Karim B.", role:"Joueur" }, { name:"Julie D.", role:"Entraîneur" }],
+};
+
+const INVITATIONS = [
+  { email:"nouveau.joueur@example.com", team:"SM1", role:"Joueur", sentOn:"20 Août" },
+  { email:"coach.sm2@example.com", team:"SM2", role:"Entraîneur", sentOn:"18 Août" },
+];
+
+/* ---------------------------------------------------------------
+   ÉTAT + ROUTAGE (variant/role dans l'URL, partageable/rechargeable)
+   --------------------------------------------------------------- */
+const VARIANTS = [
+  { key:"A", label:"Cartes + onglets bas (fidèle au sketch)" },
+  { key:"B", label:"Dashboard desktop : sidebar + tableau" },
+  { key:"C", label:"Agenda + tiroir de détail" },
+];
+const ROLES = [
+  { key:"joueur", label:"Joueur" },
+  { key:"entraineur", label:"Entraîneur" },
+  { key:"admin", label:"Admin" },
+];
+
+const params = new URLSearchParams(location.search);
+const state = {
+  variant: VARIANTS.some(v=>v.key===params.get("variant")) ? params.get("variant") : "A",
+  role: ROLES.some(r=>r.key===params.get("role")) ? params.get("role") : "joueur",
+  team: "SM1",
+  adminTab: "rdv",
+  openCards: new Set(),   // ids explicitement basculés par l'utilisateur (override du defaultOpen)
+  myResponses: {},        // { rdvId: "present" | "absent" }
+  selectedDay: "m1",
+};
+
+function updateUrl(){
+  const p = new URLSearchParams({variant: state.variant, role: state.role});
+  history.replaceState(null, "", "?" + p.toString());
+}
+
+function toggleCard(id){
+  if(state.openCards.has(id)) state.openCards.delete(id); else state.openCards.add(id);
+}
+// état effectif = defaultOpen inversé si la carte a été basculée manuellement
+function cardOpen(rdv){ return state.openCards.has(rdv.id) ? !rdv.defaultOpen : rdv.defaultOpen; }
+
+document.addEventListener("keydown", (e)=>{
+  const tag = document.activeElement.tagName;
+  if(tag==="INPUT"||tag==="TEXTAREA"||document.activeElement.isContentEditable) return;
+  if(e.key==="ArrowLeft") cycleVariant(-1);
+  if(e.key==="ArrowRight") cycleVariant(1);
+});
+function cycleVariant(delta){
+  const idx = VARIANTS.findIndex(v=>v.key===state.variant);
+  state.variant = VARIANTS[(idx+delta+VARIANTS.length)%VARIANTS.length].key;
+  updateUrl(); render();
+}
+
+document.getElementById("meta").addEventListener("click", (e)=>{
+  const btn = e.target.closest("[data-action]");
+  if(!btn) return;
+  if(btn.dataset.action==="prev-variant") cycleVariant(-1);
+  if(btn.dataset.action==="next-variant") cycleVariant(1);
+});
+const roleSelect = document.getElementById("role-select");
+ROLES.forEach(r=>{
+  const o = document.createElement("option"); o.value=r.key; o.textContent=r.label; roleSelect.appendChild(o);
+});
+roleSelect.addEventListener("change", ()=>{ state.role = roleSelect.value; updateUrl(); render(); });
+
+/* ---------------------------------------------------------------
+   RENDU — event delegation sur #root
+   --------------------------------------------------------------- */
+const root = document.getElementById("root");
+root.addEventListener("click", (e)=>{
+  const el = e.target.closest("[data-action]");
+  if(!el) return;
+  const a = el.dataset;
+  if(a.action==="toggle-card"){ toggleCard(a.id); render(); }
+  if(a.action==="respond"){ state.myResponses[a.id] = a.value; render(); }
+  if(a.action==="set-role"){ state.role = a.value; updateUrl(); render(); }
+  if(a.action==="set-team"){ state.team = a.value; render(); }
+  if(a.action==="admin-tab"){ state.adminTab = a.value; render(); }
+  if(a.action==="select-day"){ state.selectedDay = a.id; render(); }
+  if(a.action==="stub"){ alert("Prototype : action non implémentée (" + a.label + ")."); }
+});
+
+function esc(s){ return s; }
+
+function rolePillHtml(){
+  const canJoueur = CURRENT_USER.adhesions.some(a=>a.team===state.team && a.role==="Joueur");
+  const canCoach = CURRENT_USER.adhesions.some(a=>a.team===state.team && a.role==="Entraîneur");
+  let html = '<span class="role-pill">';
+  if(canJoueur) html += `<button data-action="set-role" data-value="joueur" class="${state.role==='joueur'?'active':''}">Joueur</button>`;
+  if(canCoach) html += `<button data-action="set-role" data-value="entraineur" class="${state.role==='entraineur'?'active':''}">Entraîneur</button>`;
+  html += '</span>';
+  if(CURRENT_USER.isAdmin){
+    html += ` <span class="admin-switch"><button data-action="set-role" data-value="admin" class="${state.role==='admin'?'active':''}">⚙ Vue admin</button></span>`;
+  }
+  return html;
+}
+
+function breakdownHtml(r){
+  const col = (cls, label, d) => `
+    <div class="${cls}">
+      <span class="count">[ ${d.count} ${label} ]</span>
+      <ul>${d.names.map(n=>`<li>${n}</li>`).join("") || "<li>—</li>"}</ul>
+    </div>`;
+  return `<div class="breakdown">
+    ${col("present","présent",r.present)}
+    ${col("absent","absent",r.absent)}
+    ${col("unknown","sans réponse",r.unknown)}
+  </div>`;
+}
+
+/* ---------- VARIANTE A : cartes + onglets bas (sketch) ---------- */
+function renderVariantA(){
+  state.rdvTab = state.rdvTab || "match";
+  const rdvs = RDVS[state.team].filter(r => state.rdvTab==="match" ? r.kind==="match" : r.kind!=="match");
+  const canRespond = state.role==="joueur";
+
+  if(state.role==="admin") return renderVariantAAdmin();
+
+  const cards = rdvs.map(rdv=>{
+    const open = cardOpen(rdv);
+    const mine = state.myResponses[rdv.id];
+    return `<div class="card">
+      <span class="chevron" data-action="toggle-card" data-id="${rdv.id}">${open?"v":"›"}</span>
+      <div class="when">${rdv.when}</div>
+      <div>${rdv.title}</div>
+      <div class="where">${rdv.where}</div>
+      ${open ? breakdownHtml(rdv.reponses) : ""}
+      ${canRespond ? `<div class="respond-row">
+        <button class="btn-present ${mine==='present'?'selected':''}" data-action="respond" data-id="${rdv.id}" data-value="present">Présent</button>
+        <button class="btn-absent ${mine==='absent'?'selected':''}" data-action="respond" data-id="${rdv.id}" data-value="absent">Absent</button>
+      </div>` : ""}
+    </div>`;
+  }).join("");
+
+  const tbc = state.rdvTab==="match" ? MATCHES_TBC[state.team].map(m=>
+    `<div class="tbc">${m.title} — <em>${m.note}</em></div>`).join("") : "";
+
+  return `<div class="phone">
+    <div class="notch"></div>
+    <div class="phone-body">
+      <div class="topline">
+        <span>${CLUB} · ${state.team}</span>
+        ${rolePillHtml()}
+      </div>
+      ${cards}
+      ${tbc}
+    </div>
+    <div class="phone-tabs">
+      <button class="${state.rdvTab==='entrainement'?'active':''}" data-action="set-rdvtab" data-value="entrainement">Entraînement</button>
+      <button class="${state.rdvTab==='match'?'active':''}" data-action="set-rdvtab" data-value="match">Match</button>
+    </div>
+  </div>`;
+}
+function renderVariantAAdmin(){
+  const tabs = [["rdv","Rdv"],["adhesions","Adhésions"],["creneau","Créneau"],["invitations","Invitations"]];
+  let body = "";
+  if(state.adminTab==="rdv"){
+    body = RDVS[state.team].map(rdv=>`<div class="card">
+      <button class="icon-btn" style="float:right" data-action="stub" data-label="supprimer">🗑</button>
+      <button class="icon-btn" style="float:right" data-action="stub" data-label="modifier">✏️</button>
+      <div class="when">${rdv.when}</div>
+      <div>${rdv.title}</div>
+      <div class="where">${rdv.where}</div>
+    </div>`).join("");
+  } else if(state.adminTab==="adhesions"){
+    body = ROSTER[state.team].map(u=>`<div class="list-row"><span>${u.name} <em style="color:var(--muted)">(${u.role})</em></span>
+      <span class="actions"><button class="icon-btn" data-action="stub" data-label="retirer">✕</button></span></div>`).join("");
+  } else if(state.adminTab==="creneau"){
+    body = `<div class="card">${CRENEAUX[state.team]}<div style="margin-top:8px"><button data-action="stub" data-label="modifier créneau">Modifier</button></div></div>`;
+  } else if(state.adminTab==="invitations"){
+    body = INVITATIONS.map(i=>`<div class="list-row"><span>${i.email}<br><small style="color:var(--muted)">${i.team} · ${i.role} · envoyée le ${i.sentOn}</small></span>
+      <span class="actions"><button data-action="stub" data-label="renvoyer">Renvoyer</button></span></div>`).join("");
+  }
+  return `<div class="phone">
+    <div class="notch"></div>
+    <div class="phone-body">
+      <div class="topline">
+        <span>${CLUB} · ${state.team} · Admin</span>
+        ${rolePillHtml()}
+      </div>
+      <div class="dash-tabs">${tabs.map(([k,l])=>`<button class="${state.adminTab===k?'active':''}" data-action="admin-tab" data-value="${k}">${l}</button>`).join("")}</div>
+      ${body}
+    </div>
+    <button class="fab" data-action="stub" data-label="+ Nouveau Rdv">+</button>
+  </div>`;
+}
+
+/* ---------- VARIANTE B : dashboard desktop (sidebar + tableau) ---------- */
+function renderVariantB(){
+  const sidebar = `<div class="dash-sidebar">
+    <div style="font-weight:700">${CLUB}</div>
+    <h3>Équipes</h3>
+    ${["SM1","SM2"].map(t=>`<button class="team ${state.team===t?'active':''}" data-action="set-team" data-value="${t}">${t}</button>`).join("")}
+    <h3>Rôle simulé</h3>
+    ${rolePillHtml()}
+  </div>`;
+
+  let main = "";
+  if(state.role==="admin"){
+    const tabs = [["rdv","Rdv"],["adhesions","Adhésions"],["creneau","Créneau récurrent"],["invitations","Invitations"]];
+    main = `<h2>Administration — ${state.team}</h2>
+      <div class="dash-tabs">${tabs.map(([k,l])=>`<button class="${state.adminTab===k?'active':''}" data-action="admin-tab" data-value="${k}">${l}</button>`).join("")}</div>`;
+    if(state.adminTab==="rdv"){
+      main += RDVS[state.team].map(r=>`<div class="list-row"><span>${r.when} — ${r.title}</span>
+        <span class="actions"><button data-action="stub" data-label="modifier">Modifier</button><button data-action="stub" data-label="supprimer">Supprimer</button></span></div>`).join("");
+      main += `<div style="margin-top:12px"><button data-action="stub" data-label="Nouveau Rdv">+ Nouveau Rdv</button></div>`;
+    } else if(state.adminTab==="adhesions"){
+      main += `<table class="matrix"><tr><th>Nom</th><th>Rôle</th><th></th></tr>` +
+        ROSTER[state.team].map(u=>`<tr><td class="name">${u.name}</td><td>${u.role}</td><td><button data-action="stub" data-label="retirer">Retirer</button></td></tr>`).join("") +
+        `</table>`;
+    } else if(state.adminTab==="creneau"){
+      main += `<p>${CRENEAUX[state.team]}</p><button data-action="stub" data-label="modifier créneau">Modifier</button>`;
+    } else if(state.adminTab==="invitations"){
+      main += `<table class="matrix"><tr><th>Email</th><th>Équipe</th><th>Rôle</th><th>Envoyée le</th><th></th></tr>` +
+        INVITATIONS.map(i=>`<tr><td class="name">${i.email}</td><td>${i.team}</td><td>${i.role}</td><td>${i.sentOn}</td><td><button data-action="stub" data-label="renvoyer">Renvoyer</button></td></tr>`).join("") +
+        `</table><div style="margin-top:12px"><button data-action="stub" data-label="Inviter">+ Inviter</button></div>`;
+    }
+  } else if(state.role==="entraineur"){
+    const rdvs = RDVS[state.team].filter(r=>r.reponses);
+    main = `<h2>Qui a répondu quoi — ${state.team}</h2>
+      <table class="matrix"><tr><th>Joueur</th>${rdvs.map(r=>`<th>${r.when.split(",")[0]}<br><small>${r.title}</small></th>`).join("")}</tr>`;
+    const allNames = [...new Set(rdvs.flatMap(r=>[...r.reponses.present.names, ...r.reponses.absent.names, ...r.reponses.unknown.names]))];
+    main += allNames.map(name=>`<tr><td class="name">${name}</td>${rdvs.map(r=>{
+      let cls="unknown";
+      if(r.reponses.present.names.includes(name)) cls="present";
+      else if(r.reponses.absent.names.includes(name)) cls="absent";
+      return `<td><span class="pastille ${cls}"></span></td>`;
+    }).join("")}</tr>`).join("");
+    main += `</table>`;
+  } else { // joueur
+    main = `<h2>Mes prochains Rdv — ${state.team}</h2>`;
+    main += RDVS[state.team].map(rdv=>{
+      const mine = state.myResponses[rdv.id];
+      return `<div class="list-row">
+        <span>${rdv.when} — ${rdv.title}<br><small style="color:var(--muted)">${rdv.where}</small></span>
+        <span class="actions">
+          <button class="btn-present ${mine==='present'?'selected':''}" data-action="respond" data-id="${rdv.id}" data-value="present">✓ Présent</button>
+          <button class="btn-absent ${mine==='absent'?'selected':''}" data-action="respond" data-id="${rdv.id}" data-value="absent">✕ Absent</button>
+        </span>
+      </div>`;
+    }).join("");
+    if(MATCHES_TBC[state.team].length) main += MATCHES_TBC[state.team].map(m=>`<div class="tbc">${m.title} — <em>${m.note}</em></div>`).join("");
+  }
+
+  return `<div class="dash">${sidebar}<div class="dash-main">${main}</div></div>`;
+}
+
+/* ---------- VARIANTE C : agenda + tiroir de détail ---------- */
+function renderVariantC(){
+  const rdvs = RDVS[state.team];
+  const selected = rdvs.find(r=>r.id===state.selectedDay) || rdvs[0];
+
+  const strip = rdvs.map(r=>`<div class="day-chip ${state.selectedDay===r.id?'selected':''}" data-action="select-day" data-id="${r.id}">
+    <div>${r.when.split(",")[0].split(" ")[1]}</div>
+    <div class="dot"><span class="${r.kind==='match'?'dot-match':'dot-training'}"></span></div>
+  </div>`).join("");
+
+  let drawer = "";
+  if(state.role==="admin"){
+    drawer = `<div class="drawer">
+      <b>${selected.title}</b><div class="where">${selected.when} · ${selected.where}</div>
+      <div style="margin-top:10px"><button data-action="stub" data-label="modifier">Modifier ce Rdv</button>
+      <button data-action="stub" data-label="supprimer">Supprimer</button></div>
+    </div>`;
+  } else if(state.role==="entraineur"){
+    drawer = `<div class="drawer"><b>${selected.title}</b><div class="where">${selected.when} · ${selected.where}</div>
+      ${breakdownHtml(selected.reponses)}</div>`;
+  } else {
+    const mine = state.myResponses[selected.id];
+    drawer = `<div class="drawer"><b>${selected.title}</b><div class="where">${selected.when} · ${selected.where}</div>
+      <div class="respond-row" style="margin-top:10px">
+        <button class="btn-present ${mine==='present'?'selected':''}" data-action="respond" data-id="${selected.id}" data-value="present">Présent</button>
+        <button class="btn-absent ${mine==='absent'?'selected':''}" data-action="respond" data-id="${selected.id}" data-value="absent">Absent</button>
+      </div>
+      <div style="margin-top:8px; font-size:12px; color:var(--muted)">${selected.reponses.present.count} présents · ${selected.reponses.absent.count} absents · ${selected.reponses.unknown.count} sans réponse</div>
+    </div>`;
+  }
+
+  const tbcChips = MATCHES_TBC[state.team].length ? `<div class="chip-row">
+    <span style="font-size:12px;color:var(--muted)">Matchs à confirmer :</span>
+    ${MATCHES_TBC[state.team].map(m=>`<span class="chip">${m.title}</span>`).join("")}
+  </div>` : "";
+
+  return `<div class="phone">
+    <div class="notch"></div>
+    <div class="phone-body">
+      <div class="topline">
+        <span>${CLUB} · ${state.team}</span>
+        ${rolePillHtml()}
+      </div>
+      <div class="calendar-strip">${strip}</div>
+      ${drawer}
+      ${tbcChips}
+    </div>
+  </div>`;
+}
+
+/* ---------------------------------------------------------------
+   render()
+   --------------------------------------------------------------- */
+root.addEventListener("click", (e)=>{
+  const el = e.target.closest("[data-action='set-rdvtab']");
+  if(el){ state.rdvTab = el.dataset.value; render(); }
+});
+
+function render(){
+  document.getElementById("variant-label").textContent =
+    state.variant + " — " + VARIANTS.find(v=>v.key===state.variant).label;
+  roleSelect.value = state.role;
+
+  let note = "";
+  if(state.variant==="A") note = "Reprend le sketch fourni : cartes + onglets Entraînement/Match, réponses agrégées visibles avec chevron replier/déplier, premier Rdv à venir déplié par défaut.";
+  if(state.variant==="B") note = "Alternative desktop : sidebar Équipes + tableau matriciel joueur×Rdv pour l'Entraîneur (balayage rapide des trous), formulaires classiques pour l'Admin.";
+  if(state.variant==="C") note = "Alternative agenda : frise de jours en haut, détail dans un tiroir ; les Matchs sans date fixée apparaissent comme des puces à part, hors calendrier.";
+
+  let body;
+  if(state.variant==="A") body = renderVariantA();
+  else if(state.variant==="B") body = renderVariantB();
+  else body = renderVariantC();
+
+  root.innerHTML = `<div class="note">${note}</div>${body}`;
+}
+
+updateUrl();
+render();
+</script>
+</body>
+</html>
