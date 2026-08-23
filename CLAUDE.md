@@ -1,0 +1,17 @@
+# handball-asb
+
+App de gestion de présence pour les équipes de handball du club de Betschdorf.
+
+## Suivi du projet
+
+- Le travail de planification est suivi via **wayfinder** sur les issues GitHub de ce repo : la carte est l'[issue #1](https://github.com/ThomasGoetzmann/handball-asb/issues/1) (label `wayfinder:map`), ses tickets sont ses sub-issues.
+- Vocabulaire du domaine : [CONTEXT.md](./CONTEXT.md).
+
+## Développeur principal (Thomas)
+
+- Profil C#/.NET senior. Pas d'expérience préalable avec Blazor, Supabase, ou Row Level Security — appris pendant ce projet.
+- Priorise la **simplicité et la maintenabilité** sur la nouveauté technologique : apprendre est bienvenu si ça reste le choix le plus simple, pas un objectif en soi.
+- Veut pouvoir **intervenir manuellement dans le code** et comprendre l'architecture — éviter les solutions "boîte noire" ou trop magiques.
+- Préfère une solution existante/éprouvée à du développement maison quand c'est raisonnable (ex. auth), mais est à l'aise avec du code maison si nécessaire.
+- Tolérance au risque de sécurité faible à modérée pour ce projet : ce n'est pas une app à enjeux critiques (vol d'un token/lien = pas grave). Ne pas sur-ingénierer la sécurité.
+- Sur les fournisseurs tiers (hébergement/backend) : préfère un service géré, mais veut une **porte de sortie réaliste** en cas de changement de politique tarifaire — d'où la préférence pour des briques open-source/standards (ex. Supabase = Postgres/PostgREST/GoTrue) plutôt que du propriétaire fermé.
