@@ -4,43 +4,43 @@ Application permettant aux joueurs et entraîneurs d'un club de handball de déc
 
 ## Language
 
-**Club**:
+**Club** _(technique : pas de table dédiée — club unique, codé en config)_:
 L'organisation unique gérée par l'application (Betschdorf). Il n'y a et n'y aura qu'un seul Club à gérer — pas de multi-club.
 
-**Équipe**:
+**Équipe** _(technique : table `team`)_:
 Un groupe de joueurs du Club engagé dans une compétition (ex. SM1, SM2). Porte un Créneau récurrent et une page FFHB associée pour le scraping des Matchs.
 _Avoid_: Groupe, catégorie
 
-**Utilisateur**:
+**Utilisateur** _(technique : table `user`, `id` = `auth.users.id`)_:
 Une identité de connexion unique. Porte un flag Admin global et zéro ou plusieurs Adhésions. Une même personne physique n'a jamais qu'un seul Utilisateur, quel que soit le nombre de rôles qu'elle cumule.
 _Avoid_: Compte, membre
 
-**Adhésion**:
-Le lien entre un Utilisateur et une Équipe, portant un Rôle. Un Utilisateur peut avoir plusieurs Adhésions (sur des Équipes différentes, ou même plusieurs Adhésions à rôles différents sur la même Équipe — un joueur-entraîneur a une Adhésion Joueur et une Adhésion Entraîneur sur la même Équipe). L'appartenance à une Équipe est permanente jusqu'à retrait explicite ; il n'existe pas de rattachement ponctuel "pour un seul Rdv" (le cas du renfort se traite par une Adhésion normale).
+**Adhésion** _(technique : table `membership`)_:
+Le lien entre un Utilisateur et une Équipe, portant un Rôle. Un Utilisateur peut avoir plusieurs Adhésions (sur des Équipes différentes, ou même plusieurs Adhésions à rôles différents sur la même Équipe — un joueur-entraîneur a une Adhésion Joueur et une Adhésion Entraîneur sur la même Équipe). L'appartenance à une Équipe est permanente jusqu'à retrait explicite (technique : marquage via `end_date` nullable, jamais de suppression physique) ; il n'existe pas de rattachement ponctuel "pour un seul Rdv" (le cas du renfort se traite par une Adhésion normale).
 _Avoid_: Membership, appartenance, inscription
 
-**Rôle**:
+**Rôle** _(technique : colonne `role` sur `membership`, valeurs `player`/`coach`)_:
 Un attribut d'une Adhésion : soit Joueur, soit Entraîneur. Ce n'est jamais un attribut de l'Utilisateur — un Utilisateur peut être Entraîneur sur une Équipe et Joueur sur une autre.
 
-**Admin**:
+**Admin** _(technique : colonne `is_admin` sur `user`)_:
 Un flag global sur l'Utilisateur, indépendant de toute Adhésion. Un Admin peut être "pur" (issu du comité, sans Adhésion à aucune Équipe) ou cumuler le flag avec des Adhésions Joueur/Entraîneur. Un Utilisateur qui est à la fois Admin et Joueur/Entraîneur bascule entre une vue admin et une vue équipe, mais reste un seul et même Utilisateur.
 
-**Rdv**:
+**Rdv** _(technique : pas de table dédiée — concept générique recouvrant une ligne `training` ou `match` datée, càd `starts_at` non nul)_:
 Terme générique désignant un Entraînement ou un Match **daté** (une date/heure connue). Un Rdv appartient toujours à exactement une Équipe et sollicite des Réponses de ses participants attendus.
 
-**Entraînement**:
+**Entraînement** _(technique : table `training`)_:
 Un Rdv récurrent, généré automatiquement à partir du Créneau récurrent de son Équipe. Un Entraînement passé est figé et n'est plus affiché, mais ses données (dont les Réponses) restent conservées.
 
-**Match**:
-Une rencontre à venir d'une Équipe, dont l'existence et les informations (adversaire, date, heure) proviennent du calendrier officiel FFHB de la compétition de l'Équipe concernée. Un Match peut exister **sans date encore fixée** (à confirmer) — c'est le cas majoritaire en début de saison, pas une exception — auquel cas il n'est pas encore un Rdv et ne sollicite pas de Réponses ; il ne devient un Rdv qu'une fois sa date connue.
+**Match** _(technique : table `match`)_:
+Une rencontre à venir d'une Équipe, dont l'existence et les informations (adversaire, date, heure) proviennent du calendrier officiel FFHB de la compétition de l'Équipe concernée. Un Match peut exister **sans date encore fixée** (à confirmer) — c'est le cas majoritaire en début de saison, pas une exception — auquel cas il n'est pas encore un Rdv et ne sollicite pas de Réponses ; il ne devient un Rdv qu'une fois sa date connue. Identifié côté FFHB par une clé stable (technique : colonne `ext_match_id`, appelée `ext_rencontreId` dans la recherche de scraping).
 
-**Créneau récurrent**:
+**Créneau récurrent** _(technique : table `recurring_slot`)_:
 La règle (jour(s) de la semaine + heure) propre à une Équipe qui génère automatiquement ses Entraînements futurs. Modifier le Créneau récurrent met à jour tous les Entraînements futurs déjà générés à partir de lui (pas seulement ceux générés après la modification) ; l'Entraînement passé n'est jamais affecté par un changement de Créneau.
 _Avoid_: Récurrence, planning
 
-**Réponse**:
-L'état d'un participant attendu vis-à-vis d'un Rdv donné. Trois valeurs strictes : Présent, Absent, Sans réponse. Il n'existe pas d'état intermédiaire ("incertain").
+**Réponse** _(technique : table `response`, colonne `value`)_:
+L'état d'un participant attendu vis-à-vis d'un Rdv donné. Trois valeurs strictes : Présent, Absent, Sans réponse. Il n'existe pas d'état intermédiaire ("incertain"). Techniquement, seules les valeurs Présent/Absent sont stockées (`present`/`absent`) ; Sans réponse correspond à l'absence de ligne, et annuler sa Réponse supprime la ligne.
 _Avoid_: Statut, présence (le mot "présence" désigne le domaine dans son ensemble, pas cette valeur)
 
-**Invitation**:
+**Invitation** _(technique : table `invitation`)_:
 Le mécanisme par lequel un Admin ou un Entraîneur donne accès à l'application à une personne, via un lien magique envoyé par email, aboutissant à la création d'un Utilisateur. Il n'y a pas de mot de passe.

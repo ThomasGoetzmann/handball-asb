@@ -7,6 +7,11 @@ App de gestion de présence pour les équipes de handball du club de Betschdorf.
 - Le travail de planification est suivi via **wayfinder** sur les issues GitHub de ce repo : la carte est l'[issue #1](https://github.com/ThomasGoetzmann/handball-asb/issues/1) (label `wayfinder:map`), ses tickets sont ses sub-issues.
 - Vocabulaire du domaine : [CONTEXT.md](./CONTEXT.md).
 
+## Langue
+
+- Application et documentation (UI, CONTEXT.md, commentaires, issues) : **français**.
+- Termes techniques (noms de tables/colonnes, code, identifiants) : **anglais**. Le lien entre un terme métier et son équivalent technique est documenté dans [CONTEXT.md](./CONTEXT.md) (annotation `_(technique : ...)_` sous chaque terme concerné).
+
 ## Développeur principal (Thomas)
 
 - Profil C#/.NET senior. Pas d'expérience préalable avec Blazor, Supabase, ou Row Level Security — appris pendant ce projet.
