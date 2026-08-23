@@ -26,13 +26,13 @@ Un attribut d'une Adhésion : soit Joueur, soit Entraîneur. Ce n'est jamais un 
 Un flag global sur l'Utilisateur, indépendant de toute Adhésion. Un Admin peut être "pur" (issu du comité, sans Adhésion à aucune Équipe) ou cumuler le flag avec des Adhésions Joueur/Entraîneur. Un Utilisateur qui est à la fois Admin et Joueur/Entraîneur bascule entre une vue admin et une vue équipe, mais reste un seul et même Utilisateur.
 
 **Rdv**:
-Terme générique désignant un Entraînement ou un Match. Un Rdv appartient toujours à exactement une Équipe.
+Terme générique désignant un Entraînement ou un Match **daté** (une date/heure connue). Un Rdv appartient toujours à exactement une Équipe et sollicite des Réponses de ses participants attendus.
 
 **Entraînement**:
 Un Rdv récurrent, généré automatiquement à partir du Créneau récurrent de son Équipe. Un Entraînement passé est figé et n'est plus affiché, mais ses données (dont les Réponses) restent conservées.
 
 **Match**:
-Un Rdv dont l'existence et les informations (date, heure, adversaire) proviennent du scraping de la page FFHB de l'Équipe concernée.
+Une rencontre à venir d'une Équipe, dont l'existence et les informations (adversaire, date, heure) proviennent du calendrier officiel FFHB de la compétition de l'Équipe concernée. Un Match peut exister **sans date encore fixée** (à confirmer) — c'est le cas majoritaire en début de saison, pas une exception — auquel cas il n'est pas encore un Rdv et ne sollicite pas de Réponses ; il ne devient un Rdv qu'une fois sa date connue.
 
 **Créneau récurrent**:
 La règle (jour(s) de la semaine + heure) propre à une Équipe qui génère automatiquement ses Entraînements futurs. Modifier le Créneau récurrent met à jour tous les Entraînements futurs déjà générés à partir de lui (pas seulement ceux générés après la modification) ; l'Entraînement passé n'est jamais affecté par un changement de Créneau.
