@@ -8,8 +8,11 @@ Application permettant aux joueurs et entraîneurs d'un club de handball de déc
 L'organisation unique gérée par l'application (Betschdorf). Il n'y a et n'y aura qu'un seul Club à gérer — pas de multi-club.
 
 **Équipe** _(technique : table `team`)_:
-Un groupe de joueurs du Club (ex. l'unique Équipe Senior "SM Senior"). Porte un Créneau récurrent commun à tous ses membres. Peut être engagée dans plusieurs compétitions FFHB à la fois (ex. SM Senior joue en SM1 et en SM2) — le rattachement Équipe↔page(s) FFHB pour le scraping des Matchs est en cours de reconception, voir [Adapter le modèle Équipe/Match pour une Équipe engagée dans plusieurs compétitions](https://github.com/ThomasGoetzmann/handball-asb/issues/13).
+Un groupe de joueurs du Club (ex. l'unique Équipe Senior "SM Senior"). Porte un Créneau récurrent commun à tous ses membres. Peut être engagée dans plusieurs Compétitions FFHB à la fois (ex. SM Senior joue en SM1 et en SM2, voire une Coupe) — voir Compétition.
 _Avoid_: Groupe, catégorie
+
+**Compétition** _(technique : table `competition`, `team_id` FK NOT NULL vers `team`)_:
+Une compétition FFHB (ex. SM1, SM2, ou une Coupe) dans laquelle une Équipe est engagée ; porte sa propre page FFHB source pour le scraping des Matchs. Une Équipe peut être engagée dans plusieurs Compétitions simultanément. Un Match appartient à exactement une Compétition mais reste rattaché à l'unique Équipe pour l'audience des Réponses (Adhésion/RLS de l'Équipe inchangées).
 
 **Utilisateur** _(technique : table `user`, `id` = `auth.users.id`)_:
 Une identité de connexion unique. Porte un flag Admin global et zéro ou plusieurs Adhésions. Une même personne physique n'a jamais qu'un seul Utilisateur, quel que soit le nombre de rôles qu'elle cumule.
@@ -31,8 +34,8 @@ Terme générique désignant un Entraînement ou un Match **daté** (une date/he
 **Entraînement** _(technique : table `training`)_:
 Un Rdv récurrent, généré automatiquement à partir du Créneau récurrent de son Équipe. Un Entraînement passé est figé et n'est plus affiché, mais ses données (dont les Réponses) restent conservées.
 
-**Match** _(technique : table `match`)_:
-Une rencontre à venir d'une Équipe, dont l'existence et les informations (adversaire, date, heure) proviennent du calendrier officiel FFHB de la compétition de l'Équipe concernée. Un Match peut exister **sans date encore fixée** (à confirmer) — c'est le cas majoritaire en début de saison, pas une exception — auquel cas il n'est pas encore un Rdv et ne sollicite pas de Réponses ; il ne devient un Rdv qu'une fois sa date connue. Identifié côté FFHB par une clé stable (technique : colonne `ext_match_id`, appelée `ext_rencontreId` dans la recherche de scraping).
+**Match** _(technique : table `match`, `competition_id` FK NOT NULL vers `competition`, `team_id` conservé)_:
+Une rencontre à venir d'une Équipe, dont l'existence et les informations (adversaire, date, heure) proviennent du calendrier officiel FFHB de sa Compétition. Un Match appartient toujours à exactement une Compétition, mais reste rattaché à l'unique Équipe via `team_id` (scope Adhésion/RLS inchangé). Un Match peut exister **sans date encore fixée** (à confirmer) — c'est le cas majoritaire en début de saison, pas une exception — auquel cas il n'est pas encore un Rdv et ne sollicite pas de Réponses ; il ne devient un Rdv qu'une fois sa date connue. Identifié côté FFHB par une clé stable, unique sur l'ensemble de la plateforme FFHB toutes Compétitions confondues (technique : colonne `ext_match_id`, appelée `ext_rencontreId` dans la recherche de scraping).
 
 **Créneau récurrent** _(technique : table `recurring_slot`)_:
 La règle (jour(s) de la semaine + heure) propre à une Équipe qui génère automatiquement ses Entraînements futurs. Modifier le Créneau récurrent met à jour tous les Entraînements futurs déjà générés à partir de lui (pas seulement ceux générés après la modification) ; l'Entraînement passé n'est jamais affecté par un changement de Créneau.
