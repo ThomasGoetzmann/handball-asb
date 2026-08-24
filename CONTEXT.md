@@ -43,4 +43,5 @@ L'état d'un participant attendu vis-à-vis d'un Rdv donné. Trois valeurs stric
 _Avoid_: Statut, présence (le mot "présence" désigne le domaine dans son ensemble, pas cette valeur)
 
 **Invitation** _(technique : table `invitation`)_:
-Le mécanisme par lequel un Admin ou un Entraîneur donne accès à l'application à une personne, via un lien magique envoyé par email, aboutissant à la création d'un Utilisateur. Il n'y a pas de mot de passe.
+Le mécanisme par lequel un Admin ou un Entraîneur donne accès à l'application à une personne, en pré-assignant une Adhésion (Équipe + Rôle) avant même sa première connexion. Porte toujours un seul couple Équipe + Rôle ; inviter quelqu'un pour plusieurs (ex. Joueur sur SM1 et Entraîneur sur SM2) crée plusieurs Invitations. L'Entraîneur/Admin qui invite saisit lui-même le nom de la personne invitée — celle-ci ne le choisit pas à son arrivée. Se matérialise par un lien à usage unique que l'inviteur transmet lui-même à la personne, par le canal de son choix (SMS, WhatsApp, email personnel...) — l'application n'envoie aucun email elle-même. Une Invitation est en attente, acceptée, ou révoquée ; que l'email corresponde ou non à un Utilisateur déjà existant, le parcours est le même. Il n'y a pas de mot de passe.
+_Avoid_: Lien magique (mécanisme sous-jacent d'authentification, pas le concept métier d'Invitation)
