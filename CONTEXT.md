@@ -8,7 +8,7 @@ Application permettant aux joueurs et entraîneurs d'un club de handball de déc
 L'organisation unique gérée par l'application (Betschdorf). Il n'y a et n'y aura qu'un seul Club à gérer — pas de multi-club.
 
 **Équipe** _(technique : table `team`)_:
-Un groupe de joueurs du Club engagé dans une compétition (ex. SM1, SM2). Porte un Créneau récurrent et une page FFHB associée pour le scraping des Matchs.
+Un groupe de joueurs du Club (ex. l'unique Équipe Senior "SM Senior"). Porte un Créneau récurrent commun à tous ses membres. Peut être engagée dans plusieurs compétitions FFHB à la fois (ex. SM Senior joue en SM1 et en SM2) — le rattachement Équipe↔page(s) FFHB pour le scraping des Matchs est en cours de reconception, voir [Adapter le modèle Équipe/Match pour une Équipe engagée dans plusieurs compétitions](https://github.com/ThomasGoetzmann/handball-asb/issues/13).
 _Avoid_: Groupe, catégorie
 
 **Utilisateur** _(technique : table `user`, `id` = `auth.users.id`)_:
