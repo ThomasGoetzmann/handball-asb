@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <ServiceWorkerAssetsManifest>service-worker-assets.js</ServiceWorkerAssetsManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.9" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.9" PrivateAssets="all" />
+    <!--
+      Épinglé volontairement à 1.5.0 (pas la dernière) : 1.6.0/1.6.1 (sortis 07/08 et 25/08/2026)
+      référencent Supabase.Core.Http.RetryOptions (feature "opt-in retry" côté Postgrest/Gotrue),
+      un type jamais publié dans aucune version NuGet de Supabase.Core (resté à 1.2.0 depuis
+      22/07/2026) — bug de coordination de release en amont, pas un problème côté nous. Ça plante
+      au tout premier rendu (TypeLoadException dès la construction de SupabaseOptions, même sans
+      toucher à PostgrestRetry). Repasser à une version plus récente seulement une fois
+      Supabase.Core republié avec ce type (vérifier avant de bump : `dotnet run` doit encore
+      afficher le formulaire de connexion, pas "An unhandled error has occurred").
+    -->
+    <PackageReference Include="Supabase" Version="1.5.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
+  </ItemGroup>
+
+</Project>
