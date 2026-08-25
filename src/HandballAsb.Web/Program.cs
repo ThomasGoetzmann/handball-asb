@@ -35,5 +35,6 @@ builder.Services.AddScoped(sp =>
 builder.Services.AddScoped<BrowserInterop>();
 builder.Services.AddScoped<SessionClaimService>();
 builder.Services.AddScoped<AuthSession>();
+builder.Services.AddScoped<LoginLinkClient>();
 
 await builder.Build().RunAsync();

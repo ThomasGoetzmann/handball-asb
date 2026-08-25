@@ -1,6 +1,5 @@
-@using System.Net.Http.Json
 @inject BrowserInterop BrowserInterop
-@inject IConfiguration Configuration
+@inject LoginLinkClient LoginLinkClient
 
 <div class="login">
     <h1>handball-asb</h1>
@@ -38,7 +37,7 @@
     // Aucun envoi d'email :
     // le lien est généré par une Edge Function (service_role, jamais exposée au navigateur),
     // puis affiché ici, à copier soi-même.
-    // Voir supabase/functions/generate-login-link pour le détail,
+    // Voir LoginLinkClient et supabase/functions/generate-login-link pour le détail,
     // et le compromis de sécurité v1 assumé (à revoir en v2).
     private async Task GenerateLinkAsync()
     {
@@ -47,32 +46,16 @@
         _sending = true;
         try
         {
-            var supabaseUrl = Configuration["Supabase:Url"];
-            var anonKey = Configuration["Supabase:AnonKey"];
             var origin = await BrowserInterop.GetOriginAsync();
+            var result = await LoginLinkClient.GenerateAsync(_email, origin);
 
-            using var http = new HttpClient();
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"{supabaseUrl}/functions/v1/generate-login-link")
+            if (result.ActionLink is null)
             {
-                Content = JsonContent.Create(new { email = _email, redirectTo = origin }),
-            };
-            request.Headers.Add("apikey", anonKey);
-            request.Headers.Add("Authorization", $"Bearer {anonKey}");
-
-            var response = await http.SendAsync(request);
-            var body = await response.Content.ReadFromJsonAsync<GenerateLoginLinkResponse>();
-
-            if (!response.IsSuccessStatusCode || body?.ActionLink is null)
-            {
-                _error = body?.Error ?? "Impossible de générer le lien. Réessaie dans un instant.";
+                _error = result.Error;
                 return;
             }
 
-            _actionLink = body.ActionLink;
-        }
-        catch (Exception)
-        {
-            _error = "Impossible de générer le lien. Réessaie dans un instant.";
+            _actionLink = result.ActionLink;
         }
         finally
         {
