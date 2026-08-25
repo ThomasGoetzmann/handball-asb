@@ -1,2 +1,6 @@
 .claude/worktrees/
 .env
+
+# .NET
+bin/
+obj/

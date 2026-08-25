@@ -1,0 +1,90 @@
+@page "/"
+@using HandballAsb.Web.Components
+@using HandballAsb.Web.Models
+@using Supabase.Gotrue
+@inject Supabase.Client SupabaseClient
+@inject BrowserInterop BrowserInterop
+@inject SessionClaimService ClaimService
+@implements IDisposable
+
+<PageTitle>handball-asb</PageTitle>
+
+@if (!_initialized)
+{
+    <p>Chargement…</p>
+}
+else if (_session is null)
+{
+    <LoginForm />
+}
+else
+{
+    <div class="home">
+        <p>Connecté en tant que <strong>@(_displayName ?? _session.User?.Email)</strong>.</p>
+        <button @onclick="SignOutAsync">Se déconnecter</button>
+    </div>
+}
+
+@code {
+    private bool _initialized;
+    private Session? _session;
+    private string? _displayName;
+    private Supabase.Gotrue.Interfaces.IGotrueClient<User, Session>.AuthEventHandler? _authListener;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Recharge la session persistée (localStorage) si elle existe.
+        await SupabaseClient.InitializeAsync();
+
+        // Réception du lien magique (spec §5.2) : les tokens arrivent dans le fragment d'URL
+        // (#access_token=...), jamais vus côté serveur — le SDK sait les extraire lui-même à
+        // partir de l'URL courante.
+        var currentUrl = await BrowserInterop.GetCurrentUrlAsync();
+        if (currentUrl.Contains("access_token=", StringComparison.Ordinal))
+        {
+            await SupabaseClient.Auth.GetSessionFromUrl(new Uri(currentUrl));
+            await BrowserInterop.ClearUrlFragmentAsync();
+        }
+
+        // Réagit aux changements ultérieurs (déconnexion, rafraîchissement de token) sans
+        // recharger la page.
+        _authListener = (_, _) => _ = InvokeAsync(async () =>
+        {
+            await RefreshSessionStateAsync();
+            StateHasChanged();
+        });
+        SupabaseClient.Auth.AddStateChangedListener(_authListener);
+
+        await RefreshSessionStateAsync();
+        _initialized = true;
+    }
+
+    private async Task RefreshSessionStateAsync()
+    {
+        _session = SupabaseClient.Auth.CurrentSession;
+        _displayName = null;
+
+        if (_session?.User?.Id is not { } userId)
+        {
+            return;
+        }
+
+        // Exécuté à chaque connexion, pas seulement la première (spec §5.2).
+        await ClaimService.ClaimAsync(_session);
+
+        var userRow = await SupabaseClient.From<UserRow>()
+            .Where(u => u.Id == Guid.Parse(userId))
+            .Single();
+        _displayName = userRow?.DisplayName;
+    }
+
+    private Task SignOutAsync() => SupabaseClient.Auth.SignOut();
+
+    public void Dispose()
+    {
+        if (_authListener is not null)
+        {
+            SupabaseClient.Auth.RemoveStateChangedListener(_authListener);
+        }
+    }
+}

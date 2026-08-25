@@ -1,0 +1,54 @@
+@inject Supabase.Client SupabaseClient
+@inject BrowserInterop BrowserInterop
+
+<div class="login">
+    <h1>handball-asb</h1>
+
+    @if (_linkSent)
+    {
+        <p>Lien envoyé à <strong>@_email</strong> — vérifie ta boîte mail.</p>
+    }
+    else
+    {
+        <form @onsubmit="SendMagicLinkAsync" @onsubmit:preventDefault="true">
+            <input type="email" @bind="_email" @bind:event="oninput" placeholder="Ton email" required />
+            <button type="submit" disabled="@_sending">Envoyer le lien de connexion</button>
+        </form>
+        @if (_error is not null)
+        {
+            <p class="error">@_error</p>
+        }
+    }
+</div>
+
+@code {
+    private string _email = string.Empty;
+    private bool _sending;
+    private bool _linkSent;
+    private string? _error;
+
+    private async Task SendMagicLinkAsync()
+    {
+        _error = null;
+        _sending = true;
+        try
+        {
+            // RedirectTo doit correspondre à une "Redirect URL" autorisée dans le dashboard
+            // Supabase Auth (déjà configuré lors du provisioning, issue #15).
+            var origin = await BrowserInterop.GetOriginAsync();
+            await SupabaseClient.Auth.SignInWithOtp(new Supabase.Gotrue.SignInWithPasswordlessEmailOptions(_email)
+            {
+                EmailRedirectTo = origin,
+            });
+            _linkSent = true;
+        }
+        catch (Exception)
+        {
+            _error = "Impossible d'envoyer le lien de connexion. Réessaie dans un instant.";
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+}
