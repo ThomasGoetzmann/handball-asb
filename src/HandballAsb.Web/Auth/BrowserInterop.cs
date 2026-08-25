@@ -41,6 +41,13 @@ public sealed class BrowserInterop : IAsyncDisposable
         await module.InvokeVoidAsync("clearUrlFragment");
     }
 
+    /// <summary>
+    /// Copie dans le presse-papier via l'API navigateur standard (pas de module JS nécessaire,
+    /// <c>navigator.clipboard.writeText</c> est une fonction globale résolvable directement).
+    /// </summary>
+    public ValueTask CopyToClipboardAsync(string text) =>
+        _jsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", text);
+
     public async ValueTask DisposeAsync()
     {
         if (_module is not null)

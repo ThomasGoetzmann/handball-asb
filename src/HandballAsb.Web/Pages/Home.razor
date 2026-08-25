@@ -33,7 +33,14 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        // Recharge la session persistée (localStorage) si elle existe.
+        // Recharge la session persistée (localStorage) si elle existe, puis la rafraîchit.
+        // Les deux appels sont nécessaires (cf. doc XML de Client.RetrieveSessionAsync côté
+        // gotrue-csharp, "Sessions are not automatically retrieved when this object is
+        // created.") : InitializeAsync() seul n'appelle QUE RetrieveSessionAsync(), qui elle
+        // ne fait rien tant qu'aucune CurrentSession n'existe déjà en mémoire — LoadSession()
+        // (synchrone, lit BrowserSessionPersistence) doit être appelée en premier pour peupler
+        // cette session en mémoire avant qu'InitializeAsync() puisse la rafraîchir.
+        SupabaseClient.Auth.LoadSession();
         await SupabaseClient.InitializeAsync();
 
         // Réception du lien magique (spec §5.2) : les tokens arrivent dans le fragment d'URL
@@ -72,10 +79,17 @@ else
         // Exécuté à chaque connexion, pas seulement la première (spec §5.2).
         await ClaimService.ClaimAsync(_session);
 
-        var userRow = await SupabaseClient.From<UserRow>()
-            .Where(u => u.Id == Guid.Parse(userId))
-            .Single();
-        _displayName = userRow?.DisplayName;
+        // Guid.Parse doit être évalué avant le lambda : le visiteur d'expression du SDK
+        // Postgrest ne sait pas traduire un appel de méthode arbitraire à l'intérieur du
+        // prédicat, seulement une variable capturée (même piège que dans SessionClaimService).
+        var id = Guid.Parse(userId);
+        var users = await SupabaseClient.From<UserRow>()
+            .Where(u => u.Id == id)
+            .Get();
+        // .Get() plutôt que .Single() : une session valide sans public.user (email jamais
+        // invité) ne doit pas planter l'affichage, juste laisser _displayName à null (fallback
+        // sur l'email, cf. ci-dessus).
+        _displayName = users.Models.FirstOrDefault()?.DisplayName;
     }
 
     private Task SignOutAsync() => SupabaseClient.Auth.SignOut();
