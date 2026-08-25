@@ -8,7 +8,7 @@ Application permettant aux joueurs et entraîneurs d'un club de handball de déc
 L'organisation unique gérée par l'application (Betschdorf). Il n'y a et n'y aura qu'un seul Club à gérer — pas de multi-club.
 
 **Équipe** _(technique : table `team`)_:
-Un groupe de joueurs du Club (ex. l'unique Équipe Senior "SM Senior"). Porte un Créneau récurrent commun à tous ses membres. Peut être engagée dans plusieurs Compétitions FFHB à la fois (ex. SM Senior joue en SM1 et en SM2, voire une Coupe) — voir Compétition.
+Un groupe de joueurs du Club (ex. l'unique Équipe Senior "SM"). Porte un Créneau récurrent commun à tous ses membres. Peut être engagée dans plusieurs Compétitions FFHB à la fois (ex. SM joue en SM1 et en SM2, voire une Coupe) — voir Compétition.
 _Avoid_: Groupe, catégorie
 
 **Compétition** _(technique : table `competition`, `team_id` FK NOT NULL vers `team`)_:

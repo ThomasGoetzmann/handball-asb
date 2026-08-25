@@ -6,7 +6,7 @@ Vocabulaire métier ↔ technique : voir [CONTEXT.md](../CONTEXT.md), qui reste 
 
 ## 1. Portée de la v1
 
-Un seul club (Betschdorf), une seule Équipe Senior **"SM Senior"** (~30 personnes), engagée dans deux compétitions FFHB (**SM1**, **SM2**). Le modèle est prévu pour accueillir d'autres Équipes du même club plus tard, mais rien de plus n'est construit en v1.
+Un seul club (Betschdorf), une seule Équipe Senior **"SM"** (~30 personnes), engagée dans deux compétitions FFHB (**SM1**, **SM2**). Le modèle est prévu pour accueillir d'autres Équipes du même club plus tard, mais rien de plus n'est construit en v1.
 
 Hors scope v1 (voir la carte pour le détail de chaque point) : statistiques de présence sur la saison, notifications/rappels push, sélection explicite des joueurs retenus par Match, messagerie intégrée, export calendrier personnel, gestion multi-club, purge automatique des données de fin de saison.
 
