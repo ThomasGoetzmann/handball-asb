@@ -24,22 +24,29 @@ public sealed class SessionClaimService
         _logger = logger;
     }
 
-    public async Task ClaimAsync(Session session)
+    /// <summary>
+    /// Renvoie le DisplayName de l'Utilisateur (existant ou nouvellement créé),
+    /// ou <c>null</c> si aucune réclamation n'a été possible
+    /// (email jamais invité, ou échec — voir le <c>catch</c> ci-dessous).
+    /// </summary>
+    public async Task<string?> ClaimAsync(Session session)
     {
         var userId = session.User?.Id;
         var email = session.User?.Email;
         if (userId is null || email is null)
         {
-            return;
+            return null;
         }
 
         var id = Guid.Parse(userId);
+        string? displayName = null;
 
         try
         {
             var existingUser = await _client.From<UserRow>()
                 .Where(u => u.Id == id)
                 .Single();
+            displayName = existingUser?.DisplayName;
 
             var pendingInvitations = await _client.From<InvitationRow>()
                 .Where(i => i.Email == email && i.Status == "pending")
@@ -56,13 +63,14 @@ public sealed class SessionClaimService
                     _logger.LogWarning(
                         "Connexion sans invitation ni compte existant pour {Email} — aucune réclamation possible.",
                         email);
-                    return;
+                    return null;
                 }
 
+                displayName = invitations[0].InvitedDisplayName;
                 await _client.From<UserRow>().Insert(new UserRow
                 {
                     Id = id,
-                    DisplayName = invitations[0].InvitedDisplayName,
+                    DisplayName = displayName,
                     IsAdmin = false,
                 });
             }
@@ -88,12 +96,15 @@ public sealed class SessionClaimService
                     .Where(i => i.Id == invitation.Id)
                     .Update(invitation);
             }
+
+            return displayName;
         }
         catch (Exception ex)
         {
-            // Ne bloque jamais le rendu de l'app :
-            // si la réclamation échoue, l'Utilisateur reste juste sans Adhésion.
+            // Ne bloque jamais le rendu de l'app : si la réclamation échoue, l'Utilisateur reste
+            // juste sans Adhésion. On renvoie ce qu'on a pu résoudre avant l'échec (sinon null).
             _logger.LogError(ex, "Échec de la réclamation d'Invitation pour {Email}.", email);
+            return displayName;
         }
     }
 }
