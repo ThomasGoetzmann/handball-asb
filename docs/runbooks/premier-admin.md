@@ -25,10 +25,10 @@ Prérequis : accès au dashboard Supabase du projet (rôle Owner/Admin sur le pr
 
 ## Étape 2 — Créer la ligne `public.user`
 
-Dans le **SQL Editor** du dashboard Supabase :
+Dans le **SQL Editor** du dashboard Supabase (`user` est un mot réservé Postgres, d'où les guillemets doubles) :
 
 ```sql
-insert into public.user (id, display_name, is_admin)
+insert into public."user" (id, display_name, is_admin)
 values ('<uuid-étape-1>', '<prénom ou surnom choisi>', true);
 ```
 
@@ -69,5 +69,5 @@ Même procédure, en sautant les étapes déjà faites :
 - Si la ligne `public.user` existe déjà mais sans `is_admin` : remplacer l'Étape 2 par :
 
   ```sql
-  update public.user set is_admin = true where id = '<uuid>';
+  update public."user" set is_admin = true where id = '<uuid>';
   ```
