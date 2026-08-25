@@ -9,10 +9,10 @@ namespace HandballAsb.Web.Models;
 [Table("user")]
 public class UserRow : BaseModel
 {
-    // shouldInsert=true explicite : par défaut PrimaryKeyAttribute suppose une PK générée par la
-    // base (gen_random_uuid()) et l'omet de l'INSERT — mais ici id = auth.uid(), fourni par le
-    // client, jamais généré par Postgres. Sans ce flag, l'INSERT part sans id, et la policy
-    // RLS (id = auth.uid()) échoue avec un id NULL — testé empiriquement, cf. issue #19.
+    // shouldInsert=true explicite : par défaut, PrimaryKeyAttribute suppose une PK générée par
+    // Postgres et l'omet de l'INSERT.
+    // Ici id = auth.uid(), fourni par le client, pas par Postgres :
+    // sans ce flag, l'INSERT part sans id et la policy RLS échoue (testé, cf. issue #19).
     [PrimaryKey("id", true)]
     public Guid Id { get; set; }
 

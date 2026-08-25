@@ -18,8 +18,8 @@ var supabaseAnonKey = builder.Configuration["Supabase:AnonKey"]
 
 builder.Services.AddScoped(sp =>
 {
-    // IJSInProcessRuntime : synchrone, disponible seulement en Blazor WebAssembly (jamais en
-    // Server) — exigé par IGotrueSessionPersistence<Session>, voir BrowserSessionPersistence.
+    // IJSInProcessRuntime : synchrone, disponible seulement en Blazor WebAssembly (jamais Server).
+    // Exigé par IGotrueSessionPersistence<Session> — voir BrowserSessionPersistence.
     var jsRuntime = (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>();
     var sessionPersistence = new BrowserSessionPersistence(jsRuntime);
 

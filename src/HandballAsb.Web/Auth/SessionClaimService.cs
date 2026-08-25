@@ -5,14 +5,13 @@ using Supabase.Gotrue;
 namespace HandballAsb.Web.Auth;
 
 /// <summary>
-/// Réclamation d'Invitation → Adhésion (spec §5.2), exécutée entièrement côté client, à chaque
-/// connexion (pas seulement la première) :
-/// 1. Crée `public.user` si absent (display_name repris de l'Invitation).
-/// 2. Cherche les `invitation` `pending` de l'email de session.
-/// 3. Crée les `membership` correspondantes, marque ces Invitations `accepted`.
+/// Réclame les Invitations en Adhésions (spec §5.2), côté client, à chaque connexion :
+/// 1. crée `public.user` si absent (display_name repris de l'Invitation) ;
+/// 2. cherche les `invitation` `pending` pour l'email de la session ;
+/// 3. crée les `membership` correspondantes, marque ces Invitations `accepted`.
 ///
-/// Idempotent par construction : une fois une Invitation `accepted`, elle ne ressort plus de la
-/// recherche en (2), donc rejouer cette méthode sur une session déjà réclamée ne fait rien.
+/// Idempotent : une Invitation `accepted` ne ressort plus de l'étape 2,
+/// donc rejouer cette méthode sur une session déjà réclamée ne fait rien.
 /// </summary>
 public sealed class SessionClaimService
 {
@@ -51,9 +50,9 @@ public sealed class SessionClaimService
             {
                 if (invitations.Count == 0)
                 {
-                    // Personne n'a jamais invité cet email et public.user n'existe pas encore :
-                    // aucune source pour display_name (cas normalement impossible pour qui a été
-                    // correctement invité, ou provisionné à la main via le runbook Admin §9).
+                    // Email jamais invité et public.user inexistant :
+                    // aucune source pour display_name.
+                    // Ne devrait pas arriver pour un compte invité ou créé via le runbook Admin (§9).
                     _logger.LogWarning(
                         "Connexion sans invitation ni compte existant pour {Email} — aucune réclamation possible.",
                         email);
@@ -70,14 +69,10 @@ public sealed class SessionClaimService
 
             foreach (var invitation in invitations)
             {
-                // Returning = Minimal impératif ici (vérifié empiriquement) : PostgREST évalue la
-                // policy SELECT de `membership` (membership_select_member, self-référentielle via
-                // has_active_membership) sur la ligne pour construire le retour de l'INSERT ; à cet
-                // instant précis, la ligne qu'on vient d'insérer n'est pas encore visible pour cette
-                // ré-évaluation, et Postgres échoue l'INSERT entier avec "new row violates row-level
-                // security policy" — alors que la policy INSERT elle-même est satisfaite. Demander
-                // Minimal évite cette évaluation SELECT superflue (on n'a pas besoin de la ligne
-                // retournée).
+                // Returning = Minimal obligatoire ici (vérifié empiriquement).
+                // Sans lui, PostgREST réévalue la policy SELECT de `membership` pour renvoyer la ligne insérée,
+                // mais elle n'y est pas encore visible : l'INSERT entier échoue,
+                // même si la policy INSERT est satisfaite.
                 await _client.From<MembershipRow>().Insert(
                     new MembershipRow
                     {
@@ -96,8 +91,8 @@ public sealed class SessionClaimService
         }
         catch (Exception ex)
         {
-            // Ne bloque jamais le rendu de l'app : au pire l'Utilisateur reste sans Adhésion
-            // tant que la réclamation échoue, sans casser la connexion elle-même.
+            // Ne bloque jamais le rendu de l'app :
+            // si la réclamation échoue, l'Utilisateur reste juste sans Adhésion.
             _logger.LogError(ex, "Échec de la réclamation d'Invitation pour {Email}.", email);
         }
     }

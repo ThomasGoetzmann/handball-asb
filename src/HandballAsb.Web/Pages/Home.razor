@@ -33,19 +33,17 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        // Recharge la session persistée (localStorage) si elle existe, puis la rafraîchit.
-        // Les deux appels sont nécessaires (cf. doc XML de Client.RetrieveSessionAsync côté
-        // gotrue-csharp, "Sessions are not automatically retrieved when this object is
-        // created.") : InitializeAsync() seul n'appelle QUE RetrieveSessionAsync(), qui elle
-        // ne fait rien tant qu'aucune CurrentSession n'existe déjà en mémoire — LoadSession()
-        // (synchrone, lit BrowserSessionPersistence) doit être appelée en premier pour peupler
-        // cette session en mémoire avant qu'InitializeAsync() puisse la rafraîchir.
+        // Recharge la session persistée (localStorage), puis la rafraîchit.
+        // Les deux appels sont nécessaires : InitializeAsync() seul appelle RetrieveSessionAsync(),
+        // qui ne fait rien tant qu'aucune CurrentSession n'existe déjà en mémoire.
+        // LoadSession() (synchrone, via BrowserSessionPersistence) doit donc s'exécuter en premier,
+        // pour peupler cette session avant que InitializeAsync() puisse la rafraîchir.
         SupabaseClient.Auth.LoadSession();
         await SupabaseClient.InitializeAsync();
 
-        // Réception du lien magique (spec §5.2) : les tokens arrivent dans le fragment d'URL
-        // (#access_token=...), jamais vus côté serveur — le SDK sait les extraire lui-même à
-        // partir de l'URL courante.
+        // Réception du lien magique (spec §5.2) :
+        // les tokens arrivent dans le fragment d'URL (#access_token=...), jamais vus côté serveur.
+        // Le SDK sait les extraire lui-même depuis l'URL courante.
         var currentUrl = await BrowserInterop.GetCurrentUrlAsync();
         if (currentUrl.Contains("access_token=", StringComparison.Ordinal))
         {
@@ -53,8 +51,8 @@ else
             await BrowserInterop.ClearUrlFragmentAsync();
         }
 
-        // Réagit aux changements ultérieurs (déconnexion, rafraîchissement de token) sans
-        // recharger la page.
+        // Réagit aux changements ultérieurs (déconnexion, rafraîchissement de token),
+        // sans recharger la page.
         _authListener = (_, _) => _ = InvokeAsync(async () =>
         {
             await RefreshSessionStateAsync();
@@ -79,16 +77,16 @@ else
         // Exécuté à chaque connexion, pas seulement la première (spec §5.2).
         await ClaimService.ClaimAsync(_session);
 
-        // Guid.Parse doit être évalué avant le lambda : le visiteur d'expression du SDK
-        // Postgrest ne sait pas traduire un appel de méthode arbitraire à l'intérieur du
-        // prédicat, seulement une variable capturée (même piège que dans SessionClaimService).
+        // Guid.Parse doit être évalué avant le lambda :
+        // le SDK Postgrest ne sait traduire qu'une variable capturée dans le prédicat,
+        // pas un appel de méthode arbitraire (même piège que dans SessionClaimService).
         var id = Guid.Parse(userId);
         var users = await SupabaseClient.From<UserRow>()
             .Where(u => u.Id == id)
             .Get();
-        // .Get() plutôt que .Single() : une session valide sans public.user (email jamais
-        // invité) ne doit pas planter l'affichage, juste laisser _displayName à null (fallback
-        // sur l'email, cf. ci-dessus).
+        // .Get() plutôt que .Single() :
+        // une session valide sans public.user (email jamais invité) ne doit pas planter l'affichage,
+        // juste laisser _displayName à null (fallback sur l'email).
         _displayName = users.Models.FirstOrDefault()?.DisplayName;
     }
 
