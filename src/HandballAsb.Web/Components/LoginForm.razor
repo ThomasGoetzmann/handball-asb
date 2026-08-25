@@ -35,10 +35,11 @@
     private string? _actionLink;
     private string? _error;
 
-    // Aucun envoi d'email nulle part (ni SMTP externe, ni mailer intégré Supabase — voir
-    // supabase/functions/generate-login-link) : le lien est généré via une Edge Function
-    // (service_role côté serveur, jamais exposée au navigateur) et affiché ici, à copier soi-même.
-    // Compromis de sécurité v1 assumé et documenté dans la Function — voir issue de suivi v2.
+    // Aucun envoi d'email :
+    // le lien est généré par une Edge Function (service_role, jamais exposée au navigateur),
+    // puis affiché ici, à copier soi-même.
+    // Voir supabase/functions/generate-login-link pour le détail,
+    // et le compromis de sécurité v1 assumé (à revoir en v2).
     private async Task GenerateLinkAsync()
     {
         _error = null;

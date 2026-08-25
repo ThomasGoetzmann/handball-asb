@@ -1,9 +1,9 @@
-// Petit module JS, appelé depuis C# via IJSRuntime (pas de package tiers) : lecture/
-// nettoyage de l'URL, pour la réception du lien magique (§5.2). La persistance de la
-// session (localStorage) ne passe pas par ce module : elle doit être *synchrone* (le SDK
-// Supabase l'exige, voir Auth/BrowserSessionPersistence.cs) et appelle donc directement
-// les fonctions globales `localStorage.getItem/setItem/removeItem` via IJSInProcessRuntime,
-// sans passer par un module ES (import dynamique = toujours asynchrone).
+// Petit module JS, appelé depuis C# via IJSRuntime (pas de package tiers) :
+// lit et nettoie l'URL, pour la réception du lien magique (§5.2).
+// La persistance de session (localStorage) ne passe pas par ce module,
+// car elle doit être synchrone (exigence du SDK Supabase, voir BrowserSessionPersistence.cs).
+// Elle appelle donc directement `localStorage.getItem/setItem/removeItem` via IJSInProcessRuntime,
+// sans passer par un module ES (toujours asynchrone en import dynamique).
 
 export function getCurrentUrl() {
   return window.location.href;

@@ -6,12 +6,12 @@ using Supabase.Gotrue.Interfaces;
 namespace HandballAsb.Web.Auth;
 
 /// <summary>
-/// Persistance de la session Supabase en localStorage — sans elle, une session recommence à
-/// zéro à chaque rechargement de page (mauvaise expérience pour une PWA). Le SDK Gotrue
-/// appelle ces méthodes de façon synchrone ; on utilise donc <see cref="IJSInProcessRuntime"/>
-/// (disponible seulement en Blazor WebAssembly, jamais en Server) pour appeler directement les
-/// fonctions globales <c>localStorage.getItem/setItem/removeItem</c>, sans passer par un module
-/// ES (l'import dynamique est toujours asynchrone).
+/// Persiste la session Supabase en localStorage.
+/// Sans elle, une session recommence à zéro à chaque rechargement — mauvais pour une PWA.
+/// Le SDK Gotrue appelle ces méthodes en synchrone : on utilise donc
+/// <see cref="IJSInProcessRuntime"/> (Blazor WebAssembly seulement, jamais Server),
+/// pour appeler <c>localStorage.getItem/setItem/removeItem</c> directement,
+/// sans passer par un module ES (toujours asynchrone).
 /// </summary>
 public sealed class BrowserSessionPersistence : IGotrueSessionPersistence<Session>
 {

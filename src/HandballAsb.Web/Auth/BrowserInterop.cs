@@ -3,9 +3,9 @@ using Microsoft.JSInterop;
 namespace HandballAsb.Web.Auth;
 
 /// <summary>
-/// Wrapper C# autour de <c>wwwroot/js/browser-interop.js</c> — lecture/nettoyage de l'URL à
-/// la réception du lien magique (spec §5.2). La persistance de session (localStorage) est
-/// gérée séparément, en synchrone, par <see cref="BrowserSessionPersistence"/>.
+/// Wrapper C# autour de <c>wwwroot/js/browser-interop.js</c> :
+/// lit et nettoie l'URL à la réception du lien magique (spec §5.2).
+/// La persistance de session est gérée à part, en synchrone, par <see cref="BrowserSessionPersistence"/>.
 /// </summary>
 public sealed class BrowserInterop : IAsyncDisposable
 {
@@ -42,8 +42,8 @@ public sealed class BrowserInterop : IAsyncDisposable
     }
 
     /// <summary>
-    /// Copie dans le presse-papier via l'API navigateur standard (pas de module JS nécessaire,
-    /// <c>navigator.clipboard.writeText</c> est une fonction globale résolvable directement).
+    /// Copie dans le presse-papier via l'API navigateur standard.
+    /// Pas besoin de module JS : <c>navigator.clipboard.writeText</c> est une fonction globale.
     /// </summary>
     public ValueTask CopyToClipboardAsync(string text) =>
         _jsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", text);
