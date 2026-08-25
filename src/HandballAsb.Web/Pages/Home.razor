@@ -12,10 +12,7 @@
 }
 else if (AuthSession.Current is AuthSessionState.Authenticated authenticated)
 {
-    <div class="home">
-        <p>Connecté en tant que <strong>@(authenticated.DisplayName ?? authenticated.Email)</strong>.</p>
-        <button @onclick="SignOutAsync">Se déconnecter</button>
-    </div>
+    <AppShell UserId="authenticated.UserId" DisplayName="authenticated.DisplayName ?? authenticated.Email" OnSignOut="SignOutAsync" />
 }
 else
 {
