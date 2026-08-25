@@ -1,0 +1,20 @@
+/*
+ * Tokens de thème (spec §7.2) : couleurs/icônes remplaçables sans toucher à la disposition.
+ * Repris tels quels du prototype retenu (issue #6, variante A — voir
+ * prototypes/issue-6-ui-par-role/index.html sur la branche prototype/issue-6-ui-par-role).
+ * Pas encore consommés par une vraie disposition ici (ça viendra en #20+) : posés comme
+ * fondation dès le scaffold.
+ */
+:root {
+    --present: #bfe6a8;
+    --present-text: #2f6b1f;
+    --absent: #f6b9c4;
+    --absent-text: #8a2138;
+    --unknown: #e3e3e3;
+    --unknown-text: #666;
+    --ink: #1c1c1c;
+    --muted: #777;
+    --line: #ddd;
+    --bg: #f2f2f2;
+    --accent: #2f6b1f;
+}

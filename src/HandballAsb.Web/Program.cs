@@ -1,0 +1,38 @@
+using HandballAsb.Web;
+using HandballAsb.Web.Auth;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Microsoft.JSInterop;
+using Supabase;
+
+var builder = WebAssemblyHostBuilder.CreateDefault(args);
+builder.RootComponents.Add<App>("#app");
+builder.RootComponents.Add<HeadOutlet>("head::after");
+
+builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
+
+var supabaseUrl = builder.Configuration["Supabase:Url"]
+    ?? throw new InvalidOperationException("Configuration manquante : Supabase:Url (wwwroot/appsettings.json).");
+var supabaseAnonKey = builder.Configuration["Supabase:AnonKey"]
+    ?? throw new InvalidOperationException("Configuration manquante : Supabase:AnonKey (wwwroot/appsettings.json).");
+
+builder.Services.AddScoped(sp =>
+{
+    // IJSInProcessRuntime : synchrone, disponible seulement en Blazor WebAssembly (jamais en
+    // Server) — exigé par IGotrueSessionPersistence<Session>, voir BrowserSessionPersistence.
+    var jsRuntime = (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>();
+    var sessionPersistence = new BrowserSessionPersistence(jsRuntime);
+
+    var options = new SupabaseOptions
+    {
+        AutoRefreshToken = true,
+        AutoConnectRealtime = false, // pas de Realtime en v1
+        SessionHandler = sessionPersistence,
+    };
+    return new Client(supabaseUrl, supabaseAnonKey, options);
+});
+
+builder.Services.AddScoped<BrowserInterop>();
+builder.Services.AddScoped<SessionClaimService>();
+
+await builder.Build().RunAsync();
