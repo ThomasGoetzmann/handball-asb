@@ -41,6 +41,40 @@ body {
     color: var(--absent-text);
 }
 
+.login input[type="text"][readonly] {
+    width: 100%;
+    box-sizing: border-box;
+    font-family: monospace;
+    font-size: 12px;
+    background: #fff;
+}
+
+.login .link-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.login .link-actions a {
+    display: flex;
+    align-items: center;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 14px;
+}
+
+.login .link-back {
+    margin-top: 12px;
+    background: none;
+    border: none;
+    color: var(--muted);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
 .valid.modified:not([type=checkbox]) {
     outline: 1px solid #26b050;
 }

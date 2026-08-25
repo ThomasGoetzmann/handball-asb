@@ -1,18 +1,25 @@
-@inject Supabase.Client SupabaseClient
+@using System.Net.Http.Json
 @inject BrowserInterop BrowserInterop
+@inject IConfiguration Configuration
 
 <div class="login">
     <h1>handball-asb</h1>
 
-    @if (_linkSent)
+    @if (_actionLink is not null)
     {
-        <p>Lien envoyé à <strong>@_email</strong> — vérifie ta boîte mail.</p>
+        <p>Lien généré pour <strong>@_email</strong> — copie-le et transmets-le (SMS, WhatsApp...) ou clique-le directement :</p>
+        <input type="text" readonly value="@_actionLink" />
+        <div class="link-actions">
+            <button @onclick="CopyLinkAsync">@(_copied ? "Copié !" : "Copier le lien")</button>
+            <a href="@_actionLink">Ouvrir le lien</a>
+        </div>
+        <button class="link-back" @onclick="Reset">← Générer un autre lien</button>
     }
     else
     {
-        <form @onsubmit="SendMagicLinkAsync" @onsubmit:preventDefault="true">
-            <input type="email" @bind="_email" @bind:event="oninput" placeholder="Ton email" required />
-            <button type="submit" disabled="@_sending">Envoyer le lien de connexion</button>
+        <form @onsubmit="GenerateLinkAsync" @onsubmit:preventDefault="true">
+            <input type="email" @bind="_email" @bind:event="oninput" placeholder="Email (le tien, ou celui d'un joueur)" required />
+            <button type="submit" disabled="@_sending">Générer le lien de connexion</button>
         </form>
         @if (_error is not null)
         {
@@ -24,31 +31,69 @@
 @code {
     private string _email = string.Empty;
     private bool _sending;
-    private bool _linkSent;
+    private bool _copied;
+    private string? _actionLink;
     private string? _error;
 
-    private async Task SendMagicLinkAsync()
+    // Aucun envoi d'email nulle part (ni SMTP externe, ni mailer intégré Supabase — voir
+    // supabase/functions/generate-login-link) : le lien est généré via une Edge Function
+    // (service_role côté serveur, jamais exposée au navigateur) et affiché ici, à copier soi-même.
+    // Compromis de sécurité v1 assumé et documenté dans la Function — voir issue de suivi v2.
+    private async Task GenerateLinkAsync()
     {
         _error = null;
+        _copied = false;
         _sending = true;
         try
         {
-            // RedirectTo doit correspondre à une "Redirect URL" autorisée dans le dashboard
-            // Supabase Auth (déjà configuré lors du provisioning, issue #15).
+            var supabaseUrl = Configuration["Supabase:Url"];
+            var anonKey = Configuration["Supabase:AnonKey"];
             var origin = await BrowserInterop.GetOriginAsync();
-            await SupabaseClient.Auth.SignInWithOtp(new Supabase.Gotrue.SignInWithPasswordlessEmailOptions(_email)
+
+            using var http = new HttpClient();
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{supabaseUrl}/functions/v1/generate-login-link")
             {
-                EmailRedirectTo = origin,
-            });
-            _linkSent = true;
+                Content = JsonContent.Create(new { email = _email, redirectTo = origin }),
+            };
+            request.Headers.Add("apikey", anonKey);
+            request.Headers.Add("Authorization", $"Bearer {anonKey}");
+
+            var response = await http.SendAsync(request);
+            var body = await response.Content.ReadFromJsonAsync<GenerateLoginLinkResponse>();
+
+            if (!response.IsSuccessStatusCode || body?.ActionLink is null)
+            {
+                _error = body?.Error ?? "Impossible de générer le lien. Réessaie dans un instant.";
+                return;
+            }
+
+            _actionLink = body.ActionLink;
         }
         catch (Exception)
         {
-            _error = "Impossible d'envoyer le lien de connexion. Réessaie dans un instant.";
+            _error = "Impossible de générer le lien. Réessaie dans un instant.";
         }
         finally
         {
             _sending = false;
         }
+    }
+
+    private async Task CopyLinkAsync()
+    {
+        if (_actionLink is null)
+        {
+            return;
+        }
+
+        await BrowserInterop.CopyToClipboardAsync(_actionLink);
+        _copied = true;
+    }
+
+    private void Reset()
+    {
+        _actionLink = null;
+        _copied = false;
+        _error = null;
     }
 }
