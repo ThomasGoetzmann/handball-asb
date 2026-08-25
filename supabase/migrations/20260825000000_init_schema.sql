@@ -41,12 +41,17 @@ create table public.competition (
   ffhb_url text
 );
 
--- `recurring_slot` — une ligne par créneau hebdomadaire (ex. mardi + jeudi).
+-- `recurring_slot` — une ligne par créneau hebdomadaire (ex. mardi + jeudi
+-- 20h00-22h00). start_time/end_time renommés depuis la colonne unique
+-- `time` du spec initial — un Entraînement a besoin d'une heure de fin pour
+-- calculer `training.ends_at` (voir plus bas).
 create table public.recurring_slot (
   id uuid primary key default gen_random_uuid(),
   team_id uuid not null references public.team (id),
   weekday smallint not null check (weekday between 0 and 6), -- 0 = dimanche (EXTRACT(DOW))
-  "time" time not null -- heure locale Europe/Paris
+  start_time time not null, -- heure locale Europe/Paris
+  end_time time not null,
+  check (end_time > start_time)
 );
 
 -- `membership` — retrait = marquage end_date, jamais de suppression physique
@@ -62,13 +67,17 @@ create table public.membership (
 );
 
 -- `training` — Entraînement daté ; occurrences virtuelles non stockées.
+-- ends_at : pour source=auto_slot, dérivé de recurring_slot.end_time à la
+-- matérialisation ; pour source=manual, saisi par l'Entraîneur/Admin.
 create table public.training (
   id uuid primary key default gen_random_uuid(),
   team_id uuid not null references public.team (id),
   starts_at timestamptz not null,
+  ends_at timestamptz not null,
   source text not null check (source in ('auto_slot', 'manual')),
   cancelled boolean not null default false,
-  unique (team_id, starts_at)
+  unique (team_id, starts_at),
+  check (ends_at > starts_at)
 );
 
 -- `match` — ext_match_id = ext_rencontreId FFHB, unique sur toute la
@@ -98,6 +107,10 @@ create table public.training_cancellation (
 -- `response` — 2 valeurs seulement, "Sans réponse" = absence de ligne.
 -- entered_by_user_id NULL = auto-déclaré ; renseigné = saisi par un tiers
 -- (Entraîneur/Admin) pour le compte de user_id.
+-- responded_at : horodatage de la dernière écriture réelle de cette Réponse
+-- (création ou changement de valeur), pour retracer quand la personne a
+-- effectivement répondu. Toujours resynchronisé par le trigger de la
+-- section 3 avec l'heure serveur — jamais une valeur fournie par le client.
 create table public.response (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public."user" (id),
@@ -105,6 +118,7 @@ create table public.response (
   match_id uuid references public.match (id),
   value text not null check (value in ('present', 'absent')),
   entered_by_user_id uuid references public."user" (id),
+  responded_at timestamptz not null default now(),
   check (
     (training_id is not null and match_id is null)
     or (training_id is null and match_id is not null)
@@ -115,13 +129,22 @@ create table public.response (
 
 -- `invitation` — un seul couple (Équipe, Rôle) par ligne ; pas de mot de
 -- passe, pas d'email envoyé par l'app (voir Edge Function, ticket #25).
+-- Clé par email (pas par user_id) car la personne invitée n'a généralement
+-- pas encore de compte au moment de l'invitation (public.user/auth.users
+-- n'existent qu'après sa première connexion, spec §5.2) — un email est le
+-- seul identifiant stable disponible à cet instant. claimed_by_user_id
+-- reste nullable et n'est renseigné qu'une fois, au moment de la
+-- réclamation (§5.2 étape 3), pour tracer qui a effectivement rejoint —
+-- sans remplacer `membership`, qui reste la source de vérité de
+-- l'appartenance.
 create table public.invitation (
   id uuid primary key default gen_random_uuid(),
   email text not null,
   team_id uuid not null references public.team (id),
   role text not null check (role in ('player', 'coach')),
   invited_display_name text not null,
-  status text not null default 'pending' check (status in ('pending', 'accepted', 'revoked'))
+  status text not null default 'pending' check (status in ('pending', 'accepted', 'revoked')),
+  claimed_by_user_id uuid references public."user" (id)
 );
 
 -- Index de support pour les jointures RLS/lectures fréquentes.
@@ -172,8 +195,10 @@ where m.end_date is null
   and r.id is null;
 
 -- ════════════════════════════════════════════════════════════════════════
--- 3. Garde-fou is_admin (décision #10 / spec §9)
+-- 3. Triggers d'intégrité
 -- ════════════════════════════════════════════════════════════════════════
+
+-- 3.1 Garde-fou is_admin (décision #10 / spec §9).
 -- is_admin=true doit rester une opération manuelle en base, jamais via
 -- l'app — même pour un Admin agissant depuis l'app. Ceinture (ce trigger)
 -- + bretelles (aucune policy RLS n'autorise à modifier is_admin, voir plus
@@ -197,6 +222,26 @@ $$;
 create trigger user_is_admin_guard
 before insert or update on public."user"
 for each row execute function public.prevent_is_admin_change();
+
+-- 3.2 Horodatage responded_at.
+-- responded_at doit refléter l'heure serveur réelle de la dernière écriture
+-- de la Réponse (création ou changement de valeur), jamais une valeur
+-- fournie par le client (evite qu'un client retardé/mal réglé fausse la
+-- traçabilité) — écrasée à chaque INSERT/UPDATE, y compris si le client
+-- essaie d'en fournir une.
+create function public.stamp_responded_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.responded_at = now();
+  return new;
+end;
+$$;
+
+create trigger response_stamp_responded_at
+before insert or update on public.response
+for each row execute function public.stamp_responded_at();
 
 -- ════════════════════════════════════════════════════════════════════════
 -- 4. Fonctions utilitaires RLS (SECURITY DEFINER : lecture ciblée
@@ -465,5 +510,9 @@ create policy "invitation_update_coach_or_invitee_accept" on public.invitation
   with check (
     public.is_admin()
     or public.has_active_membership(team_id, 'coach')
-    or (email = (auth.jwt() ->> 'email') and status = 'accepted')
+    or (
+      email = (auth.jwt() ->> 'email')
+      and status = 'accepted'
+      and claimed_by_user_id = auth.uid()
+    )
   );

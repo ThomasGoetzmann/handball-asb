@@ -30,7 +30,8 @@ erDiagram
         uuid id PK
         uuid team_id FK
         smallint weekday
-        time time
+        time start_time
+        time end_time
     }
 
     MEMBERSHIP {
@@ -46,6 +47,7 @@ erDiagram
         uuid id PK
         uuid team_id FK
         timestamptz starts_at
+        timestamptz ends_at
         text source
         boolean cancelled
     }
@@ -78,6 +80,7 @@ erDiagram
         uuid match_id FK
         text value
         uuid entered_by_user_id FK
+        timestamptz responded_at
     }
 
     INVITATION {
@@ -87,6 +90,7 @@ erDiagram
         text role
         text invited_display_name
         text status
+        uuid claimed_by_user_id FK
     }
 
     AUTH_USERS ||--|| USR : "id = id (1:1)"
@@ -102,6 +106,7 @@ erDiagram
     USR ||--o{ RESPONSE : "répond (user_id)"
     USR ||--o{ RESPONSE : "saisit pour un tiers (entered_by_user_id)"
     USR ||--o{ TRAINING_CANCELLATION : "annule (created_by)"
+    USR ||--o{ INVITATION : "réclame (claimed_by_user_id)"
     TRAINING ||--o{ RESPONSE : "sollicite"
     MATCH ||--o{ RESPONSE : "sollicite"
 ```
@@ -113,3 +118,5 @@ erDiagram
 - `match.team_id` est conservé en plus de `match.competition_id` : un Match appartient à une seule Compétition, mais reste rattaché à l'unique Équipe pour l'audience des Réponses/RLS (issue #13).
 - `training.source` (`auto_slot`/`manual`) et `match.source` (`ffhb_scraping`/`manual`) ne sont pas des FK mais bornent qui peut écrire la ligne (RLS) — voir migration.
 - Aucune table `club` : un seul club, codé en dur (pas de multi-tenant).
+- `invitation.claimed_by_user_id` est nullable et n'est renseigné qu'une fois, à la réclamation — `invitation` reste par ailleurs liée par `email` (pas par FK `user_id`) car la personne invitée n'a le plus souvent pas encore de compte au moment de l'invitation.
+- `response.responded_at` est resynchronisé par trigger à chaque écriture (INSERT/UPDATE), jamais une valeur fournie par le client.
