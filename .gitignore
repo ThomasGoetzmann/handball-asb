@@ -1,2 +1,10 @@
 .claude/worktrees/
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+.claude/skills/
+.agents/skills/
 .env
+
+# .NET
+bin/
+obj/

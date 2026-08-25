@@ -1,0 +1,37 @@
+@page "/"
+@using HandballAsb.Web.Components
+@using HandballAsb.Web.Auth
+@inject AuthSession AuthSession
+@implements IDisposable
+
+<PageTitle>handball-asb</PageTitle>
+
+@if (AuthSession.Current is AuthSessionState.Loading)
+{
+    <p>Chargement…</p>
+}
+else if (AuthSession.Current is AuthSessionState.Authenticated authenticated)
+{
+    <div class="home">
+        <p>Connecté en tant que <strong>@(authenticated.DisplayName ?? authenticated.Email)</strong>.</p>
+        <button @onclick="SignOutAsync">Se déconnecter</button>
+    </div>
+}
+else
+{
+    <LoginForm />
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        AuthSession.Changed += OnAuthSessionChanged;
+        await AuthSession.InitializeAsync();
+    }
+
+    private void OnAuthSessionChanged(AuthSessionState state) => _ = InvokeAsync(StateHasChanged);
+
+    private Task SignOutAsync() => AuthSession.SignOutAsync();
+
+    public void Dispose() => AuthSession.Changed -= OnAuthSessionChanged;
+}
