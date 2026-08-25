@@ -1,102 +1,37 @@
 @page "/"
 @using HandballAsb.Web.Components
-@using HandballAsb.Web.Models
-@using Supabase.Gotrue
-@inject Supabase.Client SupabaseClient
-@inject BrowserInterop BrowserInterop
-@inject SessionClaimService ClaimService
+@using HandballAsb.Web.Auth
+@inject AuthSession AuthSession
 @implements IDisposable
 
 <PageTitle>handball-asb</PageTitle>
 
-@if (!_initialized)
+@if (AuthSession.Current is AuthSessionState.Loading)
 {
     <p>Chargement…</p>
 }
-else if (_session is null)
-{
-    <LoginForm />
-}
-else
+else if (AuthSession.Current is AuthSessionState.Authenticated authenticated)
 {
     <div class="home">
-        <p>Connecté en tant que <strong>@(_displayName ?? _session.User?.Email)</strong>.</p>
+        <p>Connecté en tant que <strong>@(authenticated.DisplayName ?? authenticated.Email)</strong>.</p>
         <button @onclick="SignOutAsync">Se déconnecter</button>
     </div>
 }
+else
+{
+    <LoginForm />
+}
 
 @code {
-    private bool _initialized;
-    private Session? _session;
-    private string? _displayName;
-    private Supabase.Gotrue.Interfaces.IGotrueClient<User, Session>.AuthEventHandler? _authListener;
-
     protected override async Task OnInitializedAsync()
     {
-        // Recharge la session persistée (localStorage), puis la rafraîchit.
-        // Les deux appels sont nécessaires : InitializeAsync() seul appelle RetrieveSessionAsync(),
-        // qui ne fait rien tant qu'aucune CurrentSession n'existe déjà en mémoire.
-        // LoadSession() (synchrone, via BrowserSessionPersistence) doit donc s'exécuter en premier,
-        // pour peupler cette session avant que InitializeAsync() puisse la rafraîchir.
-        SupabaseClient.Auth.LoadSession();
-        await SupabaseClient.InitializeAsync();
-
-        // Réception du lien magique (spec §5.2) :
-        // les tokens arrivent dans le fragment d'URL (#access_token=...), jamais vus côté serveur.
-        // Le SDK sait les extraire lui-même depuis l'URL courante.
-        var currentUrl = await BrowserInterop.GetCurrentUrlAsync();
-        if (currentUrl.Contains("access_token=", StringComparison.Ordinal))
-        {
-            await SupabaseClient.Auth.GetSessionFromUrl(new Uri(currentUrl));
-            await BrowserInterop.ClearUrlFragmentAsync();
-        }
-
-        // Réagit aux changements ultérieurs (déconnexion, rafraîchissement de token),
-        // sans recharger la page.
-        _authListener = (_, _) => _ = InvokeAsync(async () =>
-        {
-            await RefreshSessionStateAsync();
-            StateHasChanged();
-        });
-        SupabaseClient.Auth.AddStateChangedListener(_authListener);
-
-        await RefreshSessionStateAsync();
-        _initialized = true;
+        AuthSession.Changed += OnAuthSessionChanged;
+        await AuthSession.InitializeAsync();
     }
 
-    private async Task RefreshSessionStateAsync()
-    {
-        _session = SupabaseClient.Auth.CurrentSession;
-        _displayName = null;
+    private void OnAuthSessionChanged(AuthSessionState state) => _ = InvokeAsync(StateHasChanged);
 
-        if (_session?.User?.Id is not { } userId)
-        {
-            return;
-        }
+    private Task SignOutAsync() => AuthSession.SignOutAsync();
 
-        // Exécuté à chaque connexion, pas seulement la première (spec §5.2).
-        await ClaimService.ClaimAsync(_session);
-
-        // Guid.Parse doit être évalué avant le lambda :
-        // le SDK Postgrest ne sait traduire qu'une variable capturée dans le prédicat,
-        // pas un appel de méthode arbitraire (même piège que dans SessionClaimService).
-        var id = Guid.Parse(userId);
-        var users = await SupabaseClient.From<UserRow>()
-            .Where(u => u.Id == id)
-            .Get();
-        // .Get() plutôt que .Single() :
-        // une session valide sans public.user (email jamais invité) ne doit pas planter l'affichage,
-        // juste laisser _displayName à null (fallback sur l'email).
-        _displayName = users.Models.FirstOrDefault()?.DisplayName;
-    }
-
-    private Task SignOutAsync() => SupabaseClient.Auth.SignOut();
-
-    public void Dispose()
-    {
-        if (_authListener is not null)
-        {
-            SupabaseClient.Auth.RemoveStateChangedListener(_authListener);
-        }
-    }
+    public void Dispose() => AuthSession.Changed -= OnAuthSessionChanged;
 }
