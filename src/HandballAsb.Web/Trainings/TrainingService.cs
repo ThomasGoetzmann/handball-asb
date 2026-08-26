@@ -127,9 +127,7 @@ public sealed class TrainingService
     /// </summary>
     public async Task RespondAsync(Guid teamId, TrainingCardViewModel occurrence, Guid currentUserId, string value)
     {
-        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == currentUserId && m.TeamId == teamId).Get();
-        var isActivePlayer = memberships.Models.Any(m => m.Role == "player" && m.EndDate is null);
-        if (!isActivePlayer)
+        if (!await IsActivePlayerAsync(teamId, currentUserId))
         {
             var team = await _client.From<TeamRow>().Where(t => t.Id == teamId).Single();
             throw new NotAPlayerException(team?.Name ?? "?");
@@ -176,6 +174,17 @@ public sealed class TrainingService
 
         var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == userId && m.TeamId == teamId).Get();
         return memberships.Models.Any(m => m.Role == "coach" && m.EndDate is null);
+    }
+
+    /// <summary>
+    /// L'Utilisateur courant a-t-il une Adhésion Joueur active sur cette Équipe ?
+    /// Même garde que <see cref="RespondAsync"/>, exposée ici pour piloter l'affichage des boutons Présent/Absent :
+    /// un Entraîneur/Admin qui n'est pas aussi Joueur ne doit pas les voir.
+    /// </summary>
+    public async Task<bool> IsActivePlayerAsync(Guid teamId, Guid userId)
+    {
+        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == userId && m.TeamId == teamId).Get();
+        return memberships.Models.Any(m => m.Role == "player" && m.EndDate is null);
     }
 
     /// <summary>
