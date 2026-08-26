@@ -1,0 +1,108 @@
+using HandballAsb.Scraper.Ffhb;
+
+namespace HandballAsb.Scraper.Tests.Ffhb;
+
+public class FfhbHtmlParserTests
+{
+    [Fact]
+    public void ExtractComponentAttributes_decodes_html_entities_from_named_component()
+    {
+        // Arrange
+        const string html = """
+            <div>
+              <smartfire-component name='competitions---mini-classement-or-ads' attributes="{&quot;ignored&quot;:true}"></smartfire-component>
+              <smartfire-component name='competitions---rencontre-list' attributes="{&quot;poule&quot;:{&quot;ext_pouleId&quot;:&quot;191123&quot;}}"></smartfire-component>
+            </div>
+            """;
+
+        // Act
+        var json = FfhbHtmlParser.ExtractComponentAttributes(html, "competitions---rencontre-list");
+
+        // Assert
+        Assert.Equal("""{"poule":{"ext_pouleId":"191123"}}""", json);
+    }
+
+    [Fact]
+    public void ExtractComponentAttributes_returns_null_when_component_absent()
+    {
+        // Arrange
+        const string html = "<div>rien à voir ici</div>";
+
+        // Act
+        var json = FfhbHtmlParser.ExtractComponentAttributes(html, "competitions---rencontre-list");
+
+        // Assert
+        Assert.Null(json);
+    }
+
+    [Fact]
+    public void ParseRencontreList_reads_poule_id_journee_count_and_rencontres()
+    {
+        // Arrange — extrait réel (anonymisé) research/scraping-ffhb.md §1.2.
+        const string json = """
+            {
+              "poule": {
+                "ext_pouleId": "191123",
+                "journees": "[{\"journee_numero\":1},{\"journee_numero\":2}]"
+              },
+              "rencontres": [
+                {
+                  "ext_rencontreId": "2659019",
+                  "date": "2026-09-12T20:00:00+02:00",
+                  "equipe1Libelle": "VOSGES DU NORD SM1",
+                  "equipe2Libelle": "BETSCHDORF SM1"
+                },
+                {
+                  "ext_rencontreId": "2659024",
+                  "date": null,
+                  "equipe1Libelle": "BETSCHDORF SM1",
+                  "equipe2Libelle": "HBC RHENAN SM2"
+                }
+              ]
+            }
+            """;
+
+        // Act
+        var payload = FfhbHtmlParser.ParseRencontreList(json);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal("191123", payload.ExtPouleId),
+            () => Assert.Equal(2, payload.JourneeCount),
+            () => Assert.Equal(2, payload.Rencontres.Count),
+            () => Assert.Equal(
+                new DateTimeOffset(2026, 9, 12, 20, 0, 0, TimeSpan.FromHours(2)),
+                payload.Rencontres[0].Date),
+            () => Assert.Null(payload.Rencontres[1].Date));
+    }
+
+    [Fact]
+    public void ParseRencontreList_tolerates_journee_with_no_match_for_the_club()
+    {
+        // Arrange — journée d'exemption (research §3.1 : SM1 J9/J20, poule à nombre impair d'équipes).
+        const string json = """
+            {
+              "poule": { "ext_pouleId": "191123", "journees": "[{\"journee_numero\":1}]" }
+            }
+            """;
+
+        // Act
+        var payload = FfhbHtmlParser.ParseRencontreList(json);
+
+        // Assert
+        Assert.Empty(payload.Rencontres);
+    }
+
+    [Fact]
+    public void ParseRencontreList_throws_when_poule_id_is_missing()
+    {
+        // Arrange
+        const string json = """{ "poule": { "journees": "[]" } }""";
+
+        // Act
+        var act = () => FfhbHtmlParser.ParseRencontreList(json);
+
+        // Assert
+        Assert.Throws<FfhbScrapingException>(act);
+    }
+}

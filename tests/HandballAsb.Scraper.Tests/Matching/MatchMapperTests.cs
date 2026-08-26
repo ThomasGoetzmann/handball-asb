@@ -1,0 +1,123 @@
+using HandballAsb.Scraper.Ffhb;
+using HandballAsb.Scraper.Matching;
+
+namespace HandballAsb.Scraper.Tests.Matching;
+
+public class MatchMapperTests
+{
+    private const string ClubName = "BETSCHDORF";
+    private static readonly Dictionary<string, FfhbIcsEvent> NoIcsEvents = new();
+
+    [Fact]
+    public void Map_sets_is_home_false_and_opponent_from_equipe1_when_club_is_equipe2()
+    {
+        // Arrange
+        var rencontres = new[]
+        {
+            new FfhbRencontre("2659019", Date: null, Equipe1Libelle: "VOSGES DU NORD SM1", Equipe2Libelle: "BETSCHDORF SM1"),
+        };
+
+        // Act
+        var matches = MatchMapper.Map(ClubName, rencontres, NoIcsEvents);
+
+        // Assert
+        var match = Assert.Single(matches);
+        Assert.Multiple(
+            () => Assert.False(match.IsHome),
+            () => Assert.Equal("VOSGES DU NORD SM1", match.Opponent));
+    }
+
+    [Fact]
+    public void Map_sets_is_home_true_and_opponent_from_equipe2_when_club_is_equipe1()
+    {
+        // Arrange
+        var rencontres = new[]
+        {
+            new FfhbRencontre("2659024", Date: null, Equipe1Libelle: "BETSCHDORF SM1", Equipe2Libelle: "HBC RHENAN SM2"),
+        };
+
+        // Act
+        var matches = MatchMapper.Map(ClubName, rencontres, NoIcsEvents);
+
+        // Assert
+        var match = Assert.Single(matches);
+        Assert.Multiple(
+            () => Assert.True(match.IsHome),
+            () => Assert.Equal("HBC RHENAN SM2", match.Opponent));
+    }
+
+    [Fact]
+    public void Map_skips_rencontres_not_involving_the_club()
+    {
+        // Arrange
+        var rencontres = new[]
+        {
+            new FfhbRencontre("2659099", Date: null, Equipe1Libelle: "HAGUENAU SM3", Equipe2Libelle: "HBC RHENAN SM2"),
+        };
+
+        // Act
+        var matches = MatchMapper.Map(ClubName, rencontres, NoIcsEvents);
+
+        // Assert
+        Assert.Empty(matches);
+    }
+
+    [Fact]
+    public void Map_falls_back_to_html_date_when_no_ics_event_matches()
+    {
+        // Arrange — Match pas encore dans le flux iCal (research : matchs non datés absents du flux).
+        var date = new DateTimeOffset(2026, 9, 27, 16, 0, 0, TimeSpan.FromHours(2));
+        var rencontres = new[]
+        {
+            new FfhbRencontre("2659029", date, "HAGUENAU SM3", "BETSCHDORF SM1"),
+        };
+
+        // Act
+        var matches = MatchMapper.Map(ClubName, rencontres, NoIcsEvents);
+
+        // Assert
+        Assert.Equal(date, Assert.Single(matches).StartsAt);
+    }
+
+    [Fact]
+    public void Map_prefers_ics_start_and_location_when_a_matching_event_exists()
+    {
+        // Arrange — iCal source principale (spec §6.1) : la date HTML est ignorée au profit de la
+        // date/salle iCal quand les deux sont disponibles pour le même ext_rencontreId.
+        var htmlDate = new DateTimeOffset(2026, 9, 12, 20, 0, 0, TimeSpan.FromHours(2));
+        var icsStart = new DateTimeOffset(2026, 9, 12, 18, 0, 0, TimeSpan.Zero);
+        var rencontres = new[]
+        {
+            new FfhbRencontre("2659019", htmlDate, "VOSGES DU NORD SM1", "BETSCHDORF SM1"),
+        };
+        var icsEventsByExtRencontreId = new Dictionary<string, FfhbIcsEvent>
+        {
+            ["2659019"] = new FfhbIcsEvent("2659019", icsStart, "GYMNASE DE MONTROUGE"),
+        };
+
+        // Act
+        var matches = MatchMapper.Map(ClubName, rencontres, icsEventsByExtRencontreId);
+
+        // Assert
+        var match = Assert.Single(matches);
+        Assert.Multiple(
+            () => Assert.Equal(icsStart, match.StartsAt),
+            () => Assert.Equal("GYMNASE DE MONTROUGE", match.Location));
+    }
+
+    [Fact]
+    public void Map_returns_null_starts_at_for_a_not_yet_dated_match()
+    {
+        // Arrange — cas majoritaire en début de saison (CONTEXT.md) : pas encore un Rdv.
+        var rencontres = new[]
+        {
+            new FfhbRencontre("2659034", Date: null, Equipe1Libelle: "BETSCHDORF SM1", Equipe2Libelle: "STRASBOURG SUD SM2"),
+        };
+
+        // Act
+        var matches = MatchMapper.Map(ClubName, rencontres, NoIcsEvents);
+
+        // Assert
+        Assert.Null(Assert.Single(matches).StartsAt);
+    }
+}
