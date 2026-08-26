@@ -263,7 +263,9 @@
         background: var(--surface);
     }
 
-    .card .when { font-weight: 700; font-size: 14px; }
+    .card .when-date { font-weight: 700; font-size: 14px; }
+    .card .when-time { font-weight: 700; font-size: 13px; margin-top: 1px; }
+    .card .when-time i { margin-right: 4px; color: var(--muted); }
 
     .card .chevron {
         float: right;
@@ -291,7 +293,8 @@
     }
 
     .card .opponent { margin-top: 2px; font-size: 13px; }
-    .card .opponent .venue { color: var(--accent); font-weight: 600; }
+    .card .opponent .venue { color: var(--ink); font-weight: 700; }
+    .card .opponent .club { color: var(--accent); font-weight: 600; }
     .card .where { margin-top: 2px; font-size: 12px; color: var(--muted); }
     .card .where a { color: inherit; }
 
@@ -484,8 +487,9 @@
         <div class="card">
             <button class="chevron"><i class="bi bi-chevron-right"></i></button>
             <span class="competition-pill">SM1</span>
-            <div class="when">Dimanche 6 septembre, 15h30</div>
-            <div class="opponent"><span class="venue">Extérieur</span> — ES Schweighouse</div>
+            <div class="when-date">Dimanche 6 septembre</div>
+            <div class="when-time"><i class="bi bi-clock"></i>15h30</div>
+            <div class="opponent"><span class="venue">Extérieur</span> — <span class="club">ES Schweighouse</span></div>
             <div class="where"><i class="bi bi-geo-alt-fill"></i> <a href="#">Gymnase de Schweighouse</a></div>
             <div class="summary-line">
                 <span class="present-text">9 présents</span>,
@@ -502,8 +506,9 @@
         <div class="card">
             <button class="chevron"><i class="bi bi-chevron-down"></i></button>
             <span class="competition-pill">SM2</span>
-            <div class="when">Samedi 12 septembre, 20h00</div>
-            <div class="opponent"><span class="venue">Domicile</span> — HB Haguenau 2</div>
+            <div class="when-date">Samedi 12 septembre</div>
+            <div class="when-time"><i class="bi bi-clock"></i>20h00</div>
+            <div class="opponent"><span class="venue">Domicile</span> — <span class="club">HB Haguenau 2</span></div>
             <div class="where"><i class="bi bi-geo-alt-fill"></i> <a href="#">Salle Escal, Betschdorf</a></div>
             <div class="breakdown">
                 <div class="present">
