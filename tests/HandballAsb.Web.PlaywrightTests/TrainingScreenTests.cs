@@ -10,7 +10,8 @@ namespace HandballAsb.Web.PlaywrightTests;
 /// d'indice différent pour rester indépendant des autres, et se remet dans l'état
 /// "sans réponse" avant de commencer (`EnsureUnansweredAsync`).
 /// </summary>
-public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassFixture<TrainingScreenFixture>
+[Collection(BackendFixtureCollection.Name)]
+public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
 {
     private const string PlayerEmail = "joueur@yopmail.com";
     private const string CoachEmail = "entraineur@yopmail.com";

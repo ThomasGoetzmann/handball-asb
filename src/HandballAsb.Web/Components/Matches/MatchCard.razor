@@ -1,0 +1,157 @@
+@using System.Globalization
+@using HandballAsb.Web.Matches
+@using HandballAsb.Web.Trainings
+
+<div class="card">
+    @if (Match.StartsAt is not null)
+    {
+        <button type="button" class="chevron" @onclick="ToggleExpanded">@(_expanded ? "v" : "›")</button>
+    }
+    <span class="competition-pill">@Match.CompetitionLabel</span>
+    <div class="when">@FormatWhen()</div>
+    <div class="opponent">@FormatOpponent()</div>
+    @if (Match.Location is not null)
+    {
+        <div class="where">
+            📍 <a href="@MapsUrl(Match.Location)" target="_blank" rel="noopener">@Match.Location</a>
+        </div>
+    }
+
+    @* Pas encore un Rdv tant que la date n'est pas fixée : ne sollicite pas de Réponses
+       (CONTEXT.md) — ni breakdown, ni boutons Présent/Absent. *@
+    @if (Match.StartsAt is not null)
+    {
+        @if (_expanded)
+        {
+            <div class="breakdown">
+                <div class="present">
+                    <span class="count">@Match.PresentNames.Count présent@(Plural(Match.PresentNames.Count))</span>
+                    <ul>
+                        @foreach (var name in Match.PresentNames)
+                        {
+                            <li>@name</li>
+                        }
+                    </ul>
+                </div>
+                <div class="absent">
+                    <span class="count">@Match.AbsentNames.Count absent@(Plural(Match.AbsentNames.Count))</span>
+                    <ul>
+                        @foreach (var name in Match.AbsentNames)
+                        {
+                            <li>@name</li>
+                        }
+                    </ul>
+                </div>
+                <div class="unknown">
+                    <span class="count">@Match.UnknownNames.Count sans réponse</span>
+                    <ul>
+                        @foreach (var name in Match.UnknownNames)
+                        {
+                            <li>@name</li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="summary-line">
+                <span class="present-text">@Match.PresentNames.Count présent@(Plural(Match.PresentNames.Count))</span>,
+                <span class="absent-text">@Match.AbsentNames.Count absent@(Plural(Match.AbsentNames.Count))</span>,
+                <span class="unknown-text">@Match.UnknownNames.Count sans réponse</span>
+            </div>
+        }
+
+        @if (IsPlayer)
+        {
+            @if (Match.MyResponse is null || _editing)
+            {
+                <div class="respond-row">
+                    <button type="button" class="btn-present" disabled="@_sending" @onclick='() => RespondAsync("present")'>Présent</button>
+                    <button type="button" class="btn-absent" disabled="@_sending" @onclick='() => RespondAsync("absent")'>Absent</button>
+                </div>
+            }
+            else
+            {
+                <div class="responded-row">
+                    Répondu :
+                    <strong class="@(Match.MyResponse == "present" ? "present-text" : "absent-text")">
+                        @(Match.MyResponse == "present" ? "Présent" : "Absent")
+                    </strong>
+                    <button type="button" @onclick="() => _editing = true" title="Modifier ma réponse">✏️</button>
+                    <button type="button" @onclick="CancelResponseAsync" title="Annuler ma réponse">✕</button>
+                </div>
+            }
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public MatchCardViewModel Match { get; set; } = default!;
+
+    [Parameter]
+    public bool IsPlayer { get; set; }
+
+    [Parameter]
+    public EventCallback<(MatchCardViewModel Match, string Value)> OnRespond { get; set; }
+
+    [Parameter]
+    public EventCallback<MatchCardViewModel> OnCancelResponse { get; set; }
+
+    private bool _expanded;
+    private bool _editing;
+    private bool _sending;
+
+    private void ToggleExpanded() => _expanded = !_expanded;
+
+    private static string Plural(int count) => count > 1 ? "s" : "";
+
+    private async Task RespondAsync(string value)
+    {
+        _sending = true;
+        try
+        {
+            await OnRespond.InvokeAsync((Match, value));
+            _editing = false;
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+
+    private Task CancelResponseAsync() => OnCancelResponse.InvokeAsync(Match);
+
+    // Domicile/Extérieur + adversaire (CONTEXT.md) ; IsHome/Opponent peuvent manquer tant que le
+    // scraper (#23) n'a pas encore complété la ligne.
+    private string FormatOpponent()
+    {
+        var venue = Match.IsHome switch
+        {
+            true => "Domicile — ",
+            false => "Extérieur — ",
+            null => "",
+        };
+        return venue + (Match.Opponent ?? "Adversaire à confirmer");
+    }
+
+    // Affichage toujours en heure de Paris (spec §3.2), indépendamment du fuseau du navigateur.
+    // "Date à confirmer" tant que starts_at n'est pas encore fixé (pas encore un Rdv, CONTEXT.md).
+    private string FormatWhen()
+    {
+        if (Match.StartsAt is not { } startsAt)
+        {
+            return "Date à confirmer";
+        }
+
+        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone);
+        var culture = CultureInfo.GetCultureInfo("fr-FR");
+        var dayName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("dddd", culture));
+        var monthName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("MMMM", culture));
+        return $"{dayName} {startsAtParis.Day} {monthName}, {startsAtParis:HH}h{startsAtParis:mm}";
+    }
+
+    private static string MapsUrl(string location) =>
+        $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(location)}";
+}

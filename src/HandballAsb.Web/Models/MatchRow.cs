@@ -1,0 +1,42 @@
+using Supabase.Postgrest.Attributes;
+using Supabase.Postgrest.Models;
+
+namespace HandballAsb.Web.Models;
+
+/// <summary>
+/// Table `public.match` (spec §3.1) — une rencontre à venir de l'Équipe, dont l'existence et les
+/// informations proviennent du calendrier FFHB de sa Compétition (ou saisies à la main en v1,
+/// spec §22 : pas encore de scraper). StartsAt null = pas encore fixée, donc pas encore un Rdv
+/// (CONTEXT.md, cas majoritaire en début de saison, pas l'exception).
+/// </summary>
+[Table("match")]
+public class MatchRow : BaseModel
+{
+    [PrimaryKey("id", false)]
+    public Guid Id { get; set; }
+
+    [Column("team_id")]
+    public Guid TeamId { get; set; }
+
+    [Column("competition_id")]
+    public Guid CompetitionId { get; set; }
+
+    [Column("starts_at")]
+    public DateTime? StartsAt { get; set; }
+
+    [Column("opponent")]
+    public string? Opponent { get; set; }
+
+    [Column("is_home")]
+    public bool? IsHome { get; set; }
+
+    [Column("location")]
+    public string? Location { get; set; }
+
+    [Column("ext_match_id")]
+    public string? ExtMatchId { get; set; }
+
+    // "ffhb_scraping" (à venir, #23) ou "manual" (seed ou Rdv manuel, #27).
+    [Column("source")]
+    public string Source { get; set; } = string.Empty;
+}
