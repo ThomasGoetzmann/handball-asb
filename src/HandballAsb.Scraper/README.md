@@ -27,6 +27,20 @@ SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... dotnet run --project src/Handball
 Chaque ligne `competition` en base (`ffhb_url` non nul) est scrapée indépendamment ; l'échec de
 l'une n'empêche pas les autres (voir la sortie console pour le détail).
 
+## Effet d'une exécution répétée
+
+Le scraper est un upsert par `ext_match_id` (clé FFHB) : relancer souvent ne duplique jamais un
+Match, ça se contente de rafraîchir ceux qui ont changé côté FFHB (date, salle, adversaire) et
+d'ajouter les nouveaux. Deux exceptions à ce resynchronisage :
+
+- Un Match verrouillé manuellement (`source = 'manual'`, spec §3.2) n'est jamais écrasé, même si
+  FFHB republie une version différente entretemps.
+- Un Match déjà scrapé garde son `id` (donc les Rdv de présence qui le référencent restent valides)
+  même quand ses autres colonnes sont mises à jour.
+
+Sans effet de bord ailleurs : aucune autre table n'est touchée, et il n'y a rien à nettoyer entre
+deux exécutions.
+
 ## Limites connues (acceptées en v1)
 
 - Un Match qui n'existerait que dans le flux iCal (ex. un match à rejouer, `rematchDispo`) sans

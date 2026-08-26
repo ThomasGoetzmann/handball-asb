@@ -31,7 +31,8 @@ public class ScraperRunnerTests
         // FFHB.
         var (competition, htmlClient) = SingleCompetitionWithTwoJournees(
             "SM1", Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1"), Rencontre("A2", "BETSCHDORF SM1", "HBC RHENAN SM2"));
-        var matchRepository = new FakeMatchRepository(lockedExtMatchIds: new HashSet<string> { "A1" });
+        var matchRepository = new FakeMatchRepository(
+            existing: new Dictionary<string, ExistingMatch> { ["A1"] = new(Guid.NewGuid(), "manual") });
         var runner = CreateRunner(competition, htmlClient, new FakeIcsClient([]), matchRepository);
 
         // Act
@@ -39,6 +40,44 @@ public class ScraperRunnerTests
 
         // Assert
         Assert.Equal("A2", Assert.Single(matchRepository.Upserted).ExtMatchId);
+    }
+
+    [Fact]
+    public async Task RunAsync_reuses_the_existing_id_of_an_already_known_match_instead_of_a_new_one()
+    {
+        // Arrange — Postgrest sérialise toujours la PK `id` sur un Upsert : un Match déjà connu doit
+        // repartir avec son `id` existant, pas un nouveau, sous peine de lui faire changer de PK à
+        // chaque scraping (et casser les `response.match_id` qui le référencent).
+        var (competition, htmlClient) = SingleCompetitionWithOneJournee("SM1", Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1"));
+        var existingId = Guid.NewGuid();
+        var matchRepository = new FakeMatchRepository(
+            existing: new Dictionary<string, ExistingMatch> { ["A1"] = new(existingId, "ffhb_scraping") });
+        var runner = CreateRunner(competition, htmlClient, new FakeIcsClient([]), matchRepository);
+
+        // Act
+        await runner.RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(existingId, Assert.Single(matchRepository.Upserted).Id);
+    }
+
+    [Fact]
+    public async Task RunAsync_gives_each_newly_discovered_match_its_own_distinct_id()
+    {
+        // Arrange — un Match jamais vu ne doit pas partir avec l'`id` par défaut (Guid.Empty) :
+        // deux Matchs du même lot entreraient sinon en conflit sur `match_pkey` avant même que la
+        // résolution par `ext_match_id` n'intervienne.
+        var (competition, htmlClient) = SingleCompetitionWithTwoJournees(
+            "SM1", Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1"), Rencontre("A2", "BETSCHDORF SM1", "HBC RHENAN SM2"));
+        var matchRepository = new FakeMatchRepository();
+        var runner = CreateRunner(competition, htmlClient, new FakeIcsClient([]), matchRepository);
+
+        // Act
+        await runner.RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(2, matchRepository.Upserted.Select(m => m.Id).Distinct().Count());
+        Assert.DoesNotContain(Guid.Empty, matchRepository.Upserted.Select(m => m.Id));
     }
 
     [Fact]
@@ -248,13 +287,19 @@ public class ScraperRunnerTests
             throw new HttpRequestException("indisponible");
     }
 
-    private sealed class FakeMatchRepository(IReadOnlySet<string>? lockedExtMatchIds = null) : IMatchRepository
+    private sealed class FakeMatchRepository(IReadOnlyDictionary<string, ExistingMatch>? existing = null) : IMatchRepository
     {
         public List<MatchRow> Upserted { get; } = [];
 
-        public Task<IReadOnlySet<string>> GetManuallyLockedExtMatchIdsAsync(
-            IReadOnlyCollection<string> extMatchIds, CancellationToken cancellationToken = default) =>
-            Task.FromResult(lockedExtMatchIds ?? (IReadOnlySet<string>)new HashSet<string>());
+        public Task<IReadOnlyDictionary<string, ExistingMatch>> GetExistingByExtMatchIdAsync(
+            IReadOnlyCollection<string> extMatchIds, CancellationToken cancellationToken = default)
+        {
+            var known = existing ?? new Dictionary<string, ExistingMatch>();
+            IReadOnlyDictionary<string, ExistingMatch> matched = extMatchIds
+                .Where(known.ContainsKey)
+                .ToDictionary(id => id, id => known[id]);
+            return Task.FromResult(matched);
+        }
 
         public Task UpsertAsync(IReadOnlyList<MatchRow> matches, CancellationToken cancellationToken = default)
         {
