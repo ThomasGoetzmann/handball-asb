@@ -4,13 +4,14 @@
 <div class="card @(Occurrence.Cancelled ? "muted" : "")">
     @if (!Occurrence.Cancelled)
     {
-        <button type="button" class="chevron" @onclick="ToggleExpanded">@(_expanded ? "v" : "›")</button>
+        <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-chevron-down" : "bi-chevron-right")"></i></button>
         @if (IsCoachOrAdmin)
         {
-            <button type="button" class="quick-cancel" disabled="@_sending" @onclick="QuickCancelAsync" title="Annuler cet Entraînement">✕</button>
+            <button type="button" class="quick-cancel" disabled="@_sending" @onclick="QuickCancelAsync" title="Annuler cet Entraînement"><i class="bi bi-x-lg"></i></button>
         }
     }
-    <div class="when">@FormatWhen()</div>
+    <div class="when-date"><i class="bi bi-calendar3"></i>@FormatDate()</div>
+    <div class="when-time"><i class="bi bi-clock"></i>@FormatTime()</div>
 
     @if (Occurrence.Cancelled)
     {
@@ -78,8 +79,8 @@
                     <strong class="@(Occurrence.MyResponse == "present" ? "present-text" : "absent-text")">
                         @(Occurrence.MyResponse == "present" ? "Présent" : "Absent")
                     </strong>
-                    <button type="button" @onclick="() => _editing = true" title="Modifier ma réponse">✏️</button>
-                    <button type="button" @onclick="CancelResponseAsync" title="Annuler ma réponse">✕</button>
+                    <button type="button" @onclick="() => _editing = true" title="Modifier ma réponse"><i class="bi bi-pencil"></i></button>
+                    <button type="button" @onclick="CancelResponseAsync" title="Annuler ma réponse"><i class="bi bi-x-lg"></i></button>
                 </div>
             }
         }
@@ -165,13 +166,19 @@
     }
 
     // Affichage toujours en heure de Paris (spec §3.2), indépendamment du fuseau du navigateur.
-    private string FormatWhen()
+    private string FormatDate()
     {
         var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(Occurrence.StartsAt, TrainingService.ParisTimeZone);
-        var endsAtParis = TimeZoneInfo.ConvertTimeFromUtc(Occurrence.EndsAt, TrainingService.ParisTimeZone);
         var culture = CultureInfo.GetCultureInfo("fr-FR");
         var dayName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("dddd", culture));
         var monthName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("MMMM", culture));
-        return $"{dayName} {startsAtParis.Day} {monthName}, {startsAtParis:HH}h{startsAtParis:mm} – {endsAtParis:HH}h{endsAtParis:mm}";
+        return $"{dayName} {startsAtParis.Day} {monthName}";
+    }
+
+    private string FormatTime()
+    {
+        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(Occurrence.StartsAt, TrainingService.ParisTimeZone);
+        var endsAtParis = TimeZoneInfo.ConvertTimeFromUtc(Occurrence.EndsAt, TrainingService.ParisTimeZone);
+        return $"{startsAtParis:HH}h{startsAtParis:mm} – {endsAtParis:HH}h{endsAtParis:mm}";
     }
 }

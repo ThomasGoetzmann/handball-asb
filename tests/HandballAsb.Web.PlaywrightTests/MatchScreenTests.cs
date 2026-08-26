@@ -137,7 +137,7 @@ public sealed class MatchScreenTests(TrainingScreenFixture fixture)
             var card = GetCard(page, 3);
 
             // Assert : pas encore un Rdv (CONTEXT.md) — pas de chevron, pas de Réponses sollicitées.
-            await Assertions.Expect(card.Locator(".when")).ToContainTextAsync("Date à confirmer");
+            await Assertions.Expect(card.Locator(".when-date")).ToContainTextAsync("Date à confirmer");
             await Assertions.Expect(card.Locator("button.chevron")).Not.ToBeVisibleAsync();
             await Assertions.Expect(card.Locator("button.btn-present")).Not.ToBeVisibleAsync();
             await Assertions.Expect(card.Locator(".summary-line")).Not.ToBeVisibleAsync();

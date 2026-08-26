@@ -6,6 +6,16 @@ body {
     color: var(--ink);
 }
 
+/* Titres (en-tête de l'app, intitulés de section) : Chivo 900 majuscules (charte graphique #43),
+   avec repli sur la police système tant que la police custom n'est pas chargée. */
+.login h1,
+.section-heading,
+.panel-header b {
+    font-family: 'Chivo', -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
 .login,
 .home {
     max-width: 480px;
@@ -25,7 +35,7 @@ body {
 .home button {
     padding: 10px 12px;
     font-size: 14px;
-    border-radius: 8px;
+    border-radius: var(--radius);
     border: 1px solid var(--line);
 }
 
@@ -46,7 +56,7 @@ body {
     box-sizing: border-box;
     font-family: monospace;
     font-size: 12px;
-    background: #fff;
+    background: var(--surface);
 }
 
 .login .link-actions {
@@ -59,20 +69,24 @@ body {
     display: flex;
     align-items: center;
     padding: 10px 12px;
-    border-radius: 8px;
+    border-radius: var(--radius);
     border: 1px solid var(--accent);
     color: var(--accent);
     text-decoration: none;
     font-size: 14px;
 }
 
-.login .link-back {
-    margin-top: 12px;
+/* Pas de ".login" en préfixe : réutilisé tel quel par AppShell (bouton "Se déconnecter"). */
+.link-back {
     background: none;
     border: none;
     color: var(--muted);
     text-decoration: underline;
     cursor: pointer;
+}
+
+.login .link-back {
+    margin-top: 12px;
 }
 
 /*
@@ -94,7 +108,8 @@ body {
     justify-content: space-between;
     gap: 6px;
     padding-bottom: 10px;
-    border-bottom: 1px solid var(--line);
+    /* Liseré en --accent (en-tête de l'app, docs/charte-graphique.md) plutôt que --line. */
+    border-bottom: 2px solid var(--accent);
     margin-bottom: 10px;
     font-size: 13px;
     color: var(--muted);
@@ -120,22 +135,37 @@ body {
     margin: 0 auto;
     display: flex;
     border-top: 1px solid var(--line);
-    background: #fff;
+    background: var(--surface);
 }
 
 .tab-bar button {
     flex: 1;
     padding: 12px 0;
     border: none;
-    background: #fff;
+    box-sizing: border-box;
+    background: var(--surface);
     font-size: 14px;
     cursor: pointer;
+    color: var(--ink);
 }
 
+/* Liseré en --accent sur les trois côtés hors bas : l'onglet actif se détache du reste de la
+   tab-bar plutôt que de n'avoir qu'un simple filet du dessus. */
 .tab-bar button.active {
     font-weight: 700;
-    border-top: 2px solid var(--accent);
+    border: 2px solid var(--accent);
+    border-bottom: none;
     margin-top: -1px;
+}
+
+/* Icône d'onglet : --ink au repos, --accent une fois l'onglet actif (en plus du liseré ci-dessus). */
+.tab-bar button i {
+    color: var(--ink);
+    margin-right: 6px;
+}
+
+.tab-bar button.active i {
+    color: var(--accent);
 }
 
 .card-list {
@@ -146,31 +176,72 @@ body {
 
 .card {
     border: 1.5px solid var(--ink);
-    border-radius: 16px;
+    border-radius: var(--radius);
     padding: 10px 12px;
-    background: #fff;
+    background: var(--surface);
 }
 
 .card.muted {
     opacity: .55;
 }
 
-.card .when {
+/* Disposition de carte Match/Entraînement (docs/charte-graphique.md) : nom du club adverse
+   (Match uniquement), Domicile/Extérieur, date et heure chacun sur leur propre ligne. */
+.card .club-name {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    color: var(--accent);
+}
+
+.card .venue {
+    font-weight: 700;
+    color: var(--ink);
+    font-size: 13px;
+}
+
+/* Icône Domicile/Extérieur : --ink au repos, --accent uniquement à l'extérieur (.venue.away). */
+.card .venue i {
+    margin-right: 5px;
+    color: var(--ink);
+}
+
+.card .venue.away i {
+    color: var(--accent);
+}
+
+.card .when-date {
     font-weight: 700;
     font-size: 14px;
+    margin-top: 2px;
+}
+
+.card .when-time {
+    font-weight: 700;
+    font-size: 13px;
+    margin-top: 1px;
+}
+
+/* Icônes date/heure à la même taille, même si les deux lignes n'ont pas la même taille de texte. */
+.card .when-date i,
+.card .when-time i {
+    font-size: 13px;
+    margin-right: 4px;
+    color: var(--muted);
 }
 
 .card .chevron {
     float: right;
-    border: 1px solid #999;
-    border-radius: 6px;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius);
     width: 22px;
     height: 22px;
     text-align: center;
     line-height: 20px;
     cursor: pointer;
     font-size: 12px;
-    background: #fafafa;
+    background: var(--bg);
+    color: var(--ink);
 }
 
 .card .cancelled-badge {
@@ -199,7 +270,7 @@ body {
 .breakdown {
     display: flex;
     border: 1px solid var(--ink);
-    border-radius: 10px;
+    border-radius: var(--radius);
     overflow: hidden;
     margin-top: 8px;
 }
@@ -215,14 +286,16 @@ body {
     border-right: none;
 }
 
+/* Fond plein --present/--absent : texte --on-present/--on-absent, pas --present-text/--absent-text
+   (docs/charte-graphique.md) — ces derniers sont réservés au texte sur --bg/--surface. */
 .breakdown .present {
     background: var(--present);
-    color: var(--present-text);
+    color: var(--on-present);
 }
 
 .breakdown .absent {
     background: var(--absent);
-    color: var(--absent-text);
+    color: var(--on-absent);
 }
 
 .breakdown .unknown {
@@ -256,7 +329,7 @@ body {
 
 .respond-row button {
     flex: 1;
-    border-radius: 10px;
+    border-radius: var(--radius);
     border: 1px solid var(--ink);
     padding: 8px 0;
     font-weight: 600;
@@ -265,10 +338,12 @@ body {
 
 .btn-present {
     background: var(--present);
+    color: var(--on-present);
 }
 
 .btn-absent {
     background: var(--absent);
+    color: var(--on-absent);
 }
 
 .responded-row {
@@ -281,11 +356,12 @@ body {
 
 .responded-row button {
     border: 1px solid var(--line);
-    background: #fafafa;
-    border-radius: 8px;
+    background: var(--bg);
+    border-radius: var(--radius);
     width: 28px;
     height: 28px;
     cursor: pointer;
+    color: var(--ink);
 }
 
 /* Icône ⚙ (spec §7.1) et son menu déroulant — voir prototype issue #6, .settings-menu. */
@@ -301,21 +377,22 @@ body {
 
 .gear-button {
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius);
     width: 26px;
     height: 26px;
-    background: #fafafa;
+    background: var(--surface);
     cursor: pointer;
     font-size: 14px;
+    color: var(--ink);
 }
 
 .settings-menu {
     position: absolute;
     right: 0;
     top: calc(100% + 6px);
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius);
     box-shadow: 0 4px 12px rgba(0, 0, 0, .15);
     min-width: 190px;
     z-index: 20;
@@ -327,14 +404,15 @@ body {
     width: 100%;
     text-align: left;
     border: none;
-    background: #fff;
+    background: var(--surface);
+    color: var(--ink);
     padding: 9px 12px;
     font-size: 13px;
     cursor: pointer;
 }
 
 .settings-menu button:hover {
-    background: #f2f2f2;
+    background: var(--bg);
 }
 
 .settings-menu button.active {
@@ -374,7 +452,7 @@ body {
     gap: 8px;
     padding: 10px 12px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: var(--radius);
 }
 
 .cancellation-form label {
@@ -388,13 +466,13 @@ body {
 .cancellation-form input {
     padding: 8px;
     font-size: 14px;
-    border-radius: 8px;
+    border-radius: var(--radius);
     border: 1px solid var(--line);
 }
 
 .cancellation-form > button {
     padding: 8px 0;
-    border-radius: 10px;
+    border-radius: var(--radius);
     border: 1px solid var(--ink);
     background: var(--accent);
     color: #fff;
@@ -405,15 +483,16 @@ body {
 /* Croix d'annulation rapide sur une carte non annulée, à côté du chevron. */
 .card .quick-cancel {
     float: right;
-    border: 1px solid #999;
-    border-radius: 6px;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius);
     width: 22px;
     height: 22px;
     text-align: center;
     line-height: 20px;
     cursor: pointer;
     font-size: 12px;
-    background: #fafafa;
+    background: var(--bg);
+    color: var(--ink);
     margin-right: 6px;
 }
 
@@ -424,27 +503,26 @@ body {
 .restore-row button {
     width: 100%;
     padding: 8px 0;
-    border-radius: 10px;
+    border-radius: var(--radius);
     border: 1px solid var(--ink);
-    background: #fafafa;
+    background: var(--bg);
+    color: var(--ink);
     cursor: pointer;
     font-size: 13px;
 }
 
-/* Carte Match (#22) : pastille de Compétition, adversaire, adresse en lien Maps. */
+/* Carte Match (#22) : pastille de Compétition, adversaire, adresse en lien Maps.
+   Pastille de compétition en --accent (docs/charte-graphique.md) — reste en --radius-pill,
+   nettement plus arrondie que le reste (ton général de la charte). */
 .competition-pill {
     float: right;
     font-size: 11px;
-    color: var(--muted);
-    border: 1px solid var(--line);
-    border-radius: 8px;
+    font-weight: 600;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-pill);
     padding: 1px 6px;
     margin-right: 4px;
-}
-
-.card .opponent {
-    margin-top: 2px;
-    font-size: 13px;
 }
 
 .card .where {

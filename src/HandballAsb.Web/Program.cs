@@ -1,6 +1,7 @@
 using HandballAsb.Web;
 using HandballAsb.Web.Auth;
 using HandballAsb.Web.Matches;
+using HandballAsb.Web.Theme;
 using HandballAsb.Web.Trainings;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -45,6 +46,12 @@ builder.Services.AddScoped(sp =>
     // IJSInProcessRuntime : synchrone, Blazor WebAssembly uniquement — voir MatchHorizonPreferenceStore.
     var jsRuntime = (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>();
     return new MatchHorizonPreferenceStore(jsRuntime);
+});
+builder.Services.AddScoped(sp =>
+{
+    // IJSInProcessRuntime : synchrone, Blazor WebAssembly uniquement — voir MatchHorizonPreferenceStore.
+    var jsRuntime = (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>();
+    return new ThemePreferenceStore(jsRuntime);
 });
 
 await builder.Build().RunAsync();
