@@ -1,20 +1,57 @@
 /*
- * Tokens de thème (spec §7.2) : couleurs/icônes remplaçables sans toucher à la disposition.
- * Repris tels quels du prototype retenu (issue #6, variante A — voir
- * prototypes/issue-6-ui-par-role/index.html sur la branche prototype/issue-6-ui-par-role).
- * Pas encore consommés par une vraie disposition ici (ça viendra en #20+) : posés comme
- * fondation dès le scaffold.
+ * Tokens de thème (spec §7.2) : couleurs/rayons remplaçables sans toucher à la disposition.
+ * Charte graphique décidée dans l'issue #43 — voir docs/charte-graphique.md pour le détail de
+ * chaque décision (palette, typographie, iconographie, ton général) et le prototype de référence
+ * (branche prototype/issue-43-charte-graphique). Câblage sur les composants (app.css, .razor)
+ * laissé à #44 — ce fichier ne fait que poser les valeurs.
+ *
+ * --ink/--muted/--accent/--present-text/--absent-text/--unknown-text changent entre thème clair
+ * et sombre (texte sur fond clair/surface). --present/--absent/--on-present/--on-absent/--radius*
+ * sont volontairement indépendants du thème : un badge plein ou un rayon doivent rester identiques
+ * quel que soit le thème actif — seul le clair existe pour l'instant côté app (#45 ajoutera le
+ * bouton de bascule qui pose data-theme="dark" sur <html>, déjà pris en charge ci-dessous).
  */
+:root, [data-theme="light"] {
+    --accent: #ee5a0c;
+    --accent-hover: #c94a00;
+    --ink: #0e0c0a;
+    --muted: #4a453f;
+    --line: #e4dfda;
+    --bg: #faf8f6;
+    --surface: #ffffff;
+
+    --present-text: #256b18;
+    --absent-text: #9c1f3d;
+    --unknown: #eceae7;
+    --unknown-text: #4a453f;
+}
+
+[data-theme="dark"] {
+    --accent: #ff6a1a;
+    --accent-hover: #ff8a42;
+    --ink: #fbf9f6;
+    --muted: #bfb9b1;
+    --line: #3a3532;
+    --bg: #121110;
+    --surface: #1c1a18;
+
+    --present-text: #8fe070;
+    --absent-text: #ff6e8e;
+    --unknown: #2c2a28;
+    --unknown-text: #bfb9b1;
+}
+
 :root {
-    --present: #bfe6a8;
-    --present-text: #2f6b1f;
-    --absent: #f6b9c4;
-    --absent-text: #8a2138;
-    --unknown: #e3e3e3;
-    --unknown-text: #666;
-    --ink: #1c1c1c;
-    --muted: #777;
-    --line: #ddd;
-    --bg: #f2f2f2;
-    --accent: #2f6b1f;
+    /* Fond plein des badges/boutons Présent/Absent (palette Basilic/Groseille, #43) — le texte
+       dessus est --on-present/--on-absent, jamais --present-text/--absent-text (réservés au texte
+       sur --bg/--surface : résumé replié, "Répondu :"). */
+    --present: #157d12;
+    --absent: #c8193c;
+    --on-present: #fff;
+    --on-absent: #fff;
+
+    /* Rayon générique (cartes, badges, boutons) vs rayon des pastilles/puces rondes (compétition,
+       futures puces de statut) — un seul endroit à changer pour ajuster le ton général. */
+    --radius: 3px;
+    --radius-pill: 8px;
 }
