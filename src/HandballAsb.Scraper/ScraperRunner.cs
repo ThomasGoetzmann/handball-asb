@@ -68,9 +68,19 @@ public sealed class ScraperRunner(
             throw new FfhbScrapingException($"Aucun Match trouvé pour « {competition.Label} ».");
         }
 
+        // Le client Postgrest sérialise toujours la PK `id` sur un Upsert (même marquée
+        // `shouldInsert: false`, qui ne joue que sur un Insert simple) : sans ceci, chaque Match
+        // nouvellement construit partirait avec `id` à sa valeur par défaut (Guid.Empty), et deux
+        // Matchs du même lot entreraient en conflit sur `match_pkey` avant même que la résolution
+        // par `ext_match_id` n'intervienne. On réutilise donc l'`id` existant pour un Match déjà
+        // connu, un nouveau uniquement pour un `ext_match_id` inédit.
+        var existingByExtMatchId = await matchRepository.GetExistingByExtMatchIdAsync(
+            scrapedMatches.Select(m => m.ExtMatchId).ToList(), cancellationToken);
+
         var rows = scrapedMatches
             .Select(match => new MatchRow
             {
+                Id = existingByExtMatchId.TryGetValue(match.ExtMatchId, out var existing) ? existing.Id : Guid.NewGuid(),
                 TeamId = competition.TeamId,
                 CompetitionId = competition.Id,
                 StartsAt = match.StartsAt?.UtcDateTime,
@@ -85,8 +95,10 @@ public sealed class ScraperRunner(
         // Spec §3.2 : un Rdv manuel (ici, un Match scrapé dont l'Entraîneur/Admin a corrigé la
         // date à la main, ex. report tardif pas encore propagé côté FFHB) n'est jamais écrasé par
         // une resynchronisation auto/scraping — repéré par `source = 'manual'` en base.
-        var lockedExtMatchIds = await matchRepository.GetManuallyLockedExtMatchIdsAsync(
-            rows.Select(r => r.ExtMatchId!).ToList(), cancellationToken);
+        var lockedExtMatchIds = existingByExtMatchId
+            .Where(kv => kv.Value.Source == "manual")
+            .Select(kv => kv.Key)
+            .ToHashSet();
         var rowsToUpsert = rows.Where(r => !lockedExtMatchIds.Contains(r.ExtMatchId!)).ToList();
         if (lockedExtMatchIds.Count > 0)
         {
