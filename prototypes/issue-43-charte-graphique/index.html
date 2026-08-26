@@ -27,9 +27,7 @@
         --bg: #faf8f6;
         --surface: #ffffff;
 
-        --present: #cfefae;
         --present-text: #256b18;
-        --absent: #f5aebc;
         --absent-text: #9c1f3d;
         --unknown: #eceae7;
         --unknown-text: #6f6a66;
@@ -45,12 +43,36 @@
         --bg: #121110;
         --surface: #1c1a18;
 
-        --present: #1c3318;
         --present-text: #8fe070;
-        --absent: #3a1420;
         --absent-text: #ff6e8e;
         --unknown: #2c2a28;
         --unknown-text: #b5afa9;
+    }
+
+    /*
+     * --present / --absent (remplissage des badges/boutons) : volontairement indépendants du
+     * thème clair/sombre (à la différence de --present-text/--absent-text ci-dessus, qui restent
+     * du texte sur fond clair/surface et ne changent donc pas ici) — un badge plein doit rester
+     * lisible quel que soit le thème. Réaction de Thomas (#43) : le pastel d'origine n'était "pas
+     * assez marqué" ; ces 3 variantes sont plus saturées, à comparer via le sélecteur "Couleurs".
+     */
+    [data-palette="foret"] {
+        --present: #357b1d;
+        --absent: #c42d5b;
+        --on-present: #fff;
+        --on-absent: #fff;
+    }
+    [data-palette="emeraude"] {
+        --present: #178a49;
+        --absent: #d1315f;
+        --on-present: #fff;
+        --on-absent: #fff;
+    }
+    [data-palette="olive"] {
+        --present: #4c7a1f;
+        --absent: #8a1f3d;
+        --on-present: #fff;
+        --on-absent: #fff;
     }
 
     * { box-sizing: border-box; }
@@ -96,10 +118,7 @@
         font-size: 18px;
         letter-spacing: .3px;
         line-height: 1.1;
-    }
-
-    .brand-title .accent {
-        color: var(--accent);
+        color: var(--ink);
     }
 
     .brand-subtitle {
@@ -152,7 +171,7 @@
         gap: 8px;
     }
 
-    .theme-toggle, .font-switcher {
+    .theme-toggle, .font-switcher, .palette-switcher {
         border: 1px solid var(--line);
         background: var(--surface);
         color: var(--ink);
@@ -229,14 +248,16 @@
     .competition-pill {
         float: right;
         font-size: 11px;
-        color: var(--muted);
-        border: 1px solid var(--line);
+        font-weight: 600;
+        color: var(--accent);
+        border: 1px solid var(--accent);
         border-radius: 8px;
         padding: 1px 6px;
         margin-right: 4px;
     }
 
     .card .opponent { margin-top: 2px; font-size: 13px; }
+    .card .opponent .venue { color: var(--accent); font-weight: 600; }
     .card .where { margin-top: 2px; font-size: 12px; color: var(--muted); }
     .card .where a { color: inherit; }
 
@@ -255,8 +276,11 @@
 
     .breakdown > div { flex: 1; padding: 6px; font-size: 11px; border-right: 1px solid var(--ink); }
     .breakdown > div:last-child { border-right: none; }
-    .breakdown .present { background: var(--present); color: var(--present-text); }
-    .breakdown .absent { background: var(--absent); color: var(--absent-text); }
+    /* Fond plein --present/--absent : texte --on-present/--on-absent (voir plus haut), pas
+       --present-text/--absent-text — celles-ci restent réservées au texte sur fond clair/surface
+       (résumé replié, "Répondu :"), inchangées. */
+    .breakdown .present { background: var(--present); color: var(--on-present); }
+    .breakdown .absent { background: var(--absent); color: var(--on-absent); }
     .breakdown .unknown { background: var(--unknown); color: var(--unknown-text); }
     .breakdown .count { font-weight: 700; display: block; margin-bottom: 2px; }
     .breakdown ul { list-style: none; margin: 0; padding: 0; }
@@ -274,6 +298,8 @@
     }
     .btn-present { background: var(--present); }
     .btn-absent { background: var(--absent); }
+    .respond-row .btn-present { color: var(--on-present); }
+    .respond-row .btn-absent { color: var(--on-absent); }
 
     .responded-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
     .responded-row button {
@@ -314,6 +340,11 @@
         margin-top: -1px;
     }
 
+    /* Icône d'onglet : --ink au repos, --accent une fois sélectionné — en plus du liseré déjà
+       présent sur .active ci-dessus. */
+    .tab-bar button i { color: var(--ink); margin-right: 6px; }
+    .tab-bar button.active i { color: var(--accent); }
+
     /* --- Nuancier (pas dans l'app, juste pour cette page de prototype) --- */
     .swatches {
         max-width: 480px;
@@ -346,16 +377,17 @@
     .swatch-new { font-family: monospace; font-weight: 700; }
 </style>
 </head>
-<body data-theme="light" data-font="system">
+<body data-theme="light" data-font="chivo" data-palette="foret">
 
 <div class="brand-header">
     <div class="brand-badge"><span>A.S.B</span></div>
     <div>
-        <div class="brand-title">A.S <span class="accent">BETSCHDORF</span></div>
+        <div class="brand-title">A.S BETSCHDORF</div>
         <div class="brand-subtitle">Section Handball</div>
     </div>
     <div class="toolbar">
-        <button class="font-switcher" onclick="cycleFont()"><i class="bi bi-fonts"></i> <span id="font-label">Système (actuelle)</span></button>
+        <button class="font-switcher" onclick="cycleFont()"><i class="bi bi-fonts"></i> <span id="font-label">Chivo 900</span></button>
+        <button class="palette-switcher" onclick="cyclePalette()"><i class="bi bi-palette"></i> <span id="palette-label">Forêt/Cerise</span></button>
         <button class="theme-toggle" onclick="toggleTheme()"><i class="bi bi-circle-half"></i> Thème</button>
     </div>
 </div>
@@ -376,7 +408,7 @@
             <button class="chevron"><i class="bi bi-chevron-right"></i></button>
             <span class="competition-pill">SM1</span>
             <div class="when">Dimanche 6 septembre, 15h30</div>
-            <div class="opponent">Extérieur — ES Schweighouse</div>
+            <div class="opponent"><span class="venue">Extérieur</span> — ES Schweighouse</div>
             <div class="where"><i class="bi bi-geo-alt-fill"></i> <a href="#">Gymnase de Schweighouse</a></div>
             <div class="summary-line">
                 <span class="present-text">9 présents</span>,
@@ -394,7 +426,7 @@
             <button class="chevron"><i class="bi bi-chevron-down"></i></button>
             <span class="competition-pill">SM2</span>
             <div class="when">Samedi 12 septembre, 20h00</div>
-            <div class="opponent">Domicile — HB Haguenau 2</div>
+            <div class="opponent"><span class="venue">Domicile</span> — HB Haguenau 2</div>
             <div class="where"><i class="bi bi-geo-alt-fill"></i> <a href="#">Salle Escal, Betschdorf</a></div>
             <div class="breakdown">
                 <div class="present">
@@ -420,32 +452,40 @@
 </div>
 
 <div class="tab-bar">
-    <button class="active">Entraînement</button>
-    <button>Match</button>
+    <button class="active"><i class="bi bi-stopwatch"></i>Entraînement</button>
+    <button><i class="bi bi-trophy"></i>Match</button>
 </div>
 
 <div class="swatches">
     <h2>Nuancier — tokens proposés (thème courant : <span id="theme-label">clair</span>)</h2>
-    <p class="hint">Basculez le thème en haut de page pour voir les deux jeux de valeurs. Couleurs extraites des visuels A.S.B (orange ≈ #ED5A0C / #F35912) ; rouge/vert/gris redérivés pour rester cohérents (même température, même niveau de saturation) sans se confondre avec l'orange de marque.</p>
+    <p class="hint">Basculez le thème (clair/sombre) et la palette --present/--absent (Forêt/Cerise, Émeraude/Framboise, Olive/Bordeaux) en haut de page. Couleurs extraites des visuels A.S.B (orange ≈ #ED5A0C / #F35912) ; rouge/vert/gris redérivés pour rester cohérents (même température, saturation relevée) sans se confondre avec l'orange de marque.</p>
     <div id="swatch-list"></div>
 </div>
 
 <script>
+    // Tokens qui varient par thème clair/sombre (présent-text/absent-text restent du texte sur
+    // fond clair/surface, donc bien théme-dépendants — voir commentaire CSS plus haut).
     const tokens = {
         light: {
             accent: '#ee5a0c', ink: '#171412', muted: '#6f6a66', line: '#e4dfda',
             bg: '#faf8f6', surface: '#ffffff',
-            present: '#cfefae', 'present-text': '#256b18',
-            absent: '#f5aebc', 'absent-text': '#9c1f3d',
+            'present-text': '#256b18', 'absent-text': '#9c1f3d',
             unknown: '#eceae7', 'unknown-text': '#6f6a66',
         },
         dark: {
             accent: '#ff6a1a', ink: '#f2efec', muted: '#a8a29b', line: '#3a3532',
             bg: '#121110', surface: '#1c1a18',
-            present: '#1c3318', 'present-text': '#8fe070',
-            absent: '#3a1420', 'absent-text': '#ff6e8e',
+            'present-text': '#8fe070', 'absent-text': '#ff6e8e',
             unknown: '#2c2a28', 'unknown-text': '#b5afa9',
         },
+    };
+
+    // Tokens de remplissage --present/--absent : indépendants du thème, 3 variantes à comparer
+    // (réaction de Thomas : le pastel d'origine n'était "pas assez marqué").
+    const palettes = {
+        foret: { label: 'Forêt/Cerise', present: '#357b1d', absent: '#c42d5b', 'on-present': '#fff', 'on-absent': '#fff' },
+        emeraude: { label: 'Émeraude/Framboise', present: '#178a49', absent: '#d1315f', 'on-present': '#fff', 'on-absent': '#fff' },
+        olive: { label: 'Olive/Bordeaux', present: '#4c7a1f', absent: '#8a1f3d', 'on-present': '#fff', 'on-absent': '#fff' },
     };
 
     // Valeurs actuelles de theme.css sur main, pour comparaison (thème clair uniquement — il
@@ -459,10 +499,13 @@
 
     function render() {
         const theme = document.body.getAttribute('data-theme');
+        const paletteKey = document.body.getAttribute('data-palette');
         document.getElementById('theme-label').textContent = theme === 'dark' ? 'sombre' : 'clair';
+        const merged = { ...tokens[theme], ...palettes[paletteKey] };
+        delete merged.label;
         const list = document.getElementById('swatch-list');
         list.innerHTML = '';
-        for (const [name, value] of Object.entries(tokens[theme])) {
+        for (const [name, value] of Object.entries(merged)) {
             const row = document.createElement('div');
             row.className = 'swatch-row';
             const oldValue = theme === 'light' ? current[name] : null;
@@ -482,13 +525,23 @@
         render();
     }
 
-    // Candidats de police d'accroche (titres uniquement) — question ouverte, pas encore tranchée.
+    function cyclePalette() {
+        const keys = Object.keys(palettes);
+        const idx = keys.indexOf(document.body.getAttribute('data-palette'));
+        const next = keys[(idx + 1) % keys.length];
+        document.body.setAttribute('data-palette', next);
+        document.getElementById('palette-label').textContent = palettes[next].label;
+        render();
+    }
+
+    // Candidats de police d'accroche (titres uniquement) — Chivo 900 retenu par Thomas, les
+    // autres restent là pour comparaison si besoin d'y revenir.
     const fonts = [
-        { key: 'system', label: 'Système (actuelle)' },
+        { key: 'chivo', label: 'Chivo 900' },
+        { key: 'system', label: 'Système' },
         { key: 'anton', label: 'Anton' },
         { key: 'archivo', label: 'Archivo Black' },
         { key: 'poppins', label: 'Poppins 900' },
-        { key: 'chivo', label: 'Chivo 900' },
         { key: 'rubik', label: 'Rubik 900' },
         { key: 'montserrat', label: 'Montserrat 900' },
     ];
