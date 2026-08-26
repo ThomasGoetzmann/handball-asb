@@ -179,10 +179,13 @@ public sealed class TrainingService
     }
 
     /// <summary>
-    /// Annulation ponctuelle ou de période (spec §4 étape 3) : insère la plage, puis marque
+    /// Annulation ponctuelle ou de période (spec §4 étape 3) : insère la plage, marque
     /// cancelled=true tout Entraînement déjà matérialisé qui y tombe (jamais supprimé — préserve
-    /// les Réponses déjà données). L'auteur (<paramref name="createdByUserId"/>) est toujours
-    /// déduit de la session courante, jamais saisi librement.
+    /// les Réponses déjà données), et matérialise directement (déjà cancelled=true) toute
+    /// occurrence encore virtuelle dans la plage — sinon elle disparaîtrait purement et simplement
+    /// de la liste au lieu de rester visible, grisée et rétablissable par l'Entraîneur/Admin.
+    /// L'auteur (<paramref name="createdByUserId"/>) est toujours déduit de la session courante,
+    /// jamais saisi librement.
     /// </summary>
     public async Task CreateCancellationAsync(
         Guid teamId, DateTime startDate, DateTime endDate, string? reason, Guid createdByUserId)
@@ -210,6 +213,16 @@ public sealed class TrainingService
             training.Cancelled = true;
             await _client.From<TrainingRow>().Where(t => t.Id == training.Id).Update(training);
         }
+
+        var slots = (await _client.From<RecurringSlotRow>().Where(s => s.TeamId == teamId).Get()).Models;
+        var materializedStartsAt = trainings.Select(t => t.StartsAt).ToHashSet();
+        foreach (var (startsAtUtc, endsAtUtc) in ComputeSlotOccurrencesInRange(slots, cancellation.StartDate, cancellation.EndDate))
+        {
+            if (!materializedStartsAt.Contains(startsAtUtc))
+            {
+                await MaterializeAsync(teamId, startsAtUtc, endsAtUtc, cancelled: true);
+            }
+        }
     }
 
     /// <summary>
@@ -227,7 +240,7 @@ public sealed class TrainingService
         await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Update(training);
     }
 
-    private async Task<TrainingRow> MaterializeAsync(Guid teamId, DateTime startsAt, DateTime endsAt)
+    private async Task<TrainingRow> MaterializeAsync(Guid teamId, DateTime startsAt, DateTime endsAt, bool cancelled = false)
     {
         try
         {
@@ -237,7 +250,7 @@ public sealed class TrainingService
                 StartsAt = startsAt,
                 EndsAt = endsAt,
                 Source = "auto_slot",
-                Cancelled = false,
+                Cancelled = cancelled,
             });
             return FixTimestamps(inserted.Models.Single());
         }
@@ -301,10 +314,8 @@ public sealed class TrainingService
                     continue;
                 }
 
-                var startsAtUtc = TimeZoneInfo.ConvertTimeToUtc(
-                    DateTime.SpecifyKind(startsAtParis, DateTimeKind.Unspecified), ParisTimeZone);
-                var endsAtUtc = TimeZoneInfo.ConvertTimeToUtc(
-                    DateTime.SpecifyKind(endsAtParis, DateTimeKind.Unspecified), ParisTimeZone);
+                var startsAtUtc = ParisToUtc(startsAtParis);
+                var endsAtUtc = ParisToUtc(endsAtParis);
 
                 if (materializedByStartsAt.TryGetValue(startsAtUtc, out var materialized))
                 {
@@ -325,6 +336,36 @@ public sealed class TrainingService
 
         return result;
     }
+
+    /// <summary>
+    /// Occurrences du Créneau récurrent (date + heure, converties en UTC) comprises dans une plage
+    /// de dates données (bornes incluses) — sans exclusion "déjà commencé" contrairement à
+    /// <see cref="ComputeOccurrences"/> : sert à matérialiser une annulation sur sa plage complète,
+    /// indépendamment de l'heure courante. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static List<(DateTime StartsAtUtc, DateTime EndsAtUtc)> ComputeSlotOccurrencesInRange(
+        IReadOnlyList<RecurringSlotRow> slots, DateTime startDate, DateTime endDate)
+    {
+        var result = new List<(DateTime, DateTime)>();
+
+        for (var date = startDate.Date; date <= endDate.Date; date = date.AddDays(1))
+        {
+            foreach (var slot in slots)
+            {
+                if ((int)date.DayOfWeek != slot.Weekday)
+                {
+                    continue;
+                }
+
+                result.Add((ParisToUtc(date + slot.StartTime), ParisToUtc(date + slot.EndTime)));
+            }
+        }
+
+        return result;
+    }
+
+    private static DateTime ParisToUtc(DateTime parisLocal) =>
+        TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(parisLocal, DateTimeKind.Unspecified), ParisTimeZone);
 
     /// <summary>
     /// Sélectionne, parmi les Entraînements déjà matérialisés, ceux qui tombent dans une plage
