@@ -105,16 +105,20 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
     }
 
     [Fact]
-    public async Task SettingsGear_VisibleToCoach_HiddenToPlayer()
+    public async Task SettingsGear_VisibleToEveryone_CancellationItemOnlyForCoach()
     {
-        // Arrange / Act
+        // Arrange / Act : icône ⚙ toujours présente (spec §7.1) — Préférences pour tout rôle,
+        // "Annuler des Entraînements" réservé à l'Entraîneur/Admin (issue #28).
         var coachPage = await fixture.LoginAsync(CoachEmail);
         var playerPage = await fixture.LoginAsync(PlayerEmail);
         try
         {
+            await coachPage.Locator("button.gear-button").ClickAsync();
+            await playerPage.Locator("button.gear-button").ClickAsync();
+
             // Assert
-            await Assertions.Expect(coachPage.Locator("button.gear-button")).ToBeVisibleAsync();
-            await Assertions.Expect(playerPage.Locator("button.gear-button")).Not.ToBeVisibleAsync();
+            await Assertions.Expect(coachPage.Locator(".settings-menu button:has-text('Annuler des Entraînements')")).ToBeVisibleAsync();
+            await Assertions.Expect(playerPage.Locator(".settings-menu button:has-text('Annuler des Entraînements')")).Not.ToBeVisibleAsync();
         }
         finally
         {
@@ -274,7 +278,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
     private static async Task OpenCancellationPanelAsync(IPage page)
     {
         await page.Locator("button.gear-button").ClickAsync();
-        await page.Locator(".settings-menu button").ClickAsync();
+        await page.Locator(".settings-menu button:has-text('Annuler des Entraînements')").ClickAsync();
     }
 
     /// <summary>

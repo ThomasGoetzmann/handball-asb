@@ -40,5 +40,11 @@ builder.Services.AddScoped<AuthSession>();
 builder.Services.AddScoped<LoginLinkClient>();
 builder.Services.AddScoped<TrainingService>();
 builder.Services.AddScoped<MatchService>();
+builder.Services.AddScoped(sp =>
+{
+    // IJSInProcessRuntime : synchrone, Blazor WebAssembly uniquement — voir MatchHorizonPreferenceStore.
+    var jsRuntime = (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>();
+    return new MatchHorizonPreferenceStore(jsRuntime);
+});
 
 await builder.Build().RunAsync();

@@ -337,6 +337,19 @@ body {
     background: #f2f2f2;
 }
 
+.settings-menu button.active {
+    font-weight: 600;
+}
+
+/* Horizon des Matchs (Préférences ⚙, spec §7.1) — premier item, en tête du menu. */
+.settings-section-title {
+    display: block;
+    padding: 9px 12px 2px;
+    font-size: 11px;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
 /* En-tête d'un panneau plein écran (ex. Annuler des Entraînements) — reprend .prefs-row du
    prototype issue #6, remplace la liste centrale le temps d'être ouvert. */
 .panel-header {
