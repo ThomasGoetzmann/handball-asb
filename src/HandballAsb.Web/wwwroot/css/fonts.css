@@ -1,0 +1,14 @@
+/*
+ * Chivo 900 (titres uniquement — voir theme.css et docs/charte-graphique.md, section Typographie).
+ * Auto-hébergée plutôt que chargée depuis Google Fonts : évite une dépendance runtime à un tiers
+ * et reste utilisable hors-ligne (l'app est une PWA avec service worker, qui ne met en cache que
+ * les fichiers de wwwroot). Sous-ensemble latin uniquement (docs/charte-graphique.md ne couvre que
+ * le français, entièrement dans ce sous-ensemble).
+ */
+@font-face {
+    font-family: 'Chivo';
+    font-style: normal;
+    font-weight: 900;
+    font-display: swap;
+    src: url('../lib/chivo/chivo-900-latin.woff2') format('woff2');
+}
