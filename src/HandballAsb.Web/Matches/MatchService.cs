@@ -1,0 +1,159 @@
+using HandballAsb.Web.Models;
+using HandballAsb.Web.Trainings;
+using Microsoft.Extensions.Logging;
+
+namespace HandballAsb.Web.Matches;
+
+/// <summary>
+/// Écran Match (spec §7.1, issue #22) : charge les Matchs déjà en base (seed manuel en v1, scraper
+/// à venir #23), agrège les Réponses, et gère les Réponses elles-mêmes (self uniquement, comme
+/// #20). Contrairement à l'Entraînement, aucune occurrence virtuelle à calculer : un Match est
+/// toujours une ligne réelle, éventuellement sans date encore fixée (pas encore un Rdv).
+/// </summary>
+public sealed class MatchService
+{
+    private readonly Supabase.Client _client;
+    private readonly ILogger<MatchService> _logger;
+
+    public MatchService(Supabase.Client client, ILogger<MatchService> logger)
+    {
+        _client = client;
+        _logger = logger;
+    }
+
+    public async Task<IReadOnlyList<MatchCardViewModel>> LoadUpcomingAsync(Guid teamId, Guid currentUserId)
+    {
+        var matches = OrderForDisplay((await _client.From<MatchRow>().Where(m => m.TeamId == teamId).Get()).Models
+            .Select(FixTimestamps)
+            .ToList());
+        var competitions = (await _client.From<CompetitionRow>().Where(c => c.TeamId == teamId).Get()).Models;
+        var competitionLabelById = competitions.ToDictionary(c => c.Id, c => c.Label);
+
+        // Roster présent/absent/sans réponse : Joueurs uniquement, même règle que l'Entraînement
+        // (Entraîneur/Admin exclus, ils ne s'auto-déclarent jamais — voir NotAPlayerException).
+        var memberships = (await _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get()).Models;
+        var activePlayerUserIds = memberships
+            .Where(m => m.Role == "player" && m.EndDate is null)
+            .Select(m => m.UserId)
+            .Distinct()
+            .ToList();
+
+        // Table entière plutôt qu'un filtre IN (...) : club ~30 personnes, plus simple à lire,
+        // et déjà lisible par tout authentifié (policy user_select_authenticated).
+        var users = (await _client.From<UserRow>().Get()).Models;
+        var displayNameByUserId = users.ToDictionary(u => u.Id, u => u.DisplayName);
+
+        var cards = new List<MatchCardViewModel>();
+        foreach (var match in matches)
+        {
+            var responses = await _client.From<ResponseRow>().Where(r => r.MatchId == match.Id).Get();
+            var responsesByUserId = responses.Models.ToDictionary(r => r.UserId, r => r.Value);
+
+            var present = new List<string>();
+            var absent = new List<string>();
+            var unknown = new List<string>();
+            foreach (var userId in activePlayerUserIds)
+            {
+                var name = displayNameByUserId.GetValueOrDefault(userId, "?");
+                if (!responsesByUserId.TryGetValue(userId, out var value))
+                {
+                    unknown.Add(name);
+                }
+                else if (value == "present")
+                {
+                    present.Add(name);
+                }
+                else
+                {
+                    absent.Add(name);
+                }
+            }
+
+            cards.Add(new MatchCardViewModel(
+                match.Id,
+                match.StartsAt,
+                competitionLabelById.GetValueOrDefault(match.CompetitionId, "?"),
+                match.Opponent,
+                match.IsHome,
+                match.Location,
+                present,
+                absent,
+                unknown,
+                responsesByUserId.GetValueOrDefault(currentUserId)));
+        }
+
+        return cards;
+    }
+
+    /// <summary>
+    /// Répond Présent/Absent pour l'Utilisateur courant (self uniquement, comme #20).
+    /// Réservé au Rôle Joueur (voir <see cref="NotAPlayerException"/>) ; un Match n'a jamais besoin
+    /// d'être matérialisé au préalable, contrairement à l'Entraînement — la ligne existe déjà.
+    /// </summary>
+    public async Task RespondAsync(Guid teamId, Guid matchId, Guid currentUserId, string value)
+    {
+        if (!await IsActivePlayerAsync(teamId, currentUserId))
+        {
+            var team = await _client.From<TeamRow>().Where(t => t.Id == teamId).Single();
+            throw new NotAPlayerException(team?.Name ?? "?");
+        }
+
+        var existing = await _client.From<ResponseRow>()
+            .Where(r => r.UserId == currentUserId && r.MatchId == matchId)
+            .Single();
+
+        if (existing is null)
+        {
+            await _client.From<ResponseRow>().Insert(new ResponseRow
+            {
+                UserId = currentUserId,
+                MatchId = matchId,
+                Value = value,
+            });
+        }
+        else
+        {
+            existing.Value = value;
+            await _client.From<ResponseRow>().Where(r => r.Id == existing.Id).Update(existing);
+        }
+    }
+
+    /// <summary>Annule sa propre Réponse — supprime la ligne (spec CONTEXT.md, pas de statut "annulé").</summary>
+    public Task CancelResponseAsync(Guid matchId, Guid currentUserId) =>
+        _client.From<ResponseRow>().Where(r => r.UserId == currentUserId && r.MatchId == matchId).Delete();
+
+    // Duplique volontairement TrainingService.IsActivePlayerAsync (même requête, même règle) :
+    // les deux écrans n'ont pas d'autre dépendance commune, et l'AppShell calcule déjà IsPlayer
+    // une fois pour l'affichage — cette méthode ne sert qu'à revalider côté service avant écriture.
+    private async Task<bool> IsActivePlayerAsync(Guid teamId, Guid userId)
+    {
+        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == userId && m.TeamId == teamId).Get();
+        return memberships.Models.Any(m => m.Role == "player" && m.EndDate is null);
+    }
+
+    /// <summary>
+    /// Corrige StartsAt d'un Match fraîchement lu depuis Supabase, quand elle est renseignée —
+    /// voir <see cref="PostgrestDateTimeExtensions.FixPostgrestTimestamptz"/>.
+    /// </summary>
+    private static MatchRow FixTimestamps(MatchRow match)
+    {
+        if (match.StartsAt is { } startsAt)
+        {
+            match.StartsAt = startsAt.FixPostgrestTimestamptz();
+        }
+
+        return match;
+    }
+
+    /// <summary>
+    /// Matchs datés triés du plus proche au plus lointain, puis Matchs sans date encore fixée à la
+    /// suite (spec §7.1 : "affichés à part, sous les Matchs datés"). Pure — testée directement en
+    /// unitaire.
+    /// </summary>
+    internal static List<MatchRow> OrderForDisplay(IReadOnlyList<MatchRow> matches) =>
+        matches
+            .OrderBy(m => m.StartsAt is null)
+            .ThenBy(m => m.StartsAt)
+            .ThenBy(m => m.Opponent, StringComparer.Ordinal)
+            .ToList();
+}

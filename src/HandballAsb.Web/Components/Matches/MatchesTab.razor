@@ -1,0 +1,115 @@
+@using HandballAsb.Web.Matches
+@using HandballAsb.Web.Trainings
+@inject MatchService MatchService
+
+@if (_loading)
+{
+    <p>Chargement…</p>
+}
+else if (_error is not null)
+{
+    <p class="error">@_error</p>
+}
+else
+{
+    @if (_actionError is not null)
+    {
+        <p class="error">@_actionError</p>
+    }
+
+    @if (_datedMatches.Count == 0 && _undatedMatches.Count == 0)
+    {
+        <p class="empty">Aucun Match à venir.</p>
+    }
+    else
+    {
+        @if (_datedMatches.Count > 0)
+        {
+            <div class="card-list">
+                @foreach (var match in _datedMatches)
+                {
+                    <MatchCard @key="match.MatchId" Match="match" IsPlayer="IsPlayer"
+                               OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" />
+                }
+            </div>
+        }
+
+        @if (_undatedMatches.Count > 0)
+        {
+            <h3 class="section-heading">Date à confirmer</h3>
+            <div class="card-list">
+                @foreach (var match in _undatedMatches)
+                {
+                    <MatchCard @key="match.MatchId" Match="match" IsPlayer="IsPlayer"
+                               OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" />
+                }
+            </div>
+        }
+    }
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid TeamId { get; set; }
+
+    [Parameter, EditorRequired]
+    public Guid CurrentUserId { get; set; }
+
+    [Parameter]
+    public bool IsPlayer { get; set; }
+
+    private bool _loading = true;
+    private string? _error;
+    private string? _actionError;
+    private IReadOnlyList<MatchCardViewModel> _datedMatches = Array.Empty<MatchCardViewModel>();
+    private IReadOnlyList<MatchCardViewModel> _undatedMatches = Array.Empty<MatchCardViewModel>();
+
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var matches = await MatchService.LoadUpcomingAsync(TeamId, CurrentUserId);
+            _datedMatches = matches.Where(m => m.StartsAt is not null).ToList();
+            _undatedMatches = matches.Where(m => m.StartsAt is null).ToList();
+        }
+        catch (Exception)
+        {
+            _error = "Impossible de charger les Matchs.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task RespondAsync((MatchCardViewModel Match, string Value) payload)
+    {
+        _actionError = null;
+        try
+        {
+            await MatchService.RespondAsync(TeamId, payload.Match.MatchId, CurrentUserId, payload.Value);
+            await ReloadAsync();
+        }
+        catch (NotAPlayerException ex)
+        {
+            var valueLabel = payload.Value == "present" ? "Présent" : "Absent";
+            _actionError =
+                $"Impossible de se marquer {valueLabel}. Ton utilisateur n'est pas configuré " +
+                $"en tant que 'Joueur' pour l'équipe {ex.TeamName}.";
+        }
+        catch (Exception)
+        {
+            _actionError = "Impossible d'enregistrer la réponse.";
+        }
+    }
+
+    private async Task CancelResponseAsync(MatchCardViewModel match)
+    {
+        await MatchService.CancelResponseAsync(match.MatchId, CurrentUserId);
+        await ReloadAsync();
+    }
+}
