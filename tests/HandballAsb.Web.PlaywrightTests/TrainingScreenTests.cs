@@ -174,9 +174,12 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassF
     }
 
     [Fact]
-    public async Task CreateCancellation_HidesOccurrence_ThenReappearsAfterDeletion()
+    public async Task CreateCancellation_MaterializesAndGraysOutVirtualOccurrence_ThenRestoreBringsItBack()
     {
-        // Arrange : occurrence loin des indices 0-2 déjà utilisés par les autres tests de cette classe.
+        // Arrange : occurrence encore virtuelle, loin des indices 0-3 déjà utilisés par les autres
+        // tests de cette classe. Une occurrence encore virtuelle ne doit plus purement et simplement
+        // disparaître de la liste une fois annulée (régression réelle) : elle doit se matérialiser
+        // cancelled=true, pour rester visible, grisée et rétablissable.
         var page = await fixture.LoginAsync(CoachEmail);
         Guid? cancellationId = null;
         try
@@ -195,17 +198,19 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassF
             await page.Locator(".cancellation-form .end-date").FillAsync(targetDate.ToString("yyyy-MM-dd"));
             await page.Locator(".cancellation-form > button").ClickAsync();
 
-            // Assert : l'occurrence virtuelle visée a disparu de la liste.
-            await Assertions.Expect(page.Locator(".card")).ToHaveCountAsync(countBefore - 1);
-
-            // Act : nettoyage (pas de bouton de suppression dans l'UI, hors scope #21).
-            cancellationId = await fixture.FindTrainingCancellationIdAsync(page, targetDate, targetDate);
-            await fixture.DeleteTrainingCancellationAsync(page, cancellationId.Value);
-            await page.ReloadAsync();
-            await page.WaitForSelectorAsync(".card-list");
-
-            // Assert : l'occurrence réapparaît.
+            // Assert : la carte reste présente (comptage inchangé), mais grisée et rétablissable.
             await Assertions.Expect(page.Locator(".card")).ToHaveCountAsync(countBefore);
+            await AssertCancelledCardAsync(page, cardIndex: 5);
+
+            cancellationId = await fixture.FindTrainingCancellationIdAsync(page, targetDate, targetDate);
+
+            // Act : rétablissement — seul vrai chemin de retour arrière, la ligne
+            // training_cancellation elle-même n'est jamais revérifiée pour un Entraînement
+            // déjà matérialisé (voir RestoreTrainingAsync).
+            await GetCard(page, 5).Locator("button.restore").ClickAsync();
+
+            // Assert : la carte redevient normale.
+            await AssertRestoredCardAsync(page, cardIndex: 5);
         }
         finally
         {
@@ -361,9 +366,11 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassF
 
     /// <summary>
     /// Assertion unique pour une carte annulée (Entraîneur/Admin) : grisée, repliée (pas de
-    /// chevron), sans boutons Présent/Absent, roster toujours visible.
+    /// chevron), sans boutons Présent/Absent, roster toujours visible. Le roster n'est vérifié que
+    /// si les trois comptes sont fournis (inutile/fragile pour une occurrence jamais répondue).
     /// </summary>
-    private static async Task AssertCancelledCardAsync(IPage page, int cardIndex, int present, int absent, int unknown)
+    private static async Task AssertCancelledCardAsync(
+        IPage page, int cardIndex, int? present = null, int? absent = null, int? unknown = null)
     {
         var card = GetCard(page, cardIndex);
         await Assertions.Expect(card).ToHaveClassAsync(new Regex("muted"));
@@ -373,10 +380,13 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassF
         await Assertions.Expect(card.Locator("button.btn-absent")).Not.ToBeVisibleAsync();
         await Assertions.Expect(card.Locator("button.restore")).ToBeVisibleAsync();
 
-        var summary = card.Locator(".summary-line");
-        await Assertions.Expect(summary).ToContainTextAsync($"{present} présent");
-        await Assertions.Expect(summary).ToContainTextAsync($"{absent} absent");
-        await Assertions.Expect(summary).ToContainTextAsync($"{unknown} sans réponse");
+        if (present is not null && absent is not null && unknown is not null)
+        {
+            var summary = card.Locator(".summary-line");
+            await Assertions.Expect(summary).ToContainTextAsync($"{present} présent");
+            await Assertions.Expect(summary).ToContainTextAsync($"{absent} absent");
+            await Assertions.Expect(summary).ToContainTextAsync($"{unknown} sans réponse");
+        }
     }
 
     /// <summary>Assertion unique pour une carte rétablie : plus grisée, chevron de retour, plus de bouton Rétablir.</summary>
