@@ -127,9 +127,7 @@ public sealed class TrainingService
     /// </summary>
     public async Task RespondAsync(Guid teamId, TrainingCardViewModel occurrence, Guid currentUserId, string value)
     {
-        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == currentUserId && m.TeamId == teamId).Get();
-        var isActivePlayer = memberships.Models.Any(m => m.Role == "player" && m.EndDate is null);
-        if (!isActivePlayer)
+        if (!await IsActivePlayerAsync(teamId, currentUserId))
         {
             var team = await _client.From<TeamRow>().Where(t => t.Id == teamId).Single();
             throw new NotAPlayerException(team?.Name ?? "?");
@@ -162,7 +160,96 @@ public sealed class TrainingService
     public Task CancelResponseAsync(Guid trainingId, Guid currentUserId) =>
         _client.From<ResponseRow>().Where(r => r.UserId == currentUserId && r.TrainingId == trainingId).Delete();
 
-    private async Task<TrainingRow> MaterializeAsync(Guid teamId, DateTime startsAt, DateTime endsAt)
+    /// <summary>
+    /// L'Utilisateur courant peut-il créer une annulation sur cette Équipe (spec §3.3 : Entraîneur/Admin) ?
+    /// Gate seulement l'affichage du formulaire — RLS reste le seul point d'application réel (spec §3.3).
+    /// </summary>
+    public async Task<bool> IsCoachOrAdminAsync(Guid teamId, Guid userId)
+    {
+        var user = await _client.From<UserRow>().Where(u => u.Id == userId).Single();
+        if (user?.IsAdmin == true)
+        {
+            return true;
+        }
+
+        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == userId && m.TeamId == teamId).Get();
+        return memberships.Models.Any(m => m.Role == "coach" && m.EndDate is null);
+    }
+
+    /// <summary>
+    /// L'Utilisateur courant a-t-il une Adhésion Joueur active sur cette Équipe ?
+    /// Même garde que <see cref="RespondAsync"/>, exposée ici pour piloter l'affichage des boutons Présent/Absent :
+    /// un Entraîneur/Admin qui n'est pas aussi Joueur ne doit pas les voir.
+    /// </summary>
+    public async Task<bool> IsActivePlayerAsync(Guid teamId, Guid userId)
+    {
+        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == userId && m.TeamId == teamId).Get();
+        return memberships.Models.Any(m => m.Role == "player" && m.EndDate is null);
+    }
+
+    /// <summary>
+    /// Annulation ponctuelle ou de période (spec §4 étape 3) : insère la plage, marque
+    /// cancelled=true tout Entraînement déjà matérialisé qui y tombe (jamais supprimé — préserve
+    /// les Réponses déjà données), et matérialise directement (déjà cancelled=true) toute
+    /// occurrence encore virtuelle dans la plage — sinon elle disparaîtrait purement et simplement
+    /// de la liste au lieu de rester visible, grisée et rétablissable par l'Entraîneur/Admin.
+    /// L'auteur (<paramref name="createdByUserId"/>) est toujours déduit de la session courante,
+    /// jamais saisi librement.
+    /// </summary>
+    public async Task CreateCancellationAsync(
+        Guid teamId, DateTime startDate, DateTime endDate, string? reason, Guid createdByUserId)
+    {
+        if (startDate.Date > endDate.Date)
+        {
+            throw new ArgumentException("La date de fin doit être égale ou postérieure à la date de début.", nameof(endDate));
+        }
+
+        var cancellation = new TrainingCancellationRow
+        {
+            TeamId = teamId,
+            StartDate = startDate.Date,
+            EndDate = endDate.Date,
+            Reason = string.IsNullOrWhiteSpace(reason) ? "Entraînement annulé" : reason.Trim(),
+            CreatedBy = createdByUserId,
+        };
+        await _client.From<TrainingCancellationRow>().Insert(cancellation);
+
+        var trainings = (await _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get()).Models
+            .Select(FixTimestamps)
+            .ToList();
+        foreach (var training in TrainingsToCancel(trainings, cancellation.StartDate, cancellation.EndDate))
+        {
+            training.Cancelled = true;
+            await _client.From<TrainingRow>().Where(t => t.Id == training.Id).Update(training);
+        }
+
+        var slots = (await _client.From<RecurringSlotRow>().Where(s => s.TeamId == teamId).Get()).Models;
+        var materializedStartsAt = trainings.Select(t => t.StartsAt).ToHashSet();
+        foreach (var (startsAtUtc, endsAtUtc) in ComputeSlotOccurrencesInRange(slots, cancellation.StartDate, cancellation.EndDate))
+        {
+            if (!materializedStartsAt.Contains(startsAtUtc))
+            {
+                await MaterializeAsync(teamId, startsAtUtc, endsAtUtc, cancelled: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Rétablit un Entraînement matérialisé marqué cancelled=true (retour arrière depuis la carte,
+    /// Entraîneur/Admin). Ne touche jamais à la ligne `training_cancellation` d'origine : elle ne
+    /// sert qu'à bloquer la génération virtuelle, jamais revérifiée pour un Entraînement déjà
+    /// matérialisé (voir <see cref="ComputeOccurrences"/>), donc son maintien est sans effet ici.
+    /// </summary>
+    public async Task RestoreTrainingAsync(Guid trainingId)
+    {
+        var training = await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Single()
+            ?? throw new InvalidOperationException($"Entraînement {trainingId} introuvable.");
+
+        training.Cancelled = false;
+        await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Update(training);
+    }
+
+    private async Task<TrainingRow> MaterializeAsync(Guid teamId, DateTime startsAt, DateTime endsAt, bool cancelled = false)
     {
         try
         {
@@ -172,7 +259,7 @@ public sealed class TrainingService
                 StartsAt = startsAt,
                 EndsAt = endsAt,
                 Source = "auto_slot",
-                Cancelled = false,
+                Cancelled = cancelled,
             });
             return FixTimestamps(inserted.Models.Single());
         }
@@ -236,10 +323,8 @@ public sealed class TrainingService
                     continue;
                 }
 
-                var startsAtUtc = TimeZoneInfo.ConvertTimeToUtc(
-                    DateTime.SpecifyKind(startsAtParis, DateTimeKind.Unspecified), ParisTimeZone);
-                var endsAtUtc = TimeZoneInfo.ConvertTimeToUtc(
-                    DateTime.SpecifyKind(endsAtParis, DateTimeKind.Unspecified), ParisTimeZone);
+                var startsAtUtc = ParisToUtc(startsAtParis);
+                var endsAtUtc = ParisToUtc(endsAtParis);
 
                 if (materializedByStartsAt.TryGetValue(startsAtUtc, out var materialized))
                 {
@@ -259,5 +344,52 @@ public sealed class TrainingService
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Occurrences du Créneau récurrent (date + heure, converties en UTC) comprises dans une plage
+    /// de dates données (bornes incluses) — sans exclusion "déjà commencé" contrairement à
+    /// <see cref="ComputeOccurrences"/> : sert à matérialiser une annulation sur sa plage complète,
+    /// indépendamment de l'heure courante. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static List<(DateTime StartsAtUtc, DateTime EndsAtUtc)> ComputeSlotOccurrencesInRange(
+        IReadOnlyList<RecurringSlotRow> slots, DateTime startDate, DateTime endDate)
+    {
+        var result = new List<(DateTime, DateTime)>();
+
+        for (var date = startDate.Date; date <= endDate.Date; date = date.AddDays(1))
+        {
+            foreach (var slot in slots)
+            {
+                if ((int)date.DayOfWeek != slot.Weekday)
+                {
+                    continue;
+                }
+
+                result.Add((ParisToUtc(date + slot.StartTime), ParisToUtc(date + slot.EndTime)));
+            }
+        }
+
+        return result;
+    }
+
+    private static DateTime ParisToUtc(DateTime parisLocal) =>
+        TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(parisLocal, DateTimeKind.Unspecified), ParisTimeZone);
+
+    /// <summary>
+    /// Sélectionne, parmi les Entraînements déjà matérialisés, ceux qui tombent dans une plage
+    /// d'annulation et ne sont pas déjà cancelled=true (spec §4 étape 3). Pure — testée directement en unitaire.
+    /// </summary>
+    internal static List<TrainingRow> TrainingsToCancel(
+        IReadOnlyList<TrainingRow> trainings, DateTime startDate, DateTime endDate)
+    {
+        return trainings
+            .Where(t => !t.Cancelled)
+            .Where(t =>
+            {
+                var startsAtDateParis = TimeZoneInfo.ConvertTimeFromUtc(t.StartsAt, ParisTimeZone).Date;
+                return startsAtDateParis >= startDate.Date && startsAtDateParis <= endDate.Date;
+            })
+            .ToList();
     }
 }

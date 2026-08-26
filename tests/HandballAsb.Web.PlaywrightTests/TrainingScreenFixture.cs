@@ -100,6 +100,49 @@ public sealed class TrainingScreenFixture : IAsyncLifetime
         return page;
     }
 
+    /// <summary>
+    /// Nettoyage direct REST d'une `training_cancellation` créée par un test — pas de bouton de
+    /// suppression dans l'UI (hors scope #21), donc pas d'autre moyen de revenir à l'état initial.
+    /// Utilise le token de session de la page déjà connectée (Entraîneur/Admin), soumis à sa RLS.
+    /// </summary>
+    public async Task<Guid> FindTrainingCancellationIdAsync(IPage page, DateTime startDate, DateTime endDate)
+    {
+        var accessToken = await GetAccessTokenAsync(page);
+        var startParam = startDate.ToString("yyyy-MM-dd");
+        var endParam = endDate.ToString("yyyy-MM-dd");
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"{_supabase.Url}/rest/v1/training_cancellation?start_date=eq.{startParam}&end_date=eq.{endParam}&select=id");
+        request.Headers.Add("Authorization", $"Bearer {accessToken}");
+        request.Headers.Add("apikey", _supabase.AnonKey);
+
+        using var response = await Http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        var rows = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return rows.EnumerateArray().Single().GetProperty("id").GetGuid();
+    }
+
+    public async Task DeleteTrainingCancellationAsync(IPage page, Guid id)
+    {
+        var accessToken = await GetAccessTokenAsync(page);
+        using var request = new HttpRequestMessage(HttpMethod.Delete, $"{_supabase.Url}/rest/v1/training_cancellation?id=eq.{id}");
+        request.Headers.Add("Authorization", $"Bearer {accessToken}");
+        request.Headers.Add("apikey", _supabase.AnonKey);
+
+        using var response = await Http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+    }
+
+    // Session persistée par BrowserSessionPersistence (voir HandballAsb.Web.Auth) — même forme JSON
+    // (snake_case) que l'API Gotrue, malgré la sérialisation via Newtonsoft.Json côté app.
+    private static async Task<string> GetAccessTokenAsync(IPage page)
+    {
+        var sessionJson = await page.EvaluateAsync<string>("() => localStorage.getItem('handball-asb.supabase.session')");
+        using var doc = JsonDocument.Parse(sessionJson);
+        return doc.RootElement.GetProperty("access_token").GetString()
+            ?? throw new InvalidOperationException("Session sans access_token.");
+    }
+
     private async Task<string> GenerateLoginLinkAsync(string email)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{_supabase.Url}/functions/v1/generate-login-link")

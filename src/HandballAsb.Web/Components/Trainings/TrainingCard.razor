@@ -2,7 +2,14 @@
 @using HandballAsb.Web.Trainings
 
 <div class="card @(Occurrence.Cancelled ? "muted" : "")">
-    <button type="button" class="chevron" @onclick="ToggleExpanded">@(_expanded ? "v" : "›")</button>
+    @if (!Occurrence.Cancelled)
+    {
+        <button type="button" class="chevron" @onclick="ToggleExpanded">@(_expanded ? "v" : "›")</button>
+        @if (IsCoachOrAdmin)
+        {
+            <button type="button" class="quick-cancel" disabled="@_sending" @onclick="QuickCancelAsync" title="Annuler cet Entraînement">✕</button>
+        }
+    }
     <div class="when">@FormatWhen()</div>
 
     @if (Occurrence.Cancelled)
@@ -10,6 +17,8 @@
         <div class="cancelled-badge">Annulé</div>
     }
 
+    @* Une carte annulée n'est jamais dépliable (pas de chevron ci-dessus) : _expanded reste
+       toujours false pour elle, donc le résumé replié s'affiche systématiquement. *@
     @if (_expanded)
     {
         <div class="breakdown">
@@ -53,24 +62,33 @@
 
     @if (!Occurrence.Cancelled)
     {
-        @if (Occurrence.MyResponse is null || _editing)
+        @if (IsPlayer)
         {
-            <div class="respond-row">
-                <button type="button" class="btn-present" disabled="@_sending" @onclick='() => RespondAsync("present")'>Présent</button>
-                <button type="button" class="btn-absent" disabled="@_sending" @onclick='() => RespondAsync("absent")'>Absent</button>
-            </div>
+            @if (Occurrence.MyResponse is null || _editing)
+            {
+                <div class="respond-row">
+                    <button type="button" class="btn-present" disabled="@_sending" @onclick='() => RespondAsync("present")'>Présent</button>
+                    <button type="button" class="btn-absent" disabled="@_sending" @onclick='() => RespondAsync("absent")'>Absent</button>
+                </div>
+            }
+            else
+            {
+                <div class="responded-row">
+                    Répondu :
+                    <strong class="@(Occurrence.MyResponse == "present" ? "present-text" : "absent-text")">
+                        @(Occurrence.MyResponse == "present" ? "Présent" : "Absent")
+                    </strong>
+                    <button type="button" @onclick="() => _editing = true" title="Modifier ma réponse">✏️</button>
+                    <button type="button" @onclick="CancelResponseAsync" title="Annuler ma réponse">✕</button>
+                </div>
+            }
         }
-        else
-        {
-            <div class="responded-row">
-                Répondu :
-                <strong class="@(Occurrence.MyResponse == "present" ? "present-text" : "absent-text")">
-                    @(Occurrence.MyResponse == "present" ? "Présent" : "Absent")
-                </strong>
-                <button type="button" @onclick="() => _editing = true" title="Modifier ma réponse">✏️</button>
-                <button type="button" @onclick="CancelResponseAsync" title="Annuler ma réponse">✕</button>
-            </div>
-        }
+    }
+    else if (IsCoachOrAdmin && Occurrence.TrainingId is { } trainingId)
+    {
+        <div class="restore-row">
+            <button type="button" class="restore" disabled="@_sending" @onclick="() => RestoreAsync(trainingId)">Rétablir l'Entraînement</button>
+        </div>
     }
 </div>
 
@@ -79,10 +97,22 @@
     public TrainingCardViewModel Occurrence { get; set; } = default!;
 
     [Parameter]
+    public bool IsCoachOrAdmin { get; set; }
+
+    [Parameter]
+    public bool IsPlayer { get; set; }
+
+    [Parameter]
     public EventCallback<(TrainingCardViewModel Occurrence, string Value)> OnRespond { get; set; }
 
     [Parameter]
     public EventCallback<TrainingCardViewModel> OnCancelResponse { get; set; }
+
+    [Parameter]
+    public EventCallback<TrainingCardViewModel> OnQuickCancel { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnRestore { get; set; }
 
     private bool _expanded;
     private bool _editing;
@@ -107,6 +137,32 @@
     }
 
     private Task CancelResponseAsync() => OnCancelResponse.InvokeAsync(Occurrence);
+
+    private async Task QuickCancelAsync()
+    {
+        _sending = true;
+        try
+        {
+            await OnQuickCancel.InvokeAsync(Occurrence);
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+
+    private async Task RestoreAsync(Guid trainingId)
+    {
+        _sending = true;
+        try
+        {
+            await OnRestore.InvokeAsync(trainingId);
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
 
     // Affichage toujours en heure de Paris (spec §3.2), indépendamment du fuseau du navigateur.
     private string FormatWhen()

@@ -1,0 +1,80 @@
+@using HandballAsb.Web.Trainings
+@inject TrainingService TrainingService
+
+<div class="panel-header">
+    <button type="button" class="back" @onclick="() => OnClose.InvokeAsync()">← Retour</button>
+    <b>Annuler des Entraînements</b>
+    <span></span>
+</div>
+
+<div class="cancellation-form">
+    @if (_error is not null)
+    {
+        <p class="error">@_error</p>
+    }
+
+    <label>
+        Du
+        <input type="date" class="start-date" @bind="_startDate" @bind:format="yyyy-MM-dd" @bind:after="OnStartDateChanged" />
+    </label>
+    <label>
+        Au
+        <input type="date" class="end-date" @bind="_endDate" @bind:format="yyyy-MM-dd" />
+    </label>
+    <label>
+        Motif (facultatif)
+        <input type="text" placeholder="Entraînement annulé" @bind="_reason" />
+    </label>
+
+    <button type="button" disabled="@_sending" @onclick="SubmitAsync">Confirmer l'annulation</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid TeamId { get; set; }
+
+    [Parameter, EditorRequired]
+    public Guid CurrentUserId { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private bool _sending;
+    private string? _error;
+    private DateTime _startDate = DateTime.Today;
+    private DateTime _endDate = DateTime.Today;
+    private string? _reason;
+
+    // Si la nouvelle date de début dépasse la date de fin, on l'aligne dessus (plage d'un jour) ;
+    // si elle reste avant, on ne touche pas à la date de fin déjà choisie.
+    private void OnStartDateChanged()
+    {
+        if (_startDate > _endDate)
+        {
+            _endDate = _startDate;
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        _sending = true;
+        _error = null;
+        try
+        {
+            await TrainingService.CreateCancellationAsync(TeamId, _startDate, _endDate, _reason, CurrentUserId);
+            await OnClose.InvokeAsync();
+        }
+        catch (ArgumentException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception)
+        {
+            _error = "Impossible de créer l'annulation.";
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+}
