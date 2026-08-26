@@ -4,10 +4,9 @@ using Supabase.Postgrest.Models;
 namespace HandballAsb.Scraper.Models;
 
 /// <summary>
-/// Table `public.match` (spec §3.1) — écrite ici en upsert (clé `ext_match_id`, spec §6.3),
-/// toujours avec `source = "ffhb_scraping"`. Voir aussi HandballAsb.Web.Models.MatchRow (lecture
-/// côté app) : mêmes colonnes, dupliqué volontairement pour garder le scraper indépendant du
-/// projet web (déploiements distincts, spec §2).
+/// Table `public.match` (spec §3.1) — écrite ici en upsert (clé `ext_match_id`, spec §6.3).
+/// Voir aussi HandballAsb.Web.Models.MatchRow (lecture côté app) : mêmes colonnes, dupliqué
+/// volontairement pour garder le scraper indépendant du projet web (déploiements distincts, spec §2).
 /// </summary>
 [Table("match")]
 public class MatchRow : BaseModel
@@ -36,6 +35,8 @@ public class MatchRow : BaseModel
     [Column("ext_match_id")]
     public string? ExtMatchId { get; set; }
 
+    // "ffhb_scraping" ou "manual" — voir GetManuallyLockedExtMatchIdsAsync : cette classe sert
+    // aussi à LIRE des lignes existantes, où Source peut valoir "manual".
     [Column("source")]
-    public string Source { get; set; } = "ffhb_scraping";
+    public string Source { get; set; } = string.Empty;
 }

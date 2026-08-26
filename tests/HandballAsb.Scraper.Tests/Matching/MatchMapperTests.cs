@@ -21,10 +21,9 @@ public class MatchMapperTests
         var matches = MatchMapper.Map(ClubName, rencontres, NoIcsEvents);
 
         // Assert
-        var match = Assert.Single(matches);
         Assert.Multiple(
-            () => Assert.False(match.IsHome),
-            () => Assert.Equal("VOSGES DU NORD SM1", match.Opponent));
+            () => Assert.False(matches.Single().IsHome),
+            () => Assert.Equal("VOSGES DU NORD SM1", matches.Single().Opponent));
     }
 
     [Fact]
@@ -40,10 +39,9 @@ public class MatchMapperTests
         var matches = MatchMapper.Map(ClubName, rencontres, NoIcsEvents);
 
         // Assert
-        var match = Assert.Single(matches);
         Assert.Multiple(
-            () => Assert.True(match.IsHome),
-            () => Assert.Equal("HBC RHENAN SM2", match.Opponent));
+            () => Assert.True(matches.Single().IsHome),
+            () => Assert.Equal("HBC RHENAN SM2", matches.Single().Opponent));
     }
 
     [Fact]
@@ -99,10 +97,9 @@ public class MatchMapperTests
         var matches = MatchMapper.Map(ClubName, rencontres, icsEventsByExtRencontreId);
 
         // Assert
-        var match = Assert.Single(matches);
         Assert.Multiple(
-            () => Assert.Equal(icsStart, match.StartsAt),
-            () => Assert.Equal("GYMNASE DE MONTROUGE", match.Location));
+            () => Assert.Equal(icsStart, matches.Single().StartsAt),
+            () => Assert.Equal("GYMNASE DE MONTROUGE", matches.Single().Location));
     }
 
     [Fact]

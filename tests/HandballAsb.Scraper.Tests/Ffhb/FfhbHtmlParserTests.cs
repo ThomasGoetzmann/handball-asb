@@ -105,4 +105,43 @@ public class FfhbHtmlParserTests
         // Assert
         Assert.Throws<FfhbScrapingException>(act);
     }
+
+    [Fact]
+    public void ParseRencontreList_throws_on_a_date_without_an_explicit_offset()
+    {
+        // Arrange — research §1.4 : la fiche de match sert une variante naïve (UTC implicite),
+        // piège documenté qu'on refuse plutôt que de deviner un fuseau.
+        const string json = """
+            {
+              "poule": { "ext_pouleId": "191123", "journees": "[{}]" },
+              "rencontres": [
+                { "ext_rencontreId": "1", "date": "2026-09-12 18:00:00", "equipe1Libelle": "A", "equipe2Libelle": "B" }
+              ]
+            }
+            """;
+
+        // Act
+        var act = () => FfhbHtmlParser.ParseRencontreList(json);
+
+        // Assert
+        Assert.Throws<FfhbScrapingException>(act);
+    }
+
+    [Fact]
+    public void ParseRencontreList_throws_when_a_rencontre_is_missing_a_team_label()
+    {
+        // Arrange
+        const string json = """
+            {
+              "poule": { "ext_pouleId": "191123", "journees": "[{}]" },
+              "rencontres": [ { "ext_rencontreId": "1", "date": null, "equipe1Libelle": "A" } ]
+            }
+            """;
+
+        // Act
+        var act = () => FfhbHtmlParser.ParseRencontreList(json);
+
+        // Assert
+        Assert.Throws<FfhbScrapingException>(act);
+    }
 }
