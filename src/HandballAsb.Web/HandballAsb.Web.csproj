@@ -28,4 +28,9 @@
     <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Donne accès aux membres `internal` (ex. TrainingService.ComputeOccurrences) au projet de tests. -->
+    <InternalsVisibleTo Include="HandballAsb.Web.Tests" />
+  </ItemGroup>
+
 </Project>

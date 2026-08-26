@@ -1,0 +1,263 @@
+using HandballAsb.Web.Models;
+using Microsoft.Extensions.Logging;
+
+namespace HandballAsb.Web.Trainings;
+
+/// <summary>
+/// Écran Entraînement (spec §4, §7.1) : calcule les occurrences virtuelles depuis
+/// `recurring_slot`, les fusionne avec les Entraînements déjà matérialisés, agrège les Réponses,
+/// matérialise à la première Réponse et gère les Réponses elles-mêmes (self uniquement, #20).
+/// </summary>
+public sealed class TrainingService
+{
+    // Pas de préférence utilisateur pour l'horizon Entraînement (contrairement au Match, #28) :
+    // fenêtre fixe.
+    private static readonly int HorizonDays = 21;
+
+    // internal : réutilisé par TrainingCard pour l'affichage (conversion UTC -> Europe/Paris),
+    // une seule résolution de fuseau pour tout l'écran.
+    internal static readonly TimeZoneInfo ParisTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris");
+
+    private readonly Supabase.Client _client;
+    private readonly ILogger<TrainingService> _logger;
+
+    public TrainingService(Supabase.Client client, ILogger<TrainingService> logger)
+    {
+        _client = client;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Équipe courante de l'Utilisateur : sa propre Adhésion active, ou à défaut la seule Équipe
+    /// du Club (repli pour un Admin sans Adhésion — v1 n'a qu'une Équipe, spec §1).
+    /// </summary>
+    public async Task<Guid?> ResolveCurrentTeamIdAsync(Guid userId)
+    {
+        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == userId).Get();
+        var activeMembership = memberships.Models.FirstOrDefault(m => m.EndDate is null);
+        if (activeMembership is not null)
+        {
+            return activeMembership.TeamId;
+        }
+
+        var teams = await _client.From<TeamRow>().Get();
+        return teams.Models.FirstOrDefault()?.Id;
+    }
+
+    public async Task<IReadOnlyList<TrainingCardViewModel>> LoadUpcomingAsync(Guid teamId, Guid currentUserId)
+    {
+        var nowParis = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ParisTimeZone);
+        var horizonEndDate = nowParis.Date.AddDays(HorizonDays);
+
+        var slots = (await _client.From<RecurringSlotRow>().Where(s => s.TeamId == teamId).Get()).Models;
+        var cancellations = (await _client.From<TrainingCancellationRow>().Where(c => c.TeamId == teamId).Get()).Models;
+        var trainings = (await _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get()).Models
+            .Select(FixTimestamps)
+            .ToList();
+
+        var occurrences = ComputeOccurrences(slots, cancellations, trainings, nowParis, horizonEndDate)
+            .OrderBy(o => o.StartsAt)
+            .ToList();
+
+        // Roster présent/absent/sans réponse : Joueurs uniquement
+        // (Entraîneur/Admin exclus, ils ne s'auto-déclarent jamais — voir NotAPlayerException).
+        var memberships = (await _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get()).Models;
+        var activePlayerUserIds = memberships
+            .Where(m => m.Role == "player" && m.EndDate is null)
+            .Select(m => m.UserId)
+            .Distinct()
+            .ToList();
+
+        // Table entière plutôt qu'un filtre IN (...) : club ~30 personnes, plus simple à lire,
+        // et déjà lisible par tout authentifié (policy user_select_authenticated).
+        var users = (await _client.From<UserRow>().Get()).Models;
+        var displayNameByUserId = users.ToDictionary(u => u.Id, u => u.DisplayName);
+
+        var cards = new List<TrainingCardViewModel>();
+        foreach (var occurrence in occurrences)
+        {
+            var responsesByUserId = new Dictionary<Guid, string>();
+            if (occurrence.Materialized is { } materialized)
+            {
+                var responses = await _client.From<ResponseRow>().Where(r => r.TrainingId == materialized.Id).Get();
+                foreach (var response in responses.Models)
+                {
+                    responsesByUserId[response.UserId] = response.Value;
+                }
+            }
+
+            var present = new List<string>();
+            var absent = new List<string>();
+            var unknown = new List<string>();
+            foreach (var userId in activePlayerUserIds)
+            {
+                var name = displayNameByUserId.GetValueOrDefault(userId, "?");
+                if (!responsesByUserId.TryGetValue(userId, out var value))
+                {
+                    unknown.Add(name);
+                }
+                else if (value == "present")
+                {
+                    present.Add(name);
+                }
+                else
+                {
+                    absent.Add(name);
+                }
+            }
+
+            cards.Add(new TrainingCardViewModel(
+                occurrence.Materialized?.Id,
+                occurrence.StartsAt,
+                occurrence.EndsAt,
+                occurrence.Materialized?.Cancelled ?? false,
+                present,
+                absent,
+                unknown,
+                responsesByUserId.GetValueOrDefault(currentUserId)));
+        }
+
+        return cards;
+    }
+
+    /// <summary>
+    /// Répond Présent/Absent pour l'Utilisateur courant (self uniquement, #20).
+    /// Réservé au Rôle Joueur (voir <see cref="NotAPlayerException"/>) ;
+    /// matérialise l'Entraînement d'abord si l'occurrence est encore virtuelle (spec §4 étape 2).
+    /// </summary>
+    public async Task RespondAsync(Guid teamId, TrainingCardViewModel occurrence, Guid currentUserId, string value)
+    {
+        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == currentUserId && m.TeamId == teamId).Get();
+        var isActivePlayer = memberships.Models.Any(m => m.Role == "player" && m.EndDate is null);
+        if (!isActivePlayer)
+        {
+            var team = await _client.From<TeamRow>().Where(t => t.Id == teamId).Single();
+            throw new NotAPlayerException(team?.Name ?? "?");
+        }
+
+        var trainingId = occurrence.TrainingId
+            ?? (await MaterializeAsync(teamId, occurrence.StartsAt, occurrence.EndsAt)).Id;
+
+        var existing = await _client.From<ResponseRow>()
+            .Where(r => r.UserId == currentUserId && r.TrainingId == trainingId)
+            .Single();
+
+        if (existing is null)
+        {
+            await _client.From<ResponseRow>().Insert(new ResponseRow
+            {
+                UserId = currentUserId,
+                TrainingId = trainingId,
+                Value = value,
+            });
+        }
+        else
+        {
+            existing.Value = value;
+            await _client.From<ResponseRow>().Where(r => r.Id == existing.Id).Update(existing);
+        }
+    }
+
+    /// <summary>Annule sa propre Réponse — supprime la ligne (spec CONTEXT.md, pas de statut "annulé").</summary>
+    public Task CancelResponseAsync(Guid trainingId, Guid currentUserId) =>
+        _client.From<ResponseRow>().Where(r => r.UserId == currentUserId && r.TrainingId == trainingId).Delete();
+
+    private async Task<TrainingRow> MaterializeAsync(Guid teamId, DateTime startsAt, DateTime endsAt)
+    {
+        try
+        {
+            var inserted = await _client.From<TrainingRow>().Insert(new TrainingRow
+            {
+                TeamId = teamId,
+                StartsAt = startsAt,
+                EndsAt = endsAt,
+                Source = "auto_slot",
+                Cancelled = false,
+            });
+            return FixTimestamps(inserted.Models.Single());
+        }
+        catch (Exception ex)
+        {
+            // Contrainte unique (team_id, starts_at) : concurrence, quelqu'un d'autre a matérialisé
+            // cet Entraînement entre-temps. On récupère sa ligne — jamais d'upsert,
+            // ça effacerait un cancelled=true posé entre-temps par un Entraîneur.
+            var existing = await _client.From<TrainingRow>()
+                .Where(t => t.TeamId == teamId && t.StartsAt == startsAt)
+                .Single();
+            if (existing is null)
+            {
+                _logger.LogError(ex, "Échec de matérialisation de l'Entraînement {TeamId}/{StartsAt}.", teamId, startsAt);
+                throw;
+            }
+
+            return FixTimestamps(existing);
+        }
+    }
+
+    /// <summary>
+    /// Corrige StartsAt/EndsAt d'un Entraînement fraîchement lu depuis Supabase —
+    /// voir <see cref="PostgrestDateTimeExtensions.FixPostgrestTimestamptz"/>.
+    /// </summary>
+    private static TrainingRow FixTimestamps(TrainingRow training)
+    {
+        training.StartsAt = training.StartsAt.FixPostgrestTimestamptz();
+        training.EndsAt = training.EndsAt.FixPostgrestTimestamptz();
+        return training;
+    }
+
+    /// <summary>
+    /// Calcule les occurrences virtuelles depuis les Créneaux récurrents, en excluant les plages
+    /// annulées sans ligne déjà matérialisée, et les fusionne avec les Entraînements matérialisés
+    /// de la fenêtre (spec §4 étapes 1 et 3). Pure — testée directement en unitaire.
+    /// </summary>
+    internal static List<(DateTime StartsAt, DateTime EndsAt, TrainingRow? Materialized)> ComputeOccurrences(
+        IReadOnlyList<RecurringSlotRow> slots,
+        IReadOnlyList<TrainingCancellationRow> cancellations,
+        IReadOnlyList<TrainingRow> trainings,
+        DateTime nowParis,
+        DateTime horizonEndDateParis)
+    {
+        var materializedByStartsAt = trainings.ToDictionary(t => t.StartsAt);
+        var result = new List<(DateTime, DateTime, TrainingRow?)>();
+
+        for (var date = nowParis.Date; date <= horizonEndDateParis; date = date.AddDays(1))
+        {
+            foreach (var slot in slots)
+            {
+                if ((int)date.DayOfWeek != slot.Weekday)
+                {
+                    continue;
+                }
+
+                var startsAtParis = date + slot.StartTime;
+                var endsAtParis = date + slot.EndTime;
+                if (startsAtParis <= nowParis)
+                {
+                    continue;
+                }
+
+                var startsAtUtc = TimeZoneInfo.ConvertTimeToUtc(
+                    DateTime.SpecifyKind(startsAtParis, DateTimeKind.Unspecified), ParisTimeZone);
+                var endsAtUtc = TimeZoneInfo.ConvertTimeToUtc(
+                    DateTime.SpecifyKind(endsAtParis, DateTimeKind.Unspecified), ParisTimeZone);
+
+                if (materializedByStartsAt.TryGetValue(startsAtUtc, out var materialized))
+                {
+                    result.Add((startsAtUtc, endsAtUtc, materialized));
+                    continue;
+                }
+
+                var cancelled = cancellations.Any(c => date.Date >= c.StartDate.Date && date.Date <= c.EndDate.Date);
+                if (cancelled)
+                {
+                    // Bloque seulement la génération virtuelle, pas les Entraînements déjà matérialisés.
+                    continue;
+                }
+
+                result.Add((startsAtUtc, endsAtUtc, null));
+            }
+        }
+
+        return result;
+    }
+}

@@ -1,0 +1,48 @@
+@using HandballAsb.Web.Components.Trainings
+@using HandballAsb.Web.Trainings
+@inject TrainingService TrainingService
+
+<div class="app-shell">
+    <div class="topline">
+        <span>@DisplayName</span>
+        <button type="button" class="link-back" @onclick="() => OnSignOut.InvokeAsync()">Se déconnecter</button>
+    </div>
+
+    @if (_teamId is null)
+    {
+        <p class="empty">Aucune Équipe trouvée.</p>
+    }
+    else if (_activeTab == "match")
+    {
+        <p class="empty">Écran à venir — voir issue #22.</p>
+    }
+    else
+    {
+        <TrainingsTab TeamId="_teamId.Value" CurrentUserId="UserId" />
+    }
+
+    <div class="tab-bar">
+        <button type="button" class="@(_activeTab == "training" ? "active" : "")" @onclick='() => _activeTab = "training"'>Entraînement</button>
+        <button type="button" class="@(_activeTab == "match" ? "active" : "")" @onclick='() => _activeTab = "match"'>Match</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid UserId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string DisplayName { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback OnSignOut { get; set; }
+
+    private string _activeTab = "training";
+    private Guid? _teamId;
+
+    // Une seule Équipe en v1 (spec §1) : résolue une fois, pas de filtre à proposer (spec §7.1).
+    protected override async Task OnInitializedAsync()
+    {
+        _teamId = await TrainingService.ResolveCurrentTeamIdAsync(UserId);
+    }
+}
