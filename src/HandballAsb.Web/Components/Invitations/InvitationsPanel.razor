@@ -1,0 +1,241 @@
+@using HandballAsb.Web.Auth
+@using HandballAsb.Web.Invitations
+@using HandballAsb.Web.Models
+@inject InvitationService InvitationService
+@inject InvitationLinkClient InvitationLinkClient
+@inject BrowserInterop BrowserInterop
+
+<div class="panel-header">
+    <button type="button" class="back" @onclick="() => OnClose.InvokeAsync()">← Retour</button>
+    <b>Inviter</b>
+    <span></span>
+</div>
+
+<div class="cancellation-form invitation-form">
+    @if (_createdActionLink is not null)
+    {
+        <p>Invitation créée pour <strong>@_createdEmail</strong> — copie le lien et transmets-le (SMS, WhatsApp...) :</p>
+        <input type="text" readonly value="@_createdActionLink" />
+        <div class="link-actions">
+            <button type="button" @onclick="CopyCreatedLinkAsync">@(_createdLinkCopied ? "Copié !" : "Copier le lien")</button>
+        </div>
+        <button type="button" class="link-back" @onclick="ResetForm">← Inviter quelqu'un d'autre</button>
+    }
+    else
+    {
+        @if (_error is not null)
+        {
+            <p class="error">@_error</p>
+        }
+
+        <label>
+            Email
+            <input type="email" @bind="_email" @bind:event="oninput" required />
+        </label>
+        <label>
+            Nom affiché
+            <input type="text" @bind="_displayName" @bind:event="oninput" required />
+        </label>
+
+        @for (var i = 0; i < _pairs.Count; i++)
+        {
+            var index = i;
+            <div class="team-role-row">
+                <select @bind="_pairs[index].TeamId">
+                    @foreach (var team in _teams)
+                    {
+                        <option value="@team.Id">@team.Name</option>
+                    }
+                </select>
+                <select @bind="_pairs[index].Role">
+                    <option value="player">Joueur</option>
+                    <option value="coach">Entraîneur</option>
+                </select>
+                @if (_pairs.Count > 1)
+                {
+                    <button type="button" class="remove-pair" @onclick="() => RemovePair(index)">×</button>
+                }
+            </div>
+        }
+        <button type="button" class="add-pair" @onclick="AddPair">+ Ajouter Équipe/Rôle</button>
+
+        <button type="button" disabled="@_sending" @onclick="SubmitAsync">Envoyer l'invitation</button>
+    }
+</div>
+
+<div class="invitation-list">
+    @if (_pendingInvitations.Count == 0)
+    {
+        <p class="empty">Aucune invitation en attente.</p>
+    }
+    else
+    {
+        @foreach (var invitation in _pendingInvitations)
+        {
+            <div class="invitation-row">
+                <span>@invitation.InvitedDisplayName (@invitation.Email) — @RoleLabel(invitation.Role)</span>
+                @if (_actionLinkByInvitationId.TryGetValue(invitation.Id, out var link))
+                {
+                    <button type="button" @onclick="() => CopyLinkAsync(invitation.Id, link)">
+                        @(_copiedInvitationId == invitation.Id ? "Copié !" : "Copier le lien")
+                    </button>
+                }
+                else
+                {
+                    <button type="button" @onclick="() => GenerateLinkAsync(invitation.Id)">Générer le lien</button>
+                }
+                <button type="button" class="revoke" @onclick="() => RevokeAsync(invitation.Id)">Révoquer</button>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid TeamId { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private sealed class TeamRolePair
+    {
+        public Guid TeamId { get; set; }
+        public string Role { get; set; } = "player";
+    }
+
+    private string _email = string.Empty;
+    private string _displayName = string.Empty;
+    private List<TeamRolePair> _pairs = [];
+    private IReadOnlyList<TeamRow> _teams = [];
+    private bool _sending;
+    private string? _error;
+    private string? _createdEmail;
+    private string? _createdActionLink;
+    private bool _createdLinkCopied;
+
+    private IReadOnlyList<InvitationRow> _pendingInvitations = [];
+    private readonly Dictionary<Guid, string> _actionLinkByInvitationId = [];
+    private Guid? _copiedInvitationId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _teams = await InvitationService.LoadTeamsAsync();
+        _pairs.Add(new TeamRolePair { TeamId = TeamId });
+        await ReloadPendingAsync();
+    }
+
+    private async Task ReloadPendingAsync()
+    {
+        _pendingInvitations = await InvitationService.LoadPendingAsync(TeamId);
+    }
+
+    private void AddPair() => _pairs.Add(new TeamRolePair { TeamId = TeamId });
+
+    // Toujours au moins un couple : sans ça le formulaire soumettrait une invitation sans rôle.
+    private void RemovePair(int index)
+    {
+        if (_pairs.Count > 1)
+        {
+            _pairs.RemoveAt(index);
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        _error = null;
+        _sending = true;
+        try
+        {
+            var teamRoles = _pairs.Select(p => (p.TeamId, p.Role)).ToList();
+            var created = await InvitationService.CreateInvitationsAsync(_email, _displayName, teamRoles);
+
+            // Un seul lien magique par email (spec §5.1 étape 3) : peu importe laquelle des lignes
+            // fraîchement créées sert à prouver l'autorisation côté Function, la première suffit.
+            var origin = await BrowserInterop.GetOriginAsync();
+            var link = await InvitationLinkClient.GenerateAsync(created[0].Id, origin);
+            if (link.ActionLink is null)
+            {
+                _error = link.Error;
+                return;
+            }
+
+            _createdEmail = _email;
+            _createdActionLink = link.ActionLink;
+            // Déjà disponible pour cette ligne dans la liste ci-dessous : pas la peine de rappeler
+            // la Function une deuxième fois si l'Entraîneur/Admin clique "Générer le lien" dessus.
+            _actionLinkByInvitationId[created[0].Id] = link.ActionLink;
+            await ReloadPendingAsync();
+        }
+        catch (Exception)
+        {
+            _error = "Impossible de créer l'invitation.";
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+
+    private async Task CopyCreatedLinkAsync()
+    {
+        if (_createdActionLink is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await BrowserInterop.CopyToClipboardAsync(_createdActionLink);
+            _createdLinkCopied = true;
+        }
+        catch (Exception)
+        {
+            // Presse-papier indisponible (permission refusée, document sans focus...) : le lien
+            // reste affiché et copiable à la main, pas de quoi planter l'écran pour ça.
+        }
+    }
+
+    private void ResetForm()
+    {
+        _email = string.Empty;
+        _displayName = string.Empty;
+        _pairs = [new TeamRolePair { TeamId = TeamId }];
+        _createdEmail = null;
+        _createdActionLink = null;
+        _createdLinkCopied = false;
+    }
+
+    // Renvoi (spec §5.3) : rappelle la Function pour une Invitation déjà en attente
+    // (lien précédent expiré ou jamais transmis).
+    private async Task GenerateLinkAsync(Guid invitationId)
+    {
+        var origin = await BrowserInterop.GetOriginAsync();
+        var result = await InvitationLinkClient.GenerateAsync(invitationId, origin);
+        if (result.ActionLink is not null)
+        {
+            _actionLinkByInvitationId[invitationId] = result.ActionLink;
+        }
+    }
+
+    private async Task CopyLinkAsync(Guid invitationId, string link)
+    {
+        try
+        {
+            await BrowserInterop.CopyToClipboardAsync(link);
+            _copiedInvitationId = invitationId;
+        }
+        catch (Exception)
+        {
+            // Voir CopyCreatedLinkAsync.
+        }
+    }
+
+    private async Task RevokeAsync(Guid invitationId)
+    {
+        await InvitationService.RevokeAsync(invitationId);
+        _actionLinkByInvitationId.Remove(invitationId);
+        await ReloadPendingAsync();
+    }
+
+    private static string RoleLabel(string role) => role == "coach" ? "Entraîneur" : "Joueur";
+}

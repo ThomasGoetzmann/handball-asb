@@ -25,9 +25,13 @@ const deps: InvitationLinkDeps = {
     return data;
   },
 
-  async generateMagicLink(email) {
+  async generateMagicLink(email, redirectTo) {
     const adminClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-    const { data, error } = await adminClient.auth.admin.generateLink({ type: "magiclink", email });
+    const { data, error } = await adminClient.auth.admin.generateLink({
+      type: "magiclink",
+      email,
+      options: redirectTo ? { redirectTo } : undefined,
+    });
     if (error || !data?.properties?.action_link) {
       return { error: error?.message ?? "Échec de génération du lien" };
     }
