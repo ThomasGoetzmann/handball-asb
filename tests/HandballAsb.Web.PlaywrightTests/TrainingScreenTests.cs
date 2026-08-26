@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
 namespace HandballAsb.Web.PlaywrightTests;
@@ -125,7 +126,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassF
     }
 
     [Fact]
-    public async Task CancellationForm_VisibleToCoach_HiddenToPlayer()
+    public async Task SettingsGear_VisibleToCoach_HiddenToPlayer()
     {
         // Arrange / Act
         var coachPage = await fixture.LoginAsync(CoachEmail);
@@ -133,8 +134,8 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassF
         try
         {
             // Assert
-            await Assertions.Expect(coachPage.Locator("button.cancellation-toggle")).ToBeVisibleAsync();
-            await Assertions.Expect(playerPage.Locator("button.cancellation-toggle")).Not.ToBeVisibleAsync();
+            await Assertions.Expect(coachPage.Locator("button.gear-button")).ToBeVisibleAsync();
+            await Assertions.Expect(playerPage.Locator("button.gear-button")).Not.ToBeVisibleAsync();
         }
         finally
         {
@@ -150,7 +151,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassF
         var page = await fixture.LoginAsync(CoachEmail);
         try
         {
-            await page.Locator("button.cancellation-toggle").ClickAsync();
+            await OpenCancellationPanelAsync(page);
             var startDate = page.Locator(".cancellation-form .start-date");
             var endDate = page.Locator(".cancellation-form .end-date");
 
@@ -189,7 +190,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassF
             var countBefore = await page.Locator(".card").CountAsync();
 
             // Act
-            await page.Locator("button.cancellation-toggle").ClickAsync();
+            await OpenCancellationPanelAsync(page);
             await page.Locator(".cancellation-form .start-date").FillAsync(targetDate.ToString("yyyy-MM-dd"));
             await page.Locator(".cancellation-form .end-date").FillAsync(targetDate.ToString("yyyy-MM-dd"));
             await page.Locator(".cancellation-form > button").ClickAsync();
@@ -215,6 +216,59 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassF
 
             await page.Context.CloseAsync();
         }
+    }
+
+    [Fact]
+    public async Task QuickCancel_ThenRestore_TogglesCancelledDisplay()
+    {
+        // Arrange : le Joueur matérialise l'Entraînement (une Réponse) — indice 3, distinct des
+        // autres tests de cette classe (0-2 déjà utilisés, 5 par CreateCancellation_...).
+        var playerPage = await fixture.LoginAsync(PlayerEmail);
+        var coachPage = await fixture.LoginAsync(CoachEmail);
+        Guid? cancellationId = null;
+        try
+        {
+            var targetDate = NthUpcomingSlotDate(index: 3);
+            var playerCard = await EnsureUnansweredAsync(playerPage, cardIndex: 3);
+            await playerCard.Locator("button.btn-present").ClickAsync();
+            await AssertCardStateAsync(playerPage, cardIndex: 3, expectedResponse: "Présent", present: 1, absent: 0, unknown: 0);
+
+            await coachPage.ReloadAsync();
+            await coachPage.WaitForSelectorAsync(".card-list");
+
+            // Act : l'Entraîneur annule rapidement cette occurrence (croix sur la carte).
+            await GetCard(coachPage, 3).Locator("button.quick-cancel").ClickAsync();
+
+            // Assert : carte grisée, repliée, sans boutons Présent/Absent — juste un bouton Rétablir.
+            await AssertCancelledCardAsync(coachPage, cardIndex: 3, present: 1, absent: 0, unknown: 0);
+
+            // Act : rétablissement.
+            await GetCard(coachPage, 3).Locator("button.restore").ClickAsync();
+
+            // Assert : la carte redevient normale.
+            await AssertRestoredCardAsync(coachPage, cardIndex: 3);
+
+            cancellationId = await fixture.FindTrainingCancellationIdAsync(coachPage, targetDate, targetDate);
+        }
+        finally
+        {
+            // Nettoyage : la croix crée une ligne training_cancellation, jamais supprimée par le
+            // rétablissement (il ne touche que training.cancelled, spec §4 — voir RestoreTrainingAsync).
+            if (cancellationId is { } id)
+            {
+                await fixture.DeleteTrainingCancellationAsync(coachPage, id);
+            }
+
+            await CancelResponseIfAnyAsync(playerPage, cardIndex: 3);
+            await playerPage.Context.CloseAsync();
+            await coachPage.Context.CloseAsync();
+        }
+    }
+
+    private static async Task OpenCancellationPanelAsync(IPage page)
+    {
+        await page.Locator("button.gear-button").ClickAsync();
+        await page.Locator(".settings-menu button").ClickAsync();
     }
 
     /// <summary>
@@ -303,6 +357,36 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassF
         await Assertions.Expect(summary).ToContainTextAsync($"{present} présent");
         await Assertions.Expect(summary).ToContainTextAsync($"{absent} absent");
         await Assertions.Expect(summary).ToContainTextAsync($"{unknown} sans réponse");
+    }
+
+    /// <summary>
+    /// Assertion unique pour une carte annulée (Entraîneur/Admin) : grisée, repliée (pas de
+    /// chevron), sans boutons Présent/Absent, roster toujours visible.
+    /// </summary>
+    private static async Task AssertCancelledCardAsync(IPage page, int cardIndex, int present, int absent, int unknown)
+    {
+        var card = GetCard(page, cardIndex);
+        await Assertions.Expect(card).ToHaveClassAsync(new Regex("muted"));
+        await Assertions.Expect(card.Locator(".cancelled-badge")).ToBeVisibleAsync();
+        await Assertions.Expect(card.Locator("button.chevron")).Not.ToBeVisibleAsync();
+        await Assertions.Expect(card.Locator("button.btn-present")).Not.ToBeVisibleAsync();
+        await Assertions.Expect(card.Locator("button.btn-absent")).Not.ToBeVisibleAsync();
+        await Assertions.Expect(card.Locator("button.restore")).ToBeVisibleAsync();
+
+        var summary = card.Locator(".summary-line");
+        await Assertions.Expect(summary).ToContainTextAsync($"{present} présent");
+        await Assertions.Expect(summary).ToContainTextAsync($"{absent} absent");
+        await Assertions.Expect(summary).ToContainTextAsync($"{unknown} sans réponse");
+    }
+
+    /// <summary>Assertion unique pour une carte rétablie : plus grisée, chevron de retour, plus de bouton Rétablir.</summary>
+    private static async Task AssertRestoredCardAsync(IPage page, int cardIndex)
+    {
+        var card = GetCard(page, cardIndex);
+        await Assertions.Expect(card).Not.ToHaveClassAsync(new Regex("muted"));
+        await Assertions.Expect(card.Locator(".cancelled-badge")).Not.ToBeVisibleAsync();
+        await Assertions.Expect(card.Locator("button.chevron")).ToBeVisibleAsync();
+        await Assertions.Expect(card.Locator("button.restore")).Not.ToBeVisibleAsync();
     }
 
     /// <summary>Assertion unique pour une tentative de Réponse rejetée : message d'erreur et roster inchangé.</summary>

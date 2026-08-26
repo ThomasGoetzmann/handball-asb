@@ -288,27 +288,77 @@ body {
     cursor: pointer;
 }
 
-/* Annulation d'Entraînement (#21), réservée Entraîneur/Admin. */
-.cancellation {
-    margin-bottom: 14px;
+/* Icône ⚙ (spec §7.1) et son menu déroulant — voir prototype issue #6, .settings-menu. */
+.topline-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
 }
 
-.cancellation-toggle {
-    width: 100%;
-    padding: 8px 0;
-    border: 1px dashed var(--muted);
-    border-radius: 10px;
+.settings-gear {
+    position: relative;
+}
+
+.gear-button {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    width: 26px;
+    height: 26px;
     background: #fafafa;
-    color: var(--muted);
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.settings-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .15);
+    min-width: 190px;
+    z-index: 20;
+    overflow: hidden;
+}
+
+.settings-menu button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: #fff;
+    padding: 9px 12px;
     font-size: 13px;
     cursor: pointer;
 }
 
+.settings-menu button:hover {
+    background: #f2f2f2;
+}
+
+/* En-tête d'un panneau plein écran (ex. Annuler des Entraînements) — reprend .prefs-row du
+   prototype issue #6, remplace la liste centrale le temps d'être ouvert. */
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.panel-header button.back {
+    border: none;
+    background: transparent;
+    font-size: 14px;
+    cursor: pointer;
+    color: var(--ink);
+}
+
+/* Annulation d'Entraînement (#21), réservée Entraîneur/Admin. */
 .cancellation-form {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    margin-top: 8px;
     padding: 10px 12px;
     border: 1px solid var(--line);
     border-radius: 10px;
@@ -329,12 +379,6 @@ body {
     border: 1px solid var(--line);
 }
 
-.date-range-preview {
-    margin: 0;
-    font-size: 12px;
-    color: var(--muted);
-}
-
 .cancellation-form > button {
     padding: 8px 0;
     border-radius: 10px;
@@ -343,6 +387,35 @@ body {
     color: #fff;
     font-weight: 600;
     cursor: pointer;
+}
+
+/* Croix d'annulation rapide sur une carte non annulée, à côté du chevron. */
+.card .quick-cancel {
+    float: right;
+    border: 1px solid #999;
+    border-radius: 6px;
+    width: 22px;
+    height: 22px;
+    text-align: center;
+    line-height: 20px;
+    cursor: pointer;
+    font-size: 12px;
+    background: #fafafa;
+    margin-right: 6px;
+}
+
+.restore-row {
+    margin-top: 8px;
+}
+
+.restore-row button {
+    width: 100%;
+    padding: 8px 0;
+    border-radius: 10px;
+    border: 1px solid var(--ink);
+    background: #fafafa;
+    cursor: pointer;
+    font-size: 13px;
 }
 
 .valid.modified:not([type=checkbox]) {
