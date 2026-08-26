@@ -1,4 +1,4 @@
-/* Base minimale du scaffold (issue #19) — la vraie disposition par rôle arrive en #20+. */
+/* Base minimale du scaffold (issue #19). Écran Entraînement (#20) plus bas. */
 body {
     margin: 0;
     font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -72,6 +72,219 @@ body {
     border: none;
     color: var(--muted);
     text-decoration: underline;
+    cursor: pointer;
+}
+
+/*
+ * Écran Entraînement (#20) — disposition retenue en spec §7.1, reprise du prototype (issue #6,
+ * variante A : prototypes/issue-6-ui-par-role/index.html), sans le cadre "téléphone" du
+ * prototype (artifice de démo, pas une disposition à conserver).
+ */
+.app-shell {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 12px 12px 70px;
+    min-height: 100vh;
+    box-sizing: border-box;
+}
+
+.app-shell .topline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.app-shell .empty {
+    color: var(--muted);
+    text-align: center;
+    margin-top: 24px;
+}
+
+.app-shell .error {
+    color: var(--absent-text);
+    text-align: center;
+}
+
+.tab-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: 480px;
+    margin: 0 auto;
+    display: flex;
+    border-top: 1px solid var(--line);
+    background: #fff;
+}
+
+.tab-bar button {
+    flex: 1;
+    padding: 12px 0;
+    border: none;
+    background: #fff;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.tab-bar button.active {
+    font-weight: 700;
+    border-top: 2px solid var(--accent);
+    margin-top: -1px;
+}
+
+.card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.card {
+    border: 1.5px solid var(--ink);
+    border-radius: 16px;
+    padding: 10px 12px;
+    background: #fff;
+}
+
+.card.muted {
+    opacity: .55;
+}
+
+.card .when {
+    font-weight: 700;
+    font-size: 14px;
+}
+
+.card .chevron {
+    float: right;
+    border: 1px solid #999;
+    border-radius: 6px;
+    width: 22px;
+    height: 22px;
+    text-align: center;
+    line-height: 20px;
+    cursor: pointer;
+    font-size: 12px;
+    background: #fafafa;
+}
+
+.card .cancelled-badge {
+    font-size: 12px;
+    color: var(--absent-text);
+    font-weight: 700;
+}
+
+.summary-line {
+    margin-top: 8px;
+    font-size: 12px;
+}
+
+.present-text {
+    color: var(--present-text);
+}
+
+.absent-text {
+    color: var(--absent-text);
+}
+
+.unknown-text {
+    color: var(--unknown-text);
+}
+
+.breakdown {
+    display: flex;
+    border: 1px solid var(--ink);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 8px;
+}
+
+.breakdown > div {
+    flex: 1;
+    padding: 6px;
+    font-size: 11px;
+    border-right: 1px solid var(--ink);
+}
+
+.breakdown > div:last-child {
+    border-right: none;
+}
+
+.breakdown .present {
+    background: var(--present);
+    color: var(--present-text);
+}
+
+.breakdown .absent {
+    background: var(--absent);
+    color: var(--absent-text);
+}
+
+.breakdown .unknown {
+    background: var(--unknown);
+    color: var(--unknown-text);
+}
+
+.breakdown .count {
+    font-weight: 700;
+    display: block;
+    margin-bottom: 2px;
+}
+
+.breakdown ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.breakdown li {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.respond-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.respond-row button {
+    flex: 1;
+    border-radius: 10px;
+    border: 1px solid var(--ink);
+    padding: 8px 0;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-present {
+    background: var(--present);
+}
+
+.btn-absent {
+    background: var(--absent);
+}
+
+.responded-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 13px;
+}
+
+.responded-row button {
+    border: 1px solid var(--line);
+    background: #fafafa;
+    border-radius: 8px;
+    width: 28px;
+    height: 28px;
     cursor: pointer;
 }
 

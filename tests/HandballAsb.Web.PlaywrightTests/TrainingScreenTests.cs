@@ -1,0 +1,196 @@
+using Microsoft.Playwright;
+
+namespace HandballAsb.Web.PlaywrightTests;
+
+/// <summary>
+/// Écran Entraînement (issue #20), contre le vrai projet Supabase —
+/// comptes fixtures `joueur@yopmail.com` et `entraineur@yopmail.com`, déjà en base.
+/// Backend réel et partagé, sans reset entre les runs : chaque test cible une carte
+/// d'indice différent pour rester indépendant des autres, et se remet dans l'état
+/// "sans réponse" avant de commencer (`EnsureUnansweredAsync`).
+/// </summary>
+public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassFixture<TrainingScreenFixture>
+{
+    private const string PlayerEmail = "joueur@yopmail.com";
+    private const string CoachEmail = "entraineur@yopmail.com";
+
+    [Fact]
+    public async Task RespondPresent_MaterializesAndPersistsAfterFullReload()
+    {
+        // Arrange
+        var page = await fixture.LoginAsync(PlayerEmail);
+        try
+        {
+            var card = await EnsureUnansweredAsync(page, cardIndex: 0);
+
+            // Act
+            await card.Locator("button.btn-present").ClickAsync();
+
+            // Assert
+            await AssertCardStateAsync(page, cardIndex: 0, expectedResponse: "Présent", present: 1, absent: 0, unknown: 0);
+
+            // Act : rechargement complet — régression du bug PostgrestDateTimeExtensions
+            // (starts_at renvoyé en heure locale, cassant la fusion avec l'occurrence virtuelle).
+            await page.ReloadAsync();
+            await page.WaitForSelectorAsync(".card-list");
+
+            // Assert
+            await AssertCardStateAsync(page, cardIndex: 0, expectedResponse: "Présent", present: 1, absent: 0, unknown: 0);
+        }
+        finally
+        {
+            await CancelResponseIfAnyAsync(page, cardIndex: 0);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ChangeResponse_UpdatesCardAndRoster()
+    {
+        // Arrange
+        var page = await fixture.LoginAsync(PlayerEmail);
+        try
+        {
+            var card = await EnsureUnansweredAsync(page, cardIndex: 1);
+
+            // Act
+            await card.Locator("button.btn-absent").ClickAsync();
+
+            // Assert
+            await AssertCardStateAsync(page, cardIndex: 1, expectedResponse: "Absent", present: 0, absent: 1, unknown: 0);
+
+            // Act : change d'avis via le crayon.
+            card = GetCard(page, 1);
+            await card.Locator("button[title=\"Modifier ma réponse\"]").ClickAsync();
+            await card.Locator("button.btn-present").ClickAsync();
+
+            // Assert
+            await AssertCardStateAsync(page, cardIndex: 1, expectedResponse: "Présent", present: 1, absent: 0, unknown: 0);
+        }
+        finally
+        {
+            await CancelResponseIfAnyAsync(page, cardIndex: 1);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task CancelResponse_RevertsToUnanswered()
+    {
+        // Arrange
+        var page = await fixture.LoginAsync(PlayerEmail);
+        try
+        {
+            var card = await EnsureUnansweredAsync(page, cardIndex: 2);
+
+            // Act
+            await card.Locator("button.btn-present").ClickAsync();
+
+            // Assert
+            await AssertCardStateAsync(page, cardIndex: 2, expectedResponse: "Présent", present: 1, absent: 0, unknown: 0);
+
+            // Act
+            card = GetCard(page, 2);
+            await card.Locator("button[title=\"Annuler ma réponse\"]").ClickAsync();
+
+            // Assert
+            await AssertUnansweredAsync(page, cardIndex: 2, present: 0, absent: 0, unknown: 1);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task NonPlayerCannotRespond_ShowsFriendlyError()
+    {
+        // Arrange : pas de valeurs fixes attendues pour le roster (déjà des Réponses d'autres Joueurs) —
+        // AssertRespondRejectedAsync compare juste avant/après la tentative de TestEntraineur.
+        var page = await fixture.LoginAsync(CoachEmail);
+        try
+        {
+            var summaryBefore = await GetCard(page, 0).Locator(".summary-line").InnerTextAsync();
+
+            // Act
+            await GetCard(page, 0).Locator("button.btn-present").ClickAsync();
+
+            // Assert
+            await AssertRespondRejectedAsync(page, cardIndex: 0, valueLabel: "Présent", summaryBefore);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    private static ILocator GetCard(IPage page, int cardIndex) => page.Locator(".card").Nth(cardIndex);
+
+    /// <summary>Annule une Réponse déjà présente sur la carte, pour repartir d'un état connu.</summary>
+    private static async Task<ILocator> EnsureUnansweredAsync(IPage page, int cardIndex)
+    {
+        var card = GetCard(page, cardIndex);
+        if (await card.Locator("button[title=\"Annuler ma réponse\"]").CountAsync() > 0)
+        {
+            await card.Locator("button[title=\"Annuler ma réponse\"]").ClickAsync();
+            card = GetCard(page, cardIndex);
+        }
+
+        await Assertions.Expect(card.Locator("button.btn-present")).ToBeVisibleAsync();
+        return card;
+    }
+
+    /// <summary>
+    /// Attend le retour à l'état "sans réponse" avant de rendre la main : ClickAsync ne garantit
+    /// que le dispatch DOM, pas la fin du DELETE + ReloadAsync en arrière-plan — sinon le contexte
+    /// se ferme avant l'annulation et laisse une Réponse fantôme pour le prochain run.
+    /// </summary>
+    private static async Task CancelResponseIfAnyAsync(IPage page, int cardIndex)
+    {
+        var card = GetCard(page, cardIndex);
+        if (await card.Locator("button[title=\"Annuler ma réponse\"]").CountAsync() > 0)
+        {
+            await card.Locator("button[title=\"Annuler ma réponse\"]").ClickAsync();
+            await Assertions.Expect(GetCard(page, cardIndex).Locator("button.btn-present")).ToBeVisibleAsync();
+        }
+    }
+
+    /// <summary>
+    /// Assertion unique (TESTING_GUIDELINES.md) pour une carte répondue :
+    /// libellé de Réponse et roster présent/absent/sans réponse, vérifiés ensemble.
+    /// </summary>
+    private static async Task AssertCardStateAsync(
+        IPage page, int cardIndex, string expectedResponse, int present, int absent, int unknown)
+    {
+        var card = GetCard(page, cardIndex);
+        await Assertions.Expect(card.Locator(".responded-row")).ToContainTextAsync($"Répondu :\n{expectedResponse}");
+
+        var summary = card.Locator(".summary-line");
+        await Assertions.Expect(summary).ToContainTextAsync($"{present} présent");
+        await Assertions.Expect(summary).ToContainTextAsync($"{absent} absent");
+        await Assertions.Expect(summary).ToContainTextAsync($"{unknown} sans réponse");
+    }
+
+    /// <summary>Assertion unique pour une carte sans réponse : boutons visibles et roster.</summary>
+    private static async Task AssertUnansweredAsync(IPage page, int cardIndex, int present, int absent, int unknown)
+    {
+        var card = GetCard(page, cardIndex);
+        await Assertions.Expect(card.Locator("button.btn-present")).ToBeVisibleAsync();
+
+        var summary = card.Locator(".summary-line");
+        await Assertions.Expect(summary).ToContainTextAsync($"{present} présent");
+        await Assertions.Expect(summary).ToContainTextAsync($"{absent} absent");
+        await Assertions.Expect(summary).ToContainTextAsync($"{unknown} sans réponse");
+    }
+
+    /// <summary>Assertion unique pour une tentative de Réponse rejetée : message d'erreur et roster inchangé.</summary>
+    private static async Task AssertRespondRejectedAsync(IPage page, int cardIndex, string valueLabel, string summaryBefore)
+    {
+        var error = page.Locator("p.error");
+        await Assertions.Expect(error).ToContainTextAsync($"Impossible de se marquer {valueLabel}");
+        await Assertions.Expect(error).ToContainTextAsync("'Joueur'");
+
+        var summaryAfter = await GetCard(page, cardIndex).Locator(".summary-line").InnerTextAsync();
+        Assert.Equal(summaryBefore, summaryAfter);
+    }
+}

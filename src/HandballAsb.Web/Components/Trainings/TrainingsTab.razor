@@ -1,0 +1,95 @@
+@using HandballAsb.Web.Trainings
+@inject TrainingService TrainingService
+
+@if (_loading)
+{
+    <p>Chargement…</p>
+}
+else if (_error is not null)
+{
+    <p class="error">@_error</p>
+}
+else
+{
+    @if (_respondError is not null)
+    {
+        <p class="error">@_respondError</p>
+    }
+
+    @if (_occurrences.Count == 0)
+    {
+        <p class="empty">Aucun Entraînement à venir.</p>
+    }
+    else
+    {
+        <div class="card-list">
+            @foreach (var occurrence in _occurrences)
+            {
+                <TrainingCard @key="occurrence.StartsAt" Occurrence="occurrence" OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" />
+            }
+        </div>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid TeamId { get; set; }
+
+    [Parameter, EditorRequired]
+    public Guid CurrentUserId { get; set; }
+
+    private bool _loading = true;
+    private string? _error;
+    private string? _respondError;
+    private IReadOnlyList<TrainingCardViewModel> _occurrences = Array.Empty<TrainingCardViewModel>();
+
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _occurrences = await TrainingService.LoadUpcomingAsync(TeamId, CurrentUserId);
+        }
+        catch (Exception)
+        {
+            _error = "Impossible de charger les Entraînements.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task RespondAsync((TrainingCardViewModel Occurrence, string Value) payload)
+    {
+        _respondError = null;
+        try
+        {
+            await TrainingService.RespondAsync(TeamId, payload.Occurrence, CurrentUserId, payload.Value);
+            await ReloadAsync();
+        }
+        catch (NotAPlayerException ex)
+        {
+            var valueLabel = payload.Value == "present" ? "Présent" : "Absent";
+            _respondError =
+                $"Impossible de se marquer {valueLabel}. Ton utilisateur n'est pas configuré " +
+                $"en tant que 'Joueur' pour l'équipe {ex.TeamName}.";
+        }
+        catch (Exception)
+        {
+            _respondError = "Impossible d'enregistrer la réponse.";
+        }
+    }
+
+    private async Task CancelResponseAsync(TrainingCardViewModel occurrence)
+    {
+        if (occurrence.TrainingId is { } trainingId)
+        {
+            await TrainingService.CancelResponseAsync(trainingId, CurrentUserId);
+            await ReloadAsync();
+        }
+    }
+}
