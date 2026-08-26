@@ -16,6 +16,11 @@ else
         <p class="error">@_respondError</p>
     }
 
+    @if (_isCoachOrAdmin)
+    {
+        <TrainingCancellationForm TeamId="TeamId" CurrentUserId="CurrentUserId" OnCancelled="ReloadAsync" />
+    }
+
     @if (_occurrences.Count == 0)
     {
         <p class="empty">Aucun Entraînement à venir.</p>
@@ -41,9 +46,16 @@ else
     private bool _loading = true;
     private string? _error;
     private string? _respondError;
+    private bool _isCoachOrAdmin;
     private IReadOnlyList<TrainingCardViewModel> _occurrences = Array.Empty<TrainingCardViewModel>();
 
-    protected override Task OnInitializedAsync() => ReloadAsync();
+    // Deux appels indépendants (rôle + occurrences) : lancés en parallèle, pas en séquence.
+    protected override async Task OnInitializedAsync()
+    {
+        var roleTask = TrainingService.IsCoachOrAdminAsync(TeamId, CurrentUserId);
+        await ReloadAsync();
+        _isCoachOrAdmin = await roleTask;
+    }
 
     private async Task ReloadAsync()
     {
