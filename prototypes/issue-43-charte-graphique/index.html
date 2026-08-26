@@ -162,29 +162,29 @@
         letter-spacing: .8px;
     }
 
-    /* --- Police d'accroche (titres uniquement) — candidats à comparer, voir le sélecteur --- */
-    [data-font="anton"] .brand-title, [data-font="anton"] .section-heading {
+    /* --- Police d'accroche (titres uniquement, + nom du club adverse) — candidats à comparer --- */
+    [data-font="anton"] .brand-title, [data-font="anton"] .section-heading, [data-font="anton"] .club-name {
         font-family: 'Anton', sans-serif;
         font-weight: 400;
         letter-spacing: .5px;
     }
-    [data-font="archivo"] .brand-title, [data-font="archivo"] .section-heading {
+    [data-font="archivo"] .brand-title, [data-font="archivo"] .section-heading, [data-font="archivo"] .club-name {
         font-family: 'Archivo Black', sans-serif;
         font-weight: 400;
     }
-    [data-font="poppins"] .brand-title, [data-font="poppins"] .section-heading {
+    [data-font="poppins"] .brand-title, [data-font="poppins"] .section-heading, [data-font="poppins"] .club-name {
         font-family: 'Poppins', sans-serif;
         font-weight: 900;
     }
-    [data-font="chivo"] .brand-title, [data-font="chivo"] .section-heading {
+    [data-font="chivo"] .brand-title, [data-font="chivo"] .section-heading, [data-font="chivo"] .club-name {
         font-family: 'Chivo', sans-serif;
         font-weight: 900;
     }
-    [data-font="rubik"] .brand-title, [data-font="rubik"] .section-heading {
+    [data-font="rubik"] .brand-title, [data-font="rubik"] .section-heading, [data-font="rubik"] .club-name {
         font-family: 'Rubik', sans-serif;
         font-weight: 900;
     }
-    [data-font="montserrat"] .brand-title, [data-font="montserrat"] .section-heading {
+    [data-font="montserrat"] .brand-title, [data-font="montserrat"] .section-heading, [data-font="montserrat"] .club-name {
         font-family: 'Montserrat', sans-serif;
         font-weight: 900;
     }
@@ -209,7 +209,7 @@
         border: 1px solid var(--line);
         background: var(--surface);
         color: var(--ink);
-        border-radius: 8px;
+        border-radius: 0;
         padding: 8px 12px;
         font-size: 13px;
         cursor: pointer;
@@ -239,7 +239,7 @@
 
     .gear-button {
         border: 1px solid var(--line);
-        border-radius: 6px;
+        border-radius: 0;
         width: 26px;
         height: 26px;
         background: var(--surface);
@@ -258,19 +258,22 @@
 
     .card {
         border: 1.5px solid var(--ink);
-        border-radius: 16px;
+        border-radius: 0;
         padding: 10px 12px;
         background: var(--surface);
     }
 
-    .card .when-date { font-weight: 700; font-size: 14px; }
+    /* Nom du club adverse : tout en haut de la carte, police titre — voir sélecteur de police. */
+    .card .club-name { font-size: 17px; margin-bottom: 4px; color: var(--ink); }
+    .card .venue { font-weight: 700; color: var(--ink); font-size: 13px; }
+    .card .when-date { font-weight: 700; font-size: 14px; margin-top: 2px; }
     .card .when-time { font-weight: 700; font-size: 13px; margin-top: 1px; }
     .card .when-time i { margin-right: 4px; color: var(--muted); }
 
     .card .chevron {
         float: right;
         border: 1px solid var(--muted);
-        border-radius: 6px;
+        border-radius: 0;
         width: 22px;
         height: 22px;
         text-align: center;
@@ -287,14 +290,11 @@
         font-weight: 600;
         color: var(--accent);
         border: 1px solid var(--accent);
-        border-radius: 8px;
+        border-radius: 0;
         padding: 1px 6px;
         margin-right: 4px;
     }
 
-    .card .opponent { margin-top: 2px; font-size: 13px; }
-    .card .opponent .venue { color: var(--ink); font-weight: 700; }
-    .card .opponent .club { color: var(--accent); font-weight: 600; }
     .card .where { margin-top: 2px; font-size: 12px; color: var(--muted); }
     .card .where a { color: inherit; }
 
@@ -306,7 +306,7 @@
     .breakdown {
         display: flex;
         border: 1px solid var(--ink);
-        border-radius: 10px;
+        border-radius: 0;
         overflow: hidden;
         margin-top: 8px;
     }
@@ -326,7 +326,7 @@
     .respond-row { display: flex; gap: 8px; margin-top: 8px; }
     .respond-row button {
         flex: 1;
-        border-radius: 10px;
+        border-radius: 0;
         border: 1px solid var(--ink);
         padding: 8px 0;
         font-weight: 600;
@@ -342,7 +342,7 @@
     .responded-row button {
         border: 1px solid var(--line);
         background: var(--bg);
-        border-radius: 8px;
+        border-radius: 0;
         width: 28px;
         height: 28px;
         cursor: pointer;
@@ -404,7 +404,7 @@
     .swatch-chip {
         width: 28px;
         height: 28px;
-        border-radius: 6px;
+        border-radius: 0;
         border: 1px solid var(--line);
         flex-shrink: 0;
     }
@@ -412,49 +412,6 @@
     .swatch-name { flex: 1; font-family: monospace; }
     .swatch-old { color: var(--muted); text-decoration: line-through; font-family: monospace; font-size: 12px; }
     .swatch-new { font-family: monospace; font-weight: 700; }
-
-    /* --- Comparateur 2 nuances côte à côte (pas dans l'app, outil de choix pour ce prototype) --- */
-    .compare-section {
-        max-width: 900px;
-        margin: 28px auto 0;
-        padding: 0 16px;
-    }
-
-    .compare-section h2 { font-size: 15px; margin-bottom: 4px; }
-    .compare-section p.hint { color: var(--muted); margin-top: 0; font-size: 13px; }
-
-    .compare-row {
-        display: flex;
-        gap: 16px;
-        flex-wrap: wrap;
-    }
-
-    .compare-col {
-        flex: 1;
-        min-width: 220px;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        padding: 12px;
-        background: var(--surface);
-    }
-
-    .compare-col select {
-        width: 100%;
-        padding: 6px 8px;
-        font-size: 13px;
-        border-radius: 8px;
-        border: 1px solid var(--line);
-        margin-bottom: 10px;
-        background: var(--bg);
-        color: var(--ink);
-    }
-
-    .compare-hex {
-        margin-top: 8px;
-        font-family: monospace;
-        font-size: 11px;
-        color: var(--muted);
-    }
 </style>
 </head>
 <body data-theme="light" data-font="chivo" data-palette="basilic">
@@ -487,9 +444,10 @@
         <div class="card">
             <button class="chevron"><i class="bi bi-chevron-right"></i></button>
             <span class="competition-pill">SM1</span>
+            <div class="club-name">ES Schweighouse</div>
+            <div class="venue">Extérieur</div>
             <div class="when-date">Dimanche 6 septembre</div>
             <div class="when-time"><i class="bi bi-clock"></i>15h30</div>
-            <div class="opponent"><span class="venue">Extérieur</span> — <span class="club">ES Schweighouse</span></div>
             <div class="where"><i class="bi bi-geo-alt-fill"></i> <a href="#">Gymnase de Schweighouse</a></div>
             <div class="summary-line">
                 <span class="present-text">9 présents</span>,
@@ -506,9 +464,10 @@
         <div class="card">
             <button class="chevron"><i class="bi bi-chevron-down"></i></button>
             <span class="competition-pill">SM2</span>
+            <div class="club-name">HB Haguenau 2</div>
+            <div class="venue">Domicile</div>
             <div class="when-date">Samedi 12 septembre</div>
             <div class="when-time"><i class="bi bi-clock"></i>20h00</div>
-            <div class="opponent"><span class="venue">Domicile</span> — <span class="club">HB Haguenau 2</span></div>
             <div class="where"><i class="bi bi-geo-alt-fill"></i> <a href="#">Salle Escal, Betschdorf</a></div>
             <div class="breakdown">
                 <div class="present">
@@ -536,39 +495,6 @@
 <div class="tab-bar">
     <button class="active"><i class="bi bi-stopwatch"></i>Entraînement</button>
     <button><i class="bi bi-trophy"></i>Match</button>
-</div>
-
-<div class="compare-section">
-    <h2>Comparateur — 2 nuances côte à côte</h2>
-    <p class="hint">Choisis une palette à gauche et une à droite pour les comparer directement, sans devoir mémoriser d'un clic de bouton à l'autre. Suit le thème clair/sombre global (bouton en haut de page).</p>
-    <div class="compare-row">
-        <div class="compare-col" id="compare-col-a" data-palette="basilic">
-            <select id="compare-select-a" onchange="setComparePalette('a', this.value)"></select>
-            <div class="breakdown">
-                <div class="present"><span class="count">7 présents</span></div>
-                <div class="absent"><span class="count">2 absents</span></div>
-                <div class="unknown"><span class="count">9 sans réponse</span></div>
-            </div>
-            <div class="respond-row">
-                <button class="btn-present">Présent</button>
-                <button class="btn-absent">Absent</button>
-            </div>
-            <div class="compare-hex" id="compare-hex-a"></div>
-        </div>
-        <div class="compare-col" id="compare-col-b" data-palette="foret">
-            <select id="compare-select-b" onchange="setComparePalette('b', this.value)"></select>
-            <div class="breakdown">
-                <div class="present"><span class="count">7 présents</span></div>
-                <div class="absent"><span class="count">2 absents</span></div>
-                <div class="unknown"><span class="count">9 sans réponse</span></div>
-            </div>
-            <div class="respond-row">
-                <button class="btn-present">Présent</button>
-                <button class="btn-absent">Absent</button>
-            </div>
-            <div class="compare-hex" id="compare-hex-b"></div>
-        </div>
-    </div>
 </div>
 
 <div class="swatches">
@@ -653,31 +579,6 @@
         render();
     }
 
-    // --- Comparateur 2 nuances côte à côte ---
-    function setComparePalette(side, key) {
-        const col = document.getElementById(`compare-col-${side}`);
-        col.setAttribute('data-palette', key);
-        renderCompareHex(side, key);
-    }
-
-    function renderCompareHex(side, key) {
-        const p = palettes[key];
-        document.getElementById(`compare-hex-${side}`).innerHTML =
-            `--present: ${p.present}<br>--absent: ${p.absent}`;
-    }
-
-    function initCompare() {
-        for (const side of ['a', 'b']) {
-            const select = document.getElementById(`compare-select-${side}`);
-            select.innerHTML = Object.entries(palettes)
-                .map(([key, p]) => `<option value="${key}">${p.label}</option>`)
-                .join('');
-            const initial = document.getElementById(`compare-col-${side}`).getAttribute('data-palette');
-            select.value = initial;
-            renderCompareHex(side, initial);
-        }
-    }
-
     // Candidats de police d'accroche (titres uniquement) — Chivo 900 retenu par Thomas, les
     // autres restent là pour comparaison si besoin d'y revenir.
     const fonts = [
@@ -699,7 +600,6 @@
     }
 
     render();
-    initCompare();
 </script>
 
 </body>
