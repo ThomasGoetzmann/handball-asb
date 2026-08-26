@@ -1,27 +1,37 @@
 @using HandballAsb.Web.Components.Matches
 @using HandballAsb.Web.Components.Trainings
+@using HandballAsb.Web.Matches
 @using HandballAsb.Web.Trainings
 @inject TrainingService TrainingService
+@inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
 
 <div class="app-shell">
     <div class="topline">
         <span>@DisplayName</span>
         <span class="topline-right">
-            @* Icône ⚙ pas encore inconditionnelle (spec §7.1 : "toujours présente") : tant que
-               Préférences (#28) n'existe pas, l'afficher pour tout le monde ouvrirait un menu vide
-               pour un Joueur. À revoir quand #28 apporte un premier item pour tous. *@
-            @if (_isCoachOrAdmin)
-            {
-                <span class="settings-gear">
-                    <button type="button" class="gear-button" @onclick="ToggleSettingsMenu" title="Paramètres">⚙</button>
-                    @if (_settingsMenuOpen)
-                    {
-                        <div class="settings-menu">
+            @* Icône ⚙ toujours présente (spec §7.1) : Préférences pour tout rôle,
+               + Annuler des Entraînements pour l'Entraîneur/Admin. Item "Administration" (spec §7.1,
+               is_admin) hors scope de #28, pas encore construit. *@
+            <span class="settings-gear">
+                <button type="button" class="gear-button" @onclick="ToggleSettingsMenu" title="Préférences">⚙</button>
+                @if (_settingsMenuOpen)
+                {
+                    <div class="settings-menu">
+                        <span class="settings-section-title">Horizon des Matchs</span>
+                        @foreach (var horizon in HorizonOptions)
+                        {
+                            <button type="button" class="@(_matchHorizon == horizon.Value ? "active" : "")"
+                                    @onclick="() => SetMatchHorizon(horizon.Value)">
+                                @(_matchHorizon == horizon.Value ? "✓ " : "")@horizon.Label
+                            </button>
+                        }
+                        @if (_isCoachOrAdmin)
+                        {
                             <button type="button" @onclick="OpenCancellationPanel">Annuler des Entraînements</button>
-                        </div>
-                    }
-                </span>
-            }
+                        }
+                    </div>
+                }
+            </span>
             <button type="button" class="link-back" @onclick="() => OnSignOut.InvokeAsync()">Se déconnecter</button>
         </span>
     </div>
@@ -36,7 +46,7 @@
     }
     else if (_activeTab == "match")
     {
-        <MatchesTab TeamId="_teamId.Value" CurrentUserId="UserId" IsPlayer="_isPlayer" />
+        <MatchesTab @key="_matchHorizon" TeamId="_teamId.Value" CurrentUserId="UserId" IsPlayer="_isPlayer" Horizon="_matchHorizon" />
     }
     else
     {
@@ -65,12 +75,21 @@
     private bool _isPlayer;
     private bool _settingsMenuOpen;
     private bool _cancellationPanelOpen;
+    private MatchDisplayHorizon _matchHorizon;
+
+    private static readonly (MatchDisplayHorizon Value, string Label)[] HorizonOptions =
+    [
+        (MatchDisplayHorizon.OneMonth, "1 mois"),
+        (MatchDisplayHorizon.ThreeMonths, "3 mois"),
+        (MatchDisplayHorizon.WholeSeason, "Toute la saison"),
+    ];
 
     // Une seule Équipe en v1 (spec §1) : résolue une fois, pas de filtre à proposer (spec §7.1).
     // Les rôles sont chargés sans attendre ici (fire-and-forget + StateHasChanged),
     // pour ne pas retarder le montage de TrainingsTab, qui charge les occurrences en parallèle de son côté.
     protected override async Task OnInitializedAsync()
     {
+        _matchHorizon = MatchHorizonPreferenceStore.Load();
         _teamId = await TrainingService.ResolveCurrentTeamIdAsync(UserId);
         if (_teamId is { } teamId)
         {
@@ -92,6 +111,15 @@
     }
 
     private void ToggleSettingsMenu() => _settingsMenuOpen = !_settingsMenuOpen;
+
+    // @key="_matchHorizon" sur <MatchesTab> (ci-dessus) force le remontage au changement,
+    // ce qui recharge les Matchs avec le nouvel horizon sans code de rafraîchissement dédié.
+    private void SetMatchHorizon(MatchDisplayHorizon horizon)
+    {
+        _matchHorizon = horizon;
+        MatchHorizonPreferenceStore.Save(horizon);
+        _settingsMenuOpen = false;
+    }
 
     private void OpenCancellationPanel()
     {

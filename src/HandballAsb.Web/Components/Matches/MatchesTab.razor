@@ -58,6 +58,9 @@ else
     [Parameter]
     public bool IsPlayer { get; set; }
 
+    [Parameter, EditorRequired]
+    public MatchDisplayHorizon Horizon { get; set; }
+
     private bool _loading = true;
     private string? _error;
     private string? _actionError;
@@ -72,7 +75,7 @@ else
         _error = null;
         try
         {
-            var matches = await MatchService.LoadUpcomingAsync(TeamId, CurrentUserId);
+            var matches = await MatchService.LoadUpcomingAsync(TeamId, CurrentUserId, Horizon);
             _datedMatches = matches.Where(m => m.StartsAt is not null).ToList();
             _undatedMatches = matches.Where(m => m.StartsAt is null).ToList();
         }
