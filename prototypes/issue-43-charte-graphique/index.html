@@ -74,6 +74,15 @@
         --on-present: #fff;
         --on-absent: #fff;
     }
+    /* Plus "pep" (retour Thomas) : vert plus clair/vif nécessite du texte noir pour rester
+       lisible (blanc tomberait sous 3:1) — l'inverse d'--absent qui reste assez sombre pour du
+       texte blanc. Illustre concrètement la règle "blanc ou noir selon ce qui est adapté". */
+    [data-palette="pep"] {
+        --present: #58b92e;
+        --absent: #e62e54;
+        --on-present: #14110d;
+        --on-absent: #fff;
+    }
 
     * { box-sizing: border-box; }
 
@@ -377,7 +386,7 @@
     .swatch-new { font-family: monospace; font-weight: 700; }
 </style>
 </head>
-<body data-theme="light" data-font="chivo" data-palette="foret">
+<body data-theme="light" data-font="chivo" data-palette="pep">
 
 <div class="brand-header">
     <div class="brand-badge"><span>A.S.B</span></div>
@@ -387,7 +396,7 @@
     </div>
     <div class="toolbar">
         <button class="font-switcher" onclick="cycleFont()"><i class="bi bi-fonts"></i> <span id="font-label">Chivo 900</span></button>
-        <button class="palette-switcher" onclick="cyclePalette()"><i class="bi bi-palette"></i> <span id="palette-label">Forêt/Cerise</span></button>
+        <button class="palette-switcher" onclick="cyclePalette()"><i class="bi bi-palette"></i> <span id="palette-label">Kelly/Corail (pep)</span></button>
         <button class="theme-toggle" onclick="toggleTheme()"><i class="bi bi-circle-half"></i> Thème</button>
     </div>
 </div>
@@ -486,6 +495,7 @@
         foret: { label: 'Forêt/Cerise', present: '#357b1d', absent: '#c42d5b', 'on-present': '#fff', 'on-absent': '#fff' },
         emeraude: { label: 'Émeraude/Framboise', present: '#178a49', absent: '#d1315f', 'on-present': '#fff', 'on-absent': '#fff' },
         olive: { label: 'Olive/Bordeaux', present: '#4c7a1f', absent: '#8a1f3d', 'on-present': '#fff', 'on-absent': '#fff' },
+        pep: { label: 'Kelly/Corail (pep)', present: '#58b92e', absent: '#e62e54', 'on-present': '#14110d', 'on-absent': '#fff' },
     };
 
     // Valeurs actuelles de theme.css sur main, pour comparaison (thème clair uniquement — il
