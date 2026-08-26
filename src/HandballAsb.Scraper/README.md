@@ -5,7 +5,14 @@ les Matchs FFHB du club dans `public.match` —
 voir [spec technique §6](../../docs/spec-technique-v1.md#6-scraping-ffhb-et-modèle-matchcompétition)
 pour l'approche complète (sources, fréquence, minimisation).
 
-Exécution planifiée via GitHub Actions : hors scope de ce projet, voir issue [#24](https://github.com/ThomasGoetzmann/handball-asb/issues/24).
+Exécution planifiée via GitHub Actions
+([`.github/workflows/scraper-ffhb.yml`](../../.github/workflows/scraper-ffhb.yml), issue
+[#24](https://github.com/ThomasGoetzmann/handball-asb/issues/24)) : cron hebdomadaire (jeudi
+matin), plus lancement manuel (`workflow_dispatch`) au besoin. Plus simple que le rythme
+quotidien/resserré à 6-12h envisagé au spec §6.2 — écart assumé, pas un oubli : le filet de
+sécurité (correction manuelle du Rdv par l'Entraîneur/Admin, spec §3.2) reste nécessaire de toute
+façon pour un report tardif, et un lancement manuel couvre le cas où un rescrape est utile avant
+un Match. À revoir si l'usage réel montre que l'hebdomadaire est trop espacé.
 
 ## Variables d'environnement
 
