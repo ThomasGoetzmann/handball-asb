@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Prototype charte graphique — issue #43</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Poppins:wght@900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Poppins:wght@900&family=Chivo:wght@900&family=Rubik:wght@900&family=Montserrat:wght@900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <style>
     /*
@@ -109,7 +109,7 @@
         letter-spacing: .8px;
     }
 
-    /* --- Police d'accroche (titres uniquement) — 3 candidats à comparer, voir le sélecteur --- */
+    /* --- Police d'accroche (titres uniquement) — candidats à comparer, voir le sélecteur --- */
     [data-font="anton"] .brand-title, [data-font="anton"] .section-heading {
         font-family: 'Anton', sans-serif;
         font-weight: 400;
@@ -123,9 +123,24 @@
         font-family: 'Poppins', sans-serif;
         font-weight: 900;
     }
+    [data-font="chivo"] .brand-title, [data-font="chivo"] .section-heading {
+        font-family: 'Chivo', sans-serif;
+        font-weight: 900;
+    }
+    [data-font="rubik"] .brand-title, [data-font="rubik"] .section-heading {
+        font-family: 'Rubik', sans-serif;
+        font-weight: 900;
+    }
+    [data-font="montserrat"] .brand-title, [data-font="montserrat"] .section-heading {
+        font-family: 'Montserrat', sans-serif;
+        font-weight: 900;
+    }
     [data-font="anton"] .section-heading,
     [data-font="archivo"] .section-heading,
-    [data-font="poppins"] .section-heading {
+    [data-font="poppins"] .section-heading,
+    [data-font="chivo"] .section-heading,
+    [data-font="rubik"] .section-heading,
+    [data-font="montserrat"] .section-heading {
         text-transform: uppercase;
         color: var(--ink);
         font-size: 15px;
@@ -473,6 +488,9 @@
         { key: 'anton', label: 'Anton' },
         { key: 'archivo', label: 'Archivo Black' },
         { key: 'poppins', label: 'Poppins 900' },
+        { key: 'chivo', label: 'Chivo 900' },
+        { key: 'rubik', label: 'Rubik 900' },
+        { key: 'montserrat', label: 'Montserrat 900' },
     ];
 
     function cycleFont() {
