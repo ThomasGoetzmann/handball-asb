@@ -14,8 +14,10 @@ export interface InvitationLinkDeps {
   // `null` si la ligne n'est pas visible (RLS) ou n'existe pas : les deux cas sont
   // volontairement indistingables, la RLS faisant foi d'autorisation (spec §5.1).
   readInvitationEmail(jwt: string, invitationId: string): Promise<{ email: string } | null>;
-  // Génère le lien magique via un client `service_role` distinct.
-  generateMagicLink(email: string): Promise<{ action_link: string } | { error: string }>;
+  // Génère le lien magique via un client `service_role` distinct. `redirectTo` (origine de
+  // l'app côté appelant, ex. LoginLinkClient) évite de retomber sur le "Site URL" par défaut
+  // du projet Supabase, qui ne correspond pas forcément à l'app réellement déployée.
+  generateMagicLink(email: string, redirectTo?: string): Promise<{ action_link: string } | { error: string }>;
 }
 
 export function createHandler(deps: InvitationLinkDeps) {
@@ -40,9 +42,11 @@ export function createHandler(deps: InvitationLinkDeps) {
     }
 
     let invitationId: string | undefined;
+    let redirectTo: string | undefined;
     try {
       const body = await req.json();
       invitationId = typeof body?.invitationId === "string" ? body.invitationId : undefined;
+      redirectTo = typeof body?.redirectTo === "string" ? body.redirectTo : undefined;
     } catch {
       // body absent/invalide — géré ci-dessous (invitationId manquant)
     }
@@ -63,7 +67,7 @@ export function createHandler(deps: InvitationLinkDeps) {
       });
     }
 
-    const linkResult = await deps.generateMagicLink(invitation.email);
+    const linkResult = await deps.generateMagicLink(invitation.email, redirectTo);
     if ("error" in linkResult) {
       return new Response(JSON.stringify(linkResult), {
         status: 400,

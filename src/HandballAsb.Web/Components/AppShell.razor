@@ -1,3 +1,4 @@
+@using HandballAsb.Web.Components.Invitations
 @using HandballAsb.Web.Components.Matches
 @using HandballAsb.Web.Components.Trainings
 @using HandballAsb.Web.Matches
@@ -12,8 +13,8 @@
         <span>@DisplayName</span>
         <span class="topline-right">
             @* Icône ⚙ toujours présente (spec §7.1) : Préférences pour tout rôle,
-               + Annuler des Entraînements pour l'Entraîneur/Admin. Item "Administration" (spec §7.1,
-               is_admin) hors scope de #28, pas encore construit. *@
+               + Annuler des Entraînements et Inviter pour l'Entraîneur/Admin. Item "Administration"
+               (spec §7.1, is_admin) hors scope de #28, pas encore construit. *@
             <span class="settings-gear">
                 <button type="button" class="gear-button" @onclick="ToggleSettingsMenu" title="Préférences"><i class="bi bi-gear"></i></button>
                 @if (_settingsMenuOpen)
@@ -38,6 +39,7 @@
                         @if (_isCoachOrAdmin)
                         {
                             <button type="button" @onclick="OpenCancellationPanel">Annuler des Entraînements</button>
+                            <button type="button" @onclick="OpenInvitationsPanel">Inviter</button>
                         }
                     </div>
                 }
@@ -49,6 +51,10 @@
     @if (_cancellationPanelOpen && _teamId is { } teamId)
     {
         <TrainingCancellationForm TeamId="teamId" CurrentUserId="UserId" OnClose="CloseCancellationPanel" />
+    }
+    else if (_invitationsPanelOpen && _teamId is { } invitationsTeamId)
+    {
+        <InvitationsPanel TeamId="invitationsTeamId" OnClose="CloseInvitationsPanel" />
     }
     else if (_teamId is null)
     {
@@ -85,6 +91,7 @@
     private bool _isPlayer;
     private bool _settingsMenuOpen;
     private bool _cancellationPanelOpen;
+    private bool _invitationsPanelOpen;
     private MatchDisplayHorizon _matchHorizon;
     private ThemePreference _theme;
 
@@ -159,4 +166,12 @@
     // ci-dessus) : à la fermeture, il est remonté à neuf et recharge donc les Entraînements
     // à jour tout seul, sans callback dédié.
     private void CloseCancellationPanel() => _cancellationPanelOpen = false;
+
+    private void OpenInvitationsPanel()
+    {
+        _invitationsPanelOpen = true;
+        _settingsMenuOpen = false;
+    }
+
+    private void CloseInvitationsPanel() => _invitationsPanelOpen = false;
 }
