@@ -124,6 +124,99 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassF
         }
     }
 
+    [Fact]
+    public async Task CancellationForm_VisibleToCoach_HiddenToPlayer()
+    {
+        // Arrange / Act
+        var coachPage = await fixture.LoginAsync(CoachEmail);
+        var playerPage = await fixture.LoginAsync(PlayerEmail);
+        try
+        {
+            // Assert
+            await Assertions.Expect(coachPage.Locator("button.cancellation-toggle")).ToBeVisibleAsync();
+            await Assertions.Expect(playerPage.Locator("button.cancellation-toggle")).Not.ToBeVisibleAsync();
+        }
+        finally
+        {
+            await coachPage.Context.CloseAsync();
+            await playerPage.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task CreateCancellation_HidesOccurrence_ThenReappearsAfterDeletion()
+    {
+        // Arrange : occurrence loin des indices 0-2 déjà utilisés par les autres tests de cette classe.
+        var page = await fixture.LoginAsync(CoachEmail);
+        Guid? cancellationId = null;
+        try
+        {
+            var targetDate = NthUpcomingSlotDate(index: 5);
+
+            // LoginAsync n'attend que `.card-list, .empty` (l'un ou l'autre peut apparaître
+            // transitoirement avant le chargement réel, ex. AppShell "Aucune Équipe trouvée") :
+            // on attend une vraie carte avant de fixer le compte de référence.
+            await Assertions.Expect(page.Locator(".card").First).ToBeVisibleAsync();
+            var countBefore = await page.Locator(".card").CountAsync();
+
+            // Act
+            await page.Locator("button.cancellation-toggle").ClickAsync();
+            await page.Locator(".cancellation-form .start-date").FillAsync(targetDate.ToString("yyyy-MM-dd"));
+            await page.Locator(".cancellation-form .end-date").FillAsync(targetDate.ToString("yyyy-MM-dd"));
+            await page.Locator(".cancellation-form > button").ClickAsync();
+
+            // Assert : l'occurrence virtuelle visée a disparu de la liste.
+            await Assertions.Expect(page.Locator(".card")).ToHaveCountAsync(countBefore - 1);
+
+            // Act : nettoyage (pas de bouton de suppression dans l'UI, hors scope #21).
+            cancellationId = await fixture.FindTrainingCancellationIdAsync(page, targetDate, targetDate);
+            await fixture.DeleteTrainingCancellationAsync(page, cancellationId.Value);
+            await page.ReloadAsync();
+            await page.WaitForSelectorAsync(".card-list");
+
+            // Assert : l'occurrence réapparaît.
+            await Assertions.Expect(page.Locator(".card")).ToHaveCountAsync(countBefore);
+        }
+        finally
+        {
+            if (cancellationId is { } id)
+            {
+                await fixture.DeleteTrainingCancellationAsync(page, id);
+            }
+
+            await page.Context.CloseAsync();
+        }
+    }
+
+    /// <summary>
+    /// Date de la Nième occurrence virtuelle à venir (0 = la plus proche), calculée depuis le
+    /// Créneau récurrent seedé (mardi + jeudi 20h00 Paris, issue #18) — même règle que
+    /// <c>TrainingService.ComputeOccurrences</c>, dupliquée ici volontairement : ce test ne peut
+    /// pas appeler du code interne de HandballAsb.Web depuis ce projet Playwright séparé.
+    /// </summary>
+    private static DateTime NthUpcomingSlotDate(int index)
+    {
+        var parisTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris");
+        var nowParis = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, parisTimeZone);
+        DayOfWeek[] slotWeekdays = [DayOfWeek.Tuesday, DayOfWeek.Thursday];
+
+        var found = 0;
+        for (var date = nowParis.Date; ; date = date.AddDays(1))
+        {
+            if (!slotWeekdays.Contains(date.DayOfWeek) || date.AddHours(20) <= nowParis)
+            {
+                continue;
+            }
+
+            if (found == index)
+            {
+                return date;
+            }
+
+            found++;
+        }
+    }
+
     private static ILocator GetCard(IPage page, int cardIndex) => page.Locator(".card").Nth(cardIndex);
 
     /// <summary>Annule une Réponse déjà présente sur la carte, pour repartir d'un état connu.</summary>

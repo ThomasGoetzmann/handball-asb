@@ -162,6 +162,56 @@ public sealed class TrainingService
     public Task CancelResponseAsync(Guid trainingId, Guid currentUserId) =>
         _client.From<ResponseRow>().Where(r => r.UserId == currentUserId && r.TrainingId == trainingId).Delete();
 
+    /// <summary>
+    /// L'Utilisateur courant peut-il créer une annulation sur cette Équipe (spec §3.3 : Entraîneur/Admin) ?
+    /// Gate seulement l'affichage du formulaire — RLS reste le seul point d'application réel (spec §3.3).
+    /// </summary>
+    public async Task<bool> IsCoachOrAdminAsync(Guid teamId, Guid userId)
+    {
+        var user = await _client.From<UserRow>().Where(u => u.Id == userId).Single();
+        if (user?.IsAdmin == true)
+        {
+            return true;
+        }
+
+        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == userId && m.TeamId == teamId).Get();
+        return memberships.Models.Any(m => m.Role == "coach" && m.EndDate is null);
+    }
+
+    /// <summary>
+    /// Annulation ponctuelle ou de période (spec §4 étape 3) : insère la plage, puis marque
+    /// cancelled=true tout Entraînement déjà matérialisé qui y tombe (jamais supprimé — préserve
+    /// les Réponses déjà données). L'auteur (<paramref name="createdByUserId"/>) est toujours
+    /// déduit de la session courante, jamais saisi librement.
+    /// </summary>
+    public async Task CreateCancellationAsync(
+        Guid teamId, DateTime startDate, DateTime endDate, string? reason, Guid createdByUserId)
+    {
+        if (startDate.Date > endDate.Date)
+        {
+            throw new ArgumentException("La date de fin doit être égale ou postérieure à la date de début.", nameof(endDate));
+        }
+
+        var cancellation = new TrainingCancellationRow
+        {
+            TeamId = teamId,
+            StartDate = startDate.Date,
+            EndDate = endDate.Date,
+            Reason = string.IsNullOrWhiteSpace(reason) ? "Entraînement annulé" : reason.Trim(),
+            CreatedBy = createdByUserId,
+        };
+        await _client.From<TrainingCancellationRow>().Insert(cancellation);
+
+        var trainings = (await _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get()).Models
+            .Select(FixTimestamps)
+            .ToList();
+        foreach (var training in TrainingsToCancel(trainings, cancellation.StartDate, cancellation.EndDate))
+        {
+            training.Cancelled = true;
+            await _client.From<TrainingRow>().Where(t => t.Id == training.Id).Update(training);
+        }
+    }
+
     private async Task<TrainingRow> MaterializeAsync(Guid teamId, DateTime startsAt, DateTime endsAt)
     {
         try
@@ -259,5 +309,22 @@ public sealed class TrainingService
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Sélectionne, parmi les Entraînements déjà matérialisés, ceux qui tombent dans une plage
+    /// d'annulation et ne sont pas déjà cancelled=true (spec §4 étape 3). Pure — testée directement en unitaire.
+    /// </summary>
+    internal static List<TrainingRow> TrainingsToCancel(
+        IReadOnlyList<TrainingRow> trainings, DateTime startDate, DateTime endDate)
+    {
+        return trainings
+            .Where(t => !t.Cancelled)
+            .Where(t =>
+            {
+                var startsAtDateParis = TimeZoneInfo.ConvertTimeFromUtc(t.StartsAt, ParisTimeZone).Date;
+                return startsAtDateParis >= startDate.Date && startsAtDateParis <= endDate.Date;
+            })
+            .ToList();
     }
 }

@@ -1,0 +1,76 @@
+@using HandballAsb.Web.Trainings
+@inject TrainingService TrainingService
+
+<div class="cancellation">
+    <button type="button" class="cancellation-toggle" @onclick="() => _expanded = !_expanded">
+        @(_expanded ? "Annuler des Entraînements ▲" : "Annuler des Entraînements ▼")
+    </button>
+
+    @if (_expanded)
+    {
+        <div class="cancellation-form">
+            @if (_error is not null)
+            {
+                <p class="error">@_error</p>
+            }
+
+            <label>
+                Du
+                <input type="date" class="start-date" @bind="_startDate" @bind:format="yyyy-MM-dd" />
+            </label>
+            <label>
+                Au
+                <input type="date" class="end-date" @bind="_endDate" @bind:format="yyyy-MM-dd" />
+            </label>
+            <label>
+                Motif (facultatif)
+                <input type="text" placeholder="Entraînement annulé" @bind="_reason" />
+            </label>
+
+            <button type="button" disabled="@_sending" @onclick="SubmitAsync">Confirmer l'annulation</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid TeamId { get; set; }
+
+    [Parameter, EditorRequired]
+    public Guid CurrentUserId { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancelled { get; set; }
+
+    private bool _expanded;
+    private bool _sending;
+    private string? _error;
+    private DateTime _startDate = DateTime.Today;
+    private DateTime _endDate = DateTime.Today;
+    private string? _reason;
+
+    private async Task SubmitAsync()
+    {
+        _sending = true;
+        _error = null;
+        try
+        {
+            await TrainingService.CreateCancellationAsync(TeamId, _startDate, _endDate, _reason, CurrentUserId);
+            _expanded = false;
+            _reason = null;
+            await OnCancelled.InvokeAsync();
+        }
+        catch (ArgumentException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception)
+        {
+            _error = "Impossible de créer l'annulation.";
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+}
