@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prototype charte graphique — issue #43</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Poppins:wght@900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<style>
+    /*
+     * Prototype JETABLE (issue #43) — ne pas fusionner dans main tel quel.
+     * Reprend les classes réelles de src/HandballAsb.Web/wwwroot/css/app.css pour juger la
+     * charte sur les vrais composants (Carte Match/Entraînement, badges, tab-bar), pas sur des
+     * pastilles abstraites. Les tokens ci-dessous sont la proposition à valider avec Thomas ;
+     * une fois validés, ils remplacent ceux de theme.css (les deux jeux de valeurs, actuel et
+     * proposé, sont affichés dans le nuancier en bas de page).
+     */
+
+    /* --- Thème clair (proposé) --- */
+    :root, [data-theme="light"] {
+        --accent: #ee5a0c;
+        --accent-hover: #c94a00;
+        --ink: #171412;
+        --muted: #6f6a66;
+        --line: #e4dfda;
+        --bg: #faf8f6;
+        --surface: #ffffff;
+
+        --present: #cfefae;
+        --present-text: #256b18;
+        --absent: #f5aebc;
+        --absent-text: #9c1f3d;
+        --unknown: #eceae7;
+        --unknown-text: #6f6a66;
+    }
+
+    /* --- Thème sombre (proposé) --- */
+    [data-theme="dark"] {
+        --accent: #ff6a1a;
+        --accent-hover: #ff8a42;
+        --ink: #f2efec;
+        --muted: #a8a29b;
+        --line: #3a3532;
+        --bg: #121110;
+        --surface: #1c1a18;
+
+        --present: #1c3318;
+        --present-text: #8fe070;
+        --absent: #3a1420;
+        --absent-text: #ff6e8e;
+        --unknown: #2c2a28;
+        --unknown-text: #b5afa9;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        transition: background .15s, color .15s;
+    }
+
+    /* --- En-tête brand, inspiré des visuels Instagram A.S.B --- */
+    .brand-header {
+        background: var(--surface);
+        border-bottom: 3px solid var(--accent);
+        padding: 14px 16px 12px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .brand-badge {
+        width: 40px;
+        height: 40px;
+        border: 2px solid var(--ink);
+        transform: rotate(45deg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .brand-badge span {
+        transform: rotate(-45deg);
+        font-weight: 900;
+        font-size: 11px;
+        letter-spacing: .5px;
+    }
+
+    .brand-title {
+        font-weight: 900;
+        font-size: 18px;
+        letter-spacing: .3px;
+        line-height: 1.1;
+    }
+
+    .brand-title .accent {
+        color: var(--accent);
+    }
+
+    .brand-subtitle {
+        font-size: 11px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: .8px;
+    }
+
+    /* --- Police d'accroche (titres uniquement) — 3 candidats à comparer, voir le sélecteur --- */
+    [data-font="anton"] .brand-title, [data-font="anton"] .section-heading {
+        font-family: 'Anton', sans-serif;
+        font-weight: 400;
+        letter-spacing: .5px;
+    }
+    [data-font="archivo"] .brand-title, [data-font="archivo"] .section-heading {
+        font-family: 'Archivo Black', sans-serif;
+        font-weight: 400;
+    }
+    [data-font="poppins"] .brand-title, [data-font="poppins"] .section-heading {
+        font-family: 'Poppins', sans-serif;
+        font-weight: 900;
+    }
+    [data-font="anton"] .section-heading,
+    [data-font="archivo"] .section-heading,
+    [data-font="poppins"] .section-heading {
+        text-transform: uppercase;
+        color: var(--ink);
+        font-size: 15px;
+    }
+
+    .toolbar {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+    }
+
+    .theme-toggle, .font-switcher {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+    /* --- Classes reprises telles quelles de app.css (structure réelle de l'app) --- */
+    .app-shell {
+        max-width: 480px;
+        margin: 0 auto;
+        padding: 12px 12px 70px;
+        min-height: 60vh;
+    }
+
+    .app-shell .topline {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 10px;
+        font-size: 13px;
+        color: var(--muted);
+    }
+
+    .topline-right { display: flex; align-items: center; gap: 10px; }
+
+    .gear-button {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        width: 26px;
+        height: 26px;
+        background: var(--surface);
+        cursor: pointer;
+        font-size: 14px;
+        color: var(--ink);
+    }
+
+    .section-heading {
+        margin: 18px 0 8px;
+        font-size: 13px;
+        color: var(--muted);
+    }
+
+    .card-list { display: flex; flex-direction: column; gap: 14px; }
+
+    .card {
+        border: 1.5px solid var(--ink);
+        border-radius: 16px;
+        padding: 10px 12px;
+        background: var(--surface);
+    }
+
+    .card .when { font-weight: 700; font-size: 14px; }
+
+    .card .chevron {
+        float: right;
+        border: 1px solid var(--muted);
+        border-radius: 6px;
+        width: 22px;
+        height: 22px;
+        text-align: center;
+        line-height: 20px;
+        cursor: pointer;
+        font-size: 12px;
+        background: var(--bg);
+        color: var(--ink);
+    }
+
+    .competition-pill {
+        float: right;
+        font-size: 11px;
+        color: var(--muted);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 1px 6px;
+        margin-right: 4px;
+    }
+
+    .card .opponent { margin-top: 2px; font-size: 13px; }
+    .card .where { margin-top: 2px; font-size: 12px; color: var(--muted); }
+    .card .where a { color: inherit; }
+
+    .summary-line { margin-top: 8px; font-size: 12px; }
+    .present-text { color: var(--present-text); }
+    .absent-text { color: var(--absent-text); }
+    .unknown-text { color: var(--unknown-text); }
+
+    .breakdown {
+        display: flex;
+        border: 1px solid var(--ink);
+        border-radius: 10px;
+        overflow: hidden;
+        margin-top: 8px;
+    }
+
+    .breakdown > div { flex: 1; padding: 6px; font-size: 11px; border-right: 1px solid var(--ink); }
+    .breakdown > div:last-child { border-right: none; }
+    .breakdown .present { background: var(--present); color: var(--present-text); }
+    .breakdown .absent { background: var(--absent); color: var(--absent-text); }
+    .breakdown .unknown { background: var(--unknown); color: var(--unknown-text); }
+    .breakdown .count { font-weight: 700; display: block; margin-bottom: 2px; }
+    .breakdown ul { list-style: none; margin: 0; padding: 0; }
+    .breakdown li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .respond-row { display: flex; gap: 8px; margin-top: 8px; }
+    .respond-row button {
+        flex: 1;
+        border-radius: 10px;
+        border: 1px solid var(--ink);
+        padding: 8px 0;
+        font-weight: 600;
+        cursor: pointer;
+        color: var(--ink);
+    }
+    .btn-present { background: var(--present); }
+    .btn-absent { background: var(--absent); }
+
+    .responded-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
+    .responded-row button {
+        border: 1px solid var(--line);
+        background: var(--bg);
+        border-radius: 8px;
+        width: 28px;
+        height: 28px;
+        cursor: pointer;
+        color: var(--ink);
+    }
+
+    .tab-bar {
+        position: sticky;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        max-width: 480px;
+        margin: 0 auto;
+        display: flex;
+        border-top: 1px solid var(--line);
+        background: var(--surface);
+    }
+
+    .tab-bar button {
+        flex: 1;
+        padding: 12px 0;
+        border: none;
+        background: var(--surface);
+        font-size: 14px;
+        cursor: pointer;
+        color: var(--ink);
+    }
+
+    .tab-bar button.active {
+        font-weight: 700;
+        border-top: 2px solid var(--accent);
+        margin-top: -1px;
+    }
+
+    /* --- Nuancier (pas dans l'app, juste pour cette page de prototype) --- */
+    .swatches {
+        max-width: 480px;
+        margin: 24px auto;
+        padding: 0 16px 40px;
+        font-size: 13px;
+    }
+
+    .swatches h2 { font-size: 15px; margin-bottom: 4px; }
+    .swatches p.hint { color: var(--muted); margin-top: 0; }
+
+    .swatch-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 0;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .swatch-chip {
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        flex-shrink: 0;
+    }
+
+    .swatch-name { flex: 1; font-family: monospace; }
+    .swatch-old { color: var(--muted); text-decoration: line-through; font-family: monospace; font-size: 12px; }
+    .swatch-new { font-family: monospace; font-weight: 700; }
+</style>
+</head>
+<body data-theme="light" data-font="system">
+
+<div class="brand-header">
+    <div class="brand-badge"><span>A.S.B</span></div>
+    <div>
+        <div class="brand-title">A.S <span class="accent">BETSCHDORF</span></div>
+        <div class="brand-subtitle">Section Handball</div>
+    </div>
+    <div class="toolbar">
+        <button class="font-switcher" onclick="cycleFont()"><i class="bi bi-fonts"></i> <span id="font-label">Système (actuelle)</span></button>
+        <button class="theme-toggle" onclick="toggleTheme()"><i class="bi bi-circle-half"></i> Thème</button>
+    </div>
+</div>
+
+<div class="app-shell">
+    <div class="topline">
+        <span>SM Senior — Tous</span>
+        <div class="topline-right">
+            <button class="gear-button"><i class="bi bi-gear"></i></button>
+        </div>
+    </div>
+
+    <div class="section-heading">Prochains matchs</div>
+
+    <div class="card-list">
+        <!-- Carte repliée : ligne de synthèse colorée -->
+        <div class="card">
+            <button class="chevron"><i class="bi bi-chevron-right"></i></button>
+            <span class="competition-pill">SM1</span>
+            <div class="when">Dimanche 6 septembre, 15h30</div>
+            <div class="opponent">Extérieur — ES Schweighouse</div>
+            <div class="where"><i class="bi bi-geo-alt-fill"></i> <a href="#">Gymnase de Schweighouse</a></div>
+            <div class="summary-line">
+                <span class="present-text">9 présents</span>,
+                <span class="absent-text">3 absents</span>,
+                <span class="unknown-text">6 sans réponse</span>
+            </div>
+            <div class="respond-row">
+                <button class="btn-present">Présent</button>
+                <button class="btn-absent">Absent</button>
+            </div>
+        </div>
+
+        <!-- Carte dépliée : breakdown complet -->
+        <div class="card">
+            <button class="chevron"><i class="bi bi-chevron-down"></i></button>
+            <span class="competition-pill">SM2</span>
+            <div class="when">Samedi 12 septembre, 20h00</div>
+            <div class="opponent">Domicile — HB Haguenau 2</div>
+            <div class="where"><i class="bi bi-geo-alt-fill"></i> <a href="#">Salle Escal, Betschdorf</a></div>
+            <div class="breakdown">
+                <div class="present">
+                    <span class="count">7 présents</span>
+                    <ul><li>Julien</li><li>Marc</li><li>Léo</li></ul>
+                </div>
+                <div class="absent">
+                    <span class="count">2 absents</span>
+                    <ul><li>Nico</li><li>Sam</li></ul>
+                </div>
+                <div class="unknown">
+                    <span class="count">9 sans réponse</span>
+                    <ul><li>Théo</li><li>...</li></ul>
+                </div>
+            </div>
+            <div class="responded-row">
+                Répondu : <strong class="present-text">Présent</strong>
+                <button title="Modifier"><i class="bi bi-pencil"></i></button>
+                <button title="Annuler"><i class="bi bi-x-lg"></i></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="tab-bar">
+    <button class="active">Entraînement</button>
+    <button>Match</button>
+</div>
+
+<div class="swatches">
+    <h2>Nuancier — tokens proposés (thème courant : <span id="theme-label">clair</span>)</h2>
+    <p class="hint">Basculez le thème en haut de page pour voir les deux jeux de valeurs. Couleurs extraites des visuels A.S.B (orange ≈ #ED5A0C / #F35912) ; rouge/vert/gris redérivés pour rester cohérents (même température, même niveau de saturation) sans se confondre avec l'orange de marque.</p>
+    <div id="swatch-list"></div>
+</div>
+
+<script>
+    const tokens = {
+        light: {
+            accent: '#ee5a0c', ink: '#171412', muted: '#6f6a66', line: '#e4dfda',
+            bg: '#faf8f6', surface: '#ffffff',
+            present: '#cfefae', 'present-text': '#256b18',
+            absent: '#f5aebc', 'absent-text': '#9c1f3d',
+            unknown: '#eceae7', 'unknown-text': '#6f6a66',
+        },
+        dark: {
+            accent: '#ff6a1a', ink: '#f2efec', muted: '#a8a29b', line: '#3a3532',
+            bg: '#121110', surface: '#1c1a18',
+            present: '#1c3318', 'present-text': '#8fe070',
+            absent: '#3a1420', 'absent-text': '#ff6e8e',
+            unknown: '#2c2a28', 'unknown-text': '#b5afa9',
+        },
+    };
+
+    // Valeurs actuelles de theme.css sur main, pour comparaison (thème clair uniquement — il
+    // n'existe pas encore de thème sombre dans l'app).
+    const current = {
+        accent: '#2f6b1f', ink: '#1c1c1c', muted: '#777', line: '#ddd', bg: '#f2f2f2', surface: '#ffffff',
+        present: '#bfe6a8', 'present-text': '#2f6b1f',
+        absent: '#f6b9c4', 'absent-text': '#8a2138',
+        unknown: '#e3e3e3', 'unknown-text': '#666',
+    };
+
+    function render() {
+        const theme = document.body.getAttribute('data-theme');
+        document.getElementById('theme-label').textContent = theme === 'dark' ? 'sombre' : 'clair';
+        const list = document.getElementById('swatch-list');
+        list.innerHTML = '';
+        for (const [name, value] of Object.entries(tokens[theme])) {
+            const row = document.createElement('div');
+            row.className = 'swatch-row';
+            const oldValue = theme === 'light' ? current[name] : null;
+            row.innerHTML = `
+                <div class="swatch-chip" style="background:${value}"></div>
+                <div class="swatch-name">--${name}</div>
+                ${oldValue ? `<span class="swatch-old">${oldValue}</span>` : ''}
+                <span class="swatch-new">${value}</span>
+            `;
+            list.appendChild(row);
+        }
+    }
+
+    function toggleTheme() {
+        const next = document.body.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        document.body.setAttribute('data-theme', next);
+        render();
+    }
+
+    // Candidats de police d'accroche (titres uniquement) — question ouverte, pas encore tranchée.
+    const fonts = [
+        { key: 'system', label: 'Système (actuelle)' },
+        { key: 'anton', label: 'Anton' },
+        { key: 'archivo', label: 'Archivo Black' },
+        { key: 'poppins', label: 'Poppins 900' },
+    ];
+
+    function cycleFont() {
+        const current = document.body.getAttribute('data-font');
+        const idx = fonts.findIndex(f => f.key === current);
+        const next = fonts[(idx + 1) % fonts.length];
+        document.body.setAttribute('data-font', next.key);
+        document.getElementById('font-label').textContent = next.label;
+    }
+
+    render();
+</script>
+
+</body>
+</html>
