@@ -17,12 +17,17 @@
      * proposé, sont affichés dans le nuancier en bas de page).
      */
 
+    /*
+     * --ink/--muted resserrés (retour Thomas) : le poster A.S.B joue sur un noir quasi pur, pas
+     * un gris adouci — --ink se rapproche donc du noir mesuré sur les visuels (#080707), --muted
+     * gagne ~4:1 de contraste en plus (5:1 → 8,8:1 en clair) pour rester net à côté de l'orange.
+     */
     /* --- Thème clair (proposé) --- */
     :root, [data-theme="light"] {
         --accent: #ee5a0c;
         --accent-hover: #c94a00;
-        --ink: #171412;
-        --muted: #6f6a66;
+        --ink: #0e0c0a;
+        --muted: #4a453f;
         --line: #e4dfda;
         --bg: #faf8f6;
         --surface: #ffffff;
@@ -30,15 +35,15 @@
         --present-text: #256b18;
         --absent-text: #9c1f3d;
         --unknown: #eceae7;
-        --unknown-text: #6f6a66;
+        --unknown-text: #4a453f;
     }
 
     /* --- Thème sombre (proposé) --- */
     [data-theme="dark"] {
         --accent: #ff6a1a;
         --accent-hover: #ff8a42;
-        --ink: #f2efec;
-        --muted: #a8a29b;
+        --ink: #fbf9f6;
+        --muted: #bfb9b1;
         --line: #3a3532;
         --bg: #121110;
         --surface: #1c1a18;
@@ -46,7 +51,7 @@
         --present-text: #8fe070;
         --absent-text: #ff6e8e;
         --unknown: #2c2a28;
-        --unknown-text: #b5afa9;
+        --unknown-text: #bfb9b1;
     }
 
     /*
@@ -449,7 +454,7 @@
     }
 </style>
 </head>
-<body data-theme="light" data-font="chivo" data-palette="foret">
+<body data-theme="light" data-font="chivo" data-palette="basilic">
 
 <div class="brand-header">
     <div class="brand-badge"><span>A.S.B</span></div>
@@ -459,7 +464,7 @@
     </div>
     <div class="toolbar">
         <button class="font-switcher" onclick="cycleFont()"><i class="bi bi-fonts"></i> <span id="font-label">Chivo 900</span></button>
-        <button class="palette-switcher" onclick="cyclePalette()"><i class="bi bi-palette"></i> <span id="palette-label">Forêt/Cerise</span></button>
+        <button class="palette-switcher" onclick="cyclePalette()"><i class="bi bi-palette"></i> <span id="palette-label">Basilic/Groseille</span></button>
         <button class="theme-toggle" onclick="toggleTheme()"><i class="bi bi-circle-half"></i> Thème</button>
     </div>
 </div>
@@ -532,7 +537,7 @@
     <h2>Comparateur — 2 nuances côte à côte</h2>
     <p class="hint">Choisis une palette à gauche et une à droite pour les comparer directement, sans devoir mémoriser d'un clic de bouton à l'autre. Suit le thème clair/sombre global (bouton en haut de page).</p>
     <div class="compare-row">
-        <div class="compare-col" id="compare-col-a" data-palette="foret">
+        <div class="compare-col" id="compare-col-a" data-palette="basilic">
             <select id="compare-select-a" onchange="setComparePalette('a', this.value)"></select>
             <div class="breakdown">
                 <div class="present"><span class="count">7 présents</span></div>
@@ -545,7 +550,7 @@
             </div>
             <div class="compare-hex" id="compare-hex-a"></div>
         </div>
-        <div class="compare-col" id="compare-col-b" data-palette="trefle">
+        <div class="compare-col" id="compare-col-b" data-palette="foret">
             <select id="compare-select-b" onchange="setComparePalette('b', this.value)"></select>
             <div class="breakdown">
                 <div class="present"><span class="count">7 présents</span></div>
@@ -572,16 +577,16 @@
     // fond clair/surface, donc bien théme-dépendants — voir commentaire CSS plus haut).
     const tokens = {
         light: {
-            accent: '#ee5a0c', ink: '#171412', muted: '#6f6a66', line: '#e4dfda',
+            accent: '#ee5a0c', ink: '#0e0c0a', muted: '#4a453f', line: '#e4dfda',
             bg: '#faf8f6', surface: '#ffffff',
             'present-text': '#256b18', 'absent-text': '#9c1f3d',
-            unknown: '#eceae7', 'unknown-text': '#6f6a66',
+            unknown: '#eceae7', 'unknown-text': '#4a453f',
         },
         dark: {
-            accent: '#ff6a1a', ink: '#f2efec', muted: '#a8a29b', line: '#3a3532',
+            accent: '#ff6a1a', ink: '#fbf9f6', muted: '#bfb9b1', line: '#3a3532',
             bg: '#121110', surface: '#1c1a18',
             'present-text': '#8fe070', 'absent-text': '#ff6e8e',
-            unknown: '#2c2a28', 'unknown-text': '#b5afa9',
+            unknown: '#2c2a28', 'unknown-text': '#bfb9b1',
         },
     };
 
