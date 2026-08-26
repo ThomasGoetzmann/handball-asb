@@ -39,7 +39,7 @@
     }
     else
     {
-        <TrainingsTab TeamId="_teamId.Value" CurrentUserId="UserId" IsCoachOrAdmin="_isCoachOrAdmin" />
+        <TrainingsTab TeamId="_teamId.Value" CurrentUserId="UserId" IsCoachOrAdmin="_isCoachOrAdmin" IsPlayer="_isPlayer" />
     }
 
     <div class="tab-bar">
@@ -61,24 +61,32 @@
     private string _activeTab = "training";
     private Guid? _teamId;
     private bool _isCoachOrAdmin;
+    private bool _isPlayer;
     private bool _settingsMenuOpen;
     private bool _cancellationPanelOpen;
 
     // Une seule Équipe en v1 (spec §1) : résolue une fois, pas de filtre à proposer (spec §7.1).
-    // Le rôle est chargé sans attendre ici (fire-and-forget + StateHasChanged) pour ne pas retarder
-    // le montage de TrainingsTab, qui charge les occurrences en parallèle de son côté.
+    // Les rôles sont chargés sans attendre ici (fire-and-forget + StateHasChanged),
+    // pour ne pas retarder le montage de TrainingsTab, qui charge les occurrences en parallèle de son côté.
     protected override async Task OnInitializedAsync()
     {
         _teamId = await TrainingService.ResolveCurrentTeamIdAsync(UserId);
         if (_teamId is { } teamId)
         {
-            _ = LoadIsCoachOrAdminAsync(teamId);
+            _ = LoadRolesAsync(teamId);
         }
     }
 
-    private async Task LoadIsCoachOrAdminAsync(Guid teamId)
+    private async Task LoadRolesAsync(Guid teamId)
     {
-        _isCoachOrAdmin = await TrainingService.IsCoachOrAdminAsync(teamId, UserId);
+        // En parallèle plutôt qu'en séquence : ce sont deux requêtes indépendantes,
+        // et ça réduit d'autant la fenêtre où les boutons Présent/Absent restent masqués le temps du chargement.
+        var isCoachOrAdminTask = TrainingService.IsCoachOrAdminAsync(teamId, UserId);
+        var isPlayerTask = TrainingService.IsActivePlayerAsync(teamId, UserId);
+        await Task.WhenAll(isCoachOrAdminTask, isPlayerTask);
+
+        _isCoachOrAdmin = isCoachOrAdminTask.Result;
+        _isPlayer = isPlayerTask.Result;
         StateHasChanged();
     }
 

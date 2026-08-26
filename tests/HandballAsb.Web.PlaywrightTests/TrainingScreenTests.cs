@@ -104,28 +104,6 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassF
     }
 
     [Fact]
-    public async Task NonPlayerCannotRespond_ShowsFriendlyError()
-    {
-        // Arrange : pas de valeurs fixes attendues pour le roster (déjà des Réponses d'autres Joueurs) —
-        // AssertRespondRejectedAsync compare juste avant/après la tentative de TestEntraineur.
-        var page = await fixture.LoginAsync(CoachEmail);
-        try
-        {
-            var summaryBefore = await GetCard(page, 0).Locator(".summary-line").InnerTextAsync();
-
-            // Act
-            await GetCard(page, 0).Locator("button.btn-present").ClickAsync();
-
-            // Assert
-            await AssertRespondRejectedAsync(page, cardIndex: 0, valueLabel: "Présent", summaryBefore);
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
-    }
-
-    [Fact]
     public async Task SettingsGear_VisibleToCoach_HiddenToPlayer()
     {
         // Arrange / Act
@@ -139,6 +117,28 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassF
         }
         finally
         {
+            await coachPage.Context.CloseAsync();
+            await playerPage.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RespondButtons_HiddenForCoachOnly()
+    {
+        // Arrange : le Joueur sert de référence — boutons visibles pour lui,
+        // sur une carte sans réponse (EnsureUnansweredAsync le vérifie déjà).
+        var coachPage = await fixture.LoginAsync(CoachEmail);
+        var playerPage = await fixture.LoginAsync(PlayerEmail);
+        try
+        {
+            await EnsureUnansweredAsync(playerPage, cardIndex: 4);
+
+            // Assert : l'Entraîneur (sans Adhésion Joueur) ne les voit pas.
+            await Assertions.Expect(GetCard(coachPage, 4).Locator("button.btn-present")).Not.ToBeVisibleAsync();
+        }
+        finally
+        {
+            await CancelResponseIfAnyAsync(playerPage, cardIndex: 4);
             await coachPage.Context.CloseAsync();
             await playerPage.Context.CloseAsync();
         }
@@ -397,16 +397,5 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassF
         await Assertions.Expect(card.Locator(".cancelled-badge")).Not.ToBeVisibleAsync();
         await Assertions.Expect(card.Locator("button.chevron")).ToBeVisibleAsync();
         await Assertions.Expect(card.Locator("button.restore")).Not.ToBeVisibleAsync();
-    }
-
-    /// <summary>Assertion unique pour une tentative de Réponse rejetée : message d'erreur et roster inchangé.</summary>
-    private static async Task AssertRespondRejectedAsync(IPage page, int cardIndex, string valueLabel, string summaryBefore)
-    {
-        var error = page.Locator("p.error");
-        await Assertions.Expect(error).ToContainTextAsync($"Impossible de se marquer {valueLabel}");
-        await Assertions.Expect(error).ToContainTextAsync("'Joueur'");
-
-        var summaryAfter = await GetCard(page, cardIndex).Locator(".summary-line").InnerTextAsync();
-        Assert.Equal(summaryBefore, summaryAfter);
     }
 }

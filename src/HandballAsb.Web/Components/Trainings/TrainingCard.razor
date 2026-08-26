@@ -62,23 +62,26 @@
 
     @if (!Occurrence.Cancelled)
     {
-        @if (Occurrence.MyResponse is null || _editing)
+        @if (IsPlayer)
         {
-            <div class="respond-row">
-                <button type="button" class="btn-present" disabled="@_sending" @onclick='() => RespondAsync("present")'>Présent</button>
-                <button type="button" class="btn-absent" disabled="@_sending" @onclick='() => RespondAsync("absent")'>Absent</button>
-            </div>
-        }
-        else
-        {
-            <div class="responded-row">
-                Répondu :
-                <strong class="@(Occurrence.MyResponse == "present" ? "present-text" : "absent-text")">
-                    @(Occurrence.MyResponse == "present" ? "Présent" : "Absent")
-                </strong>
-                <button type="button" @onclick="() => _editing = true" title="Modifier ma réponse">✏️</button>
-                <button type="button" @onclick="CancelResponseAsync" title="Annuler ma réponse">✕</button>
-            </div>
+            @if (Occurrence.MyResponse is null || _editing)
+            {
+                <div class="respond-row">
+                    <button type="button" class="btn-present" disabled="@_sending" @onclick='() => RespondAsync("present")'>Présent</button>
+                    <button type="button" class="btn-absent" disabled="@_sending" @onclick='() => RespondAsync("absent")'>Absent</button>
+                </div>
+            }
+            else
+            {
+                <div class="responded-row">
+                    Répondu :
+                    <strong class="@(Occurrence.MyResponse == "present" ? "present-text" : "absent-text")">
+                        @(Occurrence.MyResponse == "present" ? "Présent" : "Absent")
+                    </strong>
+                    <button type="button" @onclick="() => _editing = true" title="Modifier ma réponse">✏️</button>
+                    <button type="button" @onclick="CancelResponseAsync" title="Annuler ma réponse">✕</button>
+                </div>
+            }
         }
     }
     else if (IsCoachOrAdmin && Occurrence.TrainingId is { } trainingId)
@@ -95,6 +98,9 @@
 
     [Parameter]
     public bool IsCoachOrAdmin { get; set; }
+
+    [Parameter]
+    public bool IsPlayer { get; set; }
 
     [Parameter]
     public EventCallback<(TrainingCardViewModel Occurrence, string Value)> OnRespond { get; set; }
