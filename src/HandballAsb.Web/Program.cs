@@ -1,5 +1,6 @@
 using HandballAsb.Web;
 using HandballAsb.Web.Auth;
+using HandballAsb.Web.Matches;
 using HandballAsb.Web.Trainings;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -38,5 +39,6 @@ builder.Services.AddScoped<SessionClaimService>();
 builder.Services.AddScoped<AuthSession>();
 builder.Services.AddScoped<LoginLinkClient>();
 builder.Services.AddScoped<TrainingService>();
+builder.Services.AddScoped<MatchService>();
 
 await builder.Build().RunAsync();

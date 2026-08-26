@@ -1,3 +1,4 @@
+@using HandballAsb.Web.Components.Matches
 @using HandballAsb.Web.Components.Trainings
 @using HandballAsb.Web.Trainings
 @inject TrainingService TrainingService
@@ -35,7 +36,7 @@
     }
     else if (_activeTab == "match")
     {
-        <p class="empty">Écran à venir — voir issue #22.</p>
+        <MatchesTab TeamId="_teamId.Value" CurrentUserId="UserId" IsPlayer="_isPlayer" />
     }
     else
     {
