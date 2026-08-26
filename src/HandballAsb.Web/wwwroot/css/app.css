@@ -142,15 +142,19 @@ body {
     flex: 1;
     padding: 12px 0;
     border: none;
+    box-sizing: border-box;
     background: var(--surface);
     font-size: 14px;
     cursor: pointer;
     color: var(--ink);
 }
 
+/* Liseré en --accent sur les trois côtés hors bas : l'onglet actif se détache du reste de la
+   tab-bar plutôt que de n'avoir qu'un simple filet du dessus. */
 .tab-bar button.active {
     font-weight: 700;
-    border-top: 2px solid var(--accent);
+    border: 2px solid var(--accent);
+    border-bottom: none;
     margin-top: -1px;
 }
 
