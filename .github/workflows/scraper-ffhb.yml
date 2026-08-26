@@ -1,0 +1,26 @@
+name: Scraper FFHB
+
+# Cadence hebdomadaire (jeudi matin), volontairement plus simple que le rythme
+# quotidien/resserré envisagé au spec §6.2 — voir README du scraper pour la
+# justification. Complétée par workflow_dispatch pour un lancement manuel au
+# besoin (ex. juste avant un Match, en cas de report tardif).
+on:
+  schedule:
+    - cron: "0 5 * * 4"
+  workflow_dispatch: {}
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Exécuter le scraper
+        run: dotnet run --configuration Release --project src/HandballAsb.Scraper
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
