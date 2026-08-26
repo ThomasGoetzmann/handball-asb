@@ -1,6 +1,7 @@
 using HandballAsb.Web.Models;
 using HandballAsb.Web.Trainings;
 using Microsoft.Extensions.Logging;
+using Supabase.Postgrest;
 
 namespace HandballAsb.Web.Matches;
 
@@ -31,28 +32,36 @@ public sealed class MatchService
                 .ToList(),
             horizon,
             DateTime.UtcNow));
-        var competitions = (await _client.From<CompetitionRow>().Where(c => c.TeamId == teamId).Get()).Models;
-        var competitionLabelById = competitions.ToDictionary(c => c.Id, c => c.Label);
+        var matchIds = matches.Select(m => m.Id).ToList();
+
+        // Ces quatre requêtes sont indépendantes une fois `matches` connu : parties en parallèle
+        // plutôt qu'awaited en série (elles l'étaient avant, cf. historique).
+        var competitionsTask = _client.From<CompetitionRow>().Where(c => c.TeamId == teamId).Get();
+        var membershipsTask = _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get();
+        // Table entière plutôt qu'un filtre IN (...) : club ~30 personnes, plus simple à lire,
+        // et déjà lisible par tout authentifié (policy user_select_authenticated).
+        var usersTask = _client.From<UserRow>().Get();
+        // Une seule requête batchée par IDs de Match plutôt qu'une par Match (ex-N+1).
+        var responsesTask = LoadResponsesAsync(matchIds);
+        await Task.WhenAll(competitionsTask, membershipsTask, usersTask, responsesTask);
+
+        var competitionLabelById = competitionsTask.Result.Models.ToDictionary(c => c.Id, c => c.Label);
 
         // Roster présent/absent/sans réponse : Joueurs uniquement, même règle que l'Entraînement
         // (Entraîneur/Admin exclus, ils ne s'auto-déclarent jamais — voir NotAPlayerException).
-        var memberships = (await _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get()).Models;
-        var activePlayerUserIds = memberships
+        var activePlayerUserIds = membershipsTask.Result.Models
             .Where(m => m.Role == "player" && m.EndDate is null)
             .Select(m => m.UserId)
             .Distinct()
             .ToList();
 
-        // Table entière plutôt qu'un filtre IN (...) : club ~30 personnes, plus simple à lire,
-        // et déjà lisible par tout authentifié (policy user_select_authenticated).
-        var users = (await _client.From<UserRow>().Get()).Models;
-        var displayNameByUserId = users.ToDictionary(u => u.Id, u => u.DisplayName);
+        var displayNameByUserId = usersTask.Result.Models.ToDictionary(u => u.Id, u => u.DisplayName);
+        var responsesByMatch = GroupResponsesByMatch(responsesTask.Result);
 
         var cards = new List<MatchCardViewModel>();
         foreach (var match in matches)
         {
-            var responses = await _client.From<ResponseRow>().Where(r => r.MatchId == match.Id).Get();
-            var responsesByUserId = responses.Models.ToDictionary(r => r.UserId, r => r.Value);
+            var responsesByUserId = responsesByMatch.GetValueOrDefault(match.Id) ?? [];
 
             var present = new List<string>();
             var absent = new List<string>();
@@ -88,6 +97,23 @@ public sealed class MatchService
         }
 
         return cards;
+    }
+
+    /// <summary>
+    /// Réponses de tous les Matchs donnés en une seule requête (`match_id IN (...)`) plutôt
+    /// qu'une requête par Match.
+    /// </summary>
+    private async Task<List<ResponseRow>> LoadResponsesAsync(IReadOnlyList<Guid> matchIds)
+    {
+        if (matchIds.Count == 0)
+        {
+            return [];
+        }
+
+        var responses = await _client.From<ResponseRow>()
+            .Filter(r => r.MatchId!, Constants.Operator.In, matchIds.ToList())
+            .Get();
+        return responses.Models;
     }
 
     /// <summary>
@@ -161,6 +187,29 @@ public sealed class MatchService
             .ThenBy(m => m.StartsAt)
             .ThenBy(m => m.Opponent, StringComparer.Ordinal)
             .ToList();
+
+    /// <summary>
+    /// Regroupe les Réponses par Match puis par Utilisateur (une requête batchée plutôt qu'une
+    /// par Match, voir <see cref="LoadUpcomingAsync"/>). Pure — testée directement en unitaire.
+    /// </summary>
+    internal static Dictionary<Guid, Dictionary<Guid, string>> GroupResponsesByMatch(
+        IReadOnlyList<ResponseRow> responses)
+    {
+        var byMatch = new Dictionary<Guid, Dictionary<Guid, string>>();
+        foreach (var response in responses)
+        {
+            var matchId = response.MatchId!.Value;
+            if (!byMatch.TryGetValue(matchId, out var byUser))
+            {
+                byUser = [];
+                byMatch[matchId] = byUser;
+            }
+
+            byUser[response.UserId] = response.Value;
+        }
+
+        return byMatch;
+    }
 
     /// <summary>
     /// Ne garde que les Matchs dans l'horizon choisi (Préférences ⚙, spec §7.1). Un Match sans
