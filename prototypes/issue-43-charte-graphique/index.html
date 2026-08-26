@@ -54,7 +54,10 @@
      * thème clair/sombre (à la différence de --present-text/--absent-text ci-dessus, qui restent
      * du texte sur fond clair/surface et ne changent donc pas ici) — un badge plein doit rester
      * lisible quel que soit le thème. Réaction de Thomas (#43) : le pastel d'origine n'était "pas
-     * assez marqué" ; ces 3 variantes sont plus saturées, à comparer via le sélecteur "Couleurs".
+     * assez marqué" ; Olive/Bordeaux et Kelly/Corail (pep) écartées (trop terne / trop clair) —
+     * les 5 nouvelles ci-dessous partagent volontairement la même saturation/luminosité au sein
+     * de chaque famille (vert : S75% L28% ; rouge : S78% L44%), seule la teinte varie, pour une
+     * sensation de système cohérent plutôt que 5 essais disparates.
      */
     [data-palette="foret"] {
         --present: #357b1d;
@@ -68,19 +71,36 @@
         --on-present: #fff;
         --on-absent: #fff;
     }
-    [data-palette="olive"] {
-        --present: #4c7a1f;
-        --absent: #8a1f3d;
+    [data-palette="olivier"] {
+        --present: #367d12;
+        --absent: #c81944;
         --on-present: #fff;
         --on-absent: #fff;
     }
-    /* Plus "pep" (retour Thomas) : vert plus clair/vif nécessite du texte noir pour rester
-       lisible (blanc tomberait sous 3:1) — l'inverse d'--absent qui reste assez sombre pour du
-       texte blanc. Illustre concrètement la règle "blanc ou noir selon ce qui est adapté". */
-    [data-palette="pep"] {
-        --present: #58b92e;
-        --absent: #e62e54;
-        --on-present: #14110d;
+    [data-palette="basilic"] {
+        --present: #157d12;
+        --absent: #c8193c;
+        --on-present: #fff;
+        --on-absent: #fff;
+    }
+    /* Teinte verte au tiers exact de l'accent sur le cercle chromatique (harmonie triadique avec
+       l'orange de marque) — la plus "théoriquement" cohérente des 5. */
+    [data-palette="trefle"] {
+        --present: #127d24;
+        --absent: #c81936;
+        --on-present: #fff;
+        --on-absent: #fff;
+    }
+    [data-palette="sapin"] {
+        --present: #127d39;
+        --absent: #c81930;
+        --on-present: #fff;
+        --on-absent: #fff;
+    }
+    [data-palette="menthe"] {
+        --present: #127d47;
+        --absent: #c81927;
+        --on-present: #fff;
         --on-absent: #fff;
     }
 
@@ -386,7 +406,7 @@
     .swatch-new { font-family: monospace; font-weight: 700; }
 </style>
 </head>
-<body data-theme="light" data-font="chivo" data-palette="pep">
+<body data-theme="light" data-font="chivo" data-palette="foret">
 
 <div class="brand-header">
     <div class="brand-badge"><span>A.S.B</span></div>
@@ -396,7 +416,7 @@
     </div>
     <div class="toolbar">
         <button class="font-switcher" onclick="cycleFont()"><i class="bi bi-fonts"></i> <span id="font-label">Chivo 900</span></button>
-        <button class="palette-switcher" onclick="cyclePalette()"><i class="bi bi-palette"></i> <span id="palette-label">Kelly/Corail (pep)</span></button>
+        <button class="palette-switcher" onclick="cyclePalette()"><i class="bi bi-palette"></i> <span id="palette-label">Forêt/Cerise</span></button>
         <button class="theme-toggle" onclick="toggleTheme()"><i class="bi bi-circle-half"></i> Thème</button>
     </div>
 </div>
@@ -494,8 +514,11 @@
     const palettes = {
         foret: { label: 'Forêt/Cerise', present: '#357b1d', absent: '#c42d5b', 'on-present': '#fff', 'on-absent': '#fff' },
         emeraude: { label: 'Émeraude/Framboise', present: '#178a49', absent: '#d1315f', 'on-present': '#fff', 'on-absent': '#fff' },
-        olive: { label: 'Olive/Bordeaux', present: '#4c7a1f', absent: '#8a1f3d', 'on-present': '#fff', 'on-absent': '#fff' },
-        pep: { label: 'Kelly/Corail (pep)', present: '#58b92e', absent: '#e62e54', 'on-present': '#14110d', 'on-absent': '#fff' },
+        olivier: { label: 'Olivier/Grenat', present: '#367d12', absent: '#c81944', 'on-present': '#fff', 'on-absent': '#fff' },
+        basilic: { label: 'Basilic/Groseille', present: '#157d12', absent: '#c8193c', 'on-present': '#fff', 'on-absent': '#fff' },
+        trefle: { label: 'Trèfle/Rubis', present: '#127d24', absent: '#c81936', 'on-present': '#fff', 'on-absent': '#fff' },
+        sapin: { label: 'Sapin/Grenadine', present: '#127d39', absent: '#c81930', 'on-present': '#fff', 'on-absent': '#fff' },
+        menthe: { label: 'Menthe/Fraise', present: '#127d47', absent: '#c81927', 'on-present': '#fff', 'on-absent': '#fff' },
     };
 
     // Valeurs actuelles de theme.css sur main, pour comparaison (thème clair uniquement — il
