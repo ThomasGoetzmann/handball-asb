@@ -144,6 +144,35 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture) : IClassF
     }
 
     [Fact]
+    public async Task StartDateAfterEndDate_AdjustsEndDate_ButNotWhenStillBefore()
+    {
+        // Arrange : formulaire ouvert, jamais soumis — aucune écriture en base à nettoyer.
+        var page = await fixture.LoginAsync(CoachEmail);
+        try
+        {
+            await page.Locator("button.cancellation-toggle").ClickAsync();
+            var startDate = page.Locator(".cancellation-form .start-date");
+            var endDate = page.Locator(".cancellation-form .end-date");
+
+            // Act : date de début après la date de fin par défaut (aujourd'hui).
+            await startDate.FillAsync("2026-09-20");
+
+            // Assert : la date de fin s'aligne dessus.
+            Assert.Equal("2026-09-20", await endDate.InputValueAsync());
+
+            // Act : nouvelle date de début, toujours avant la date de fin déjà choisie.
+            await startDate.FillAsync("2026-09-10");
+
+            // Assert : la date de fin n'est pas retouchée.
+            Assert.Equal("2026-09-20", await endDate.InputValueAsync());
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
     public async Task CreateCancellation_HidesOccurrence_ThenReappearsAfterDeletion()
     {
         // Arrange : occurrence loin des indices 0-2 déjà utilisés par les autres tests de cette classe.

@@ -16,12 +16,16 @@
 
             <label>
                 Du
-                <input type="date" class="start-date" @bind="_startDate" @bind:format="yyyy-MM-dd" />
+                <input type="date" class="start-date" @bind="_startDate" @bind:format="yyyy-MM-dd" @bind:after="OnStartDateChanged" />
             </label>
             <label>
                 Au
                 <input type="date" class="end-date" @bind="_endDate" @bind:format="yyyy-MM-dd" />
             </label>
+            @* Le format affiché par le widget natif suit la locale du navigateur, pas la page
+               (vérifié : ni lang="fr" sur la page ni sur l'input ne l'influence) —
+               ce résumé garantit un affichage JJ/MM/AAAA quel que soit le navigateur. *@
+            <p class="date-range-preview">Du @_startDate.ToString("dd/MM/yyyy") au @_endDate.ToString("dd/MM/yyyy")</p>
             <label>
                 Motif (facultatif)
                 <input type="text" placeholder="Entraînement annulé" @bind="_reason" />
@@ -48,6 +52,16 @@
     private DateTime _startDate = DateTime.Today;
     private DateTime _endDate = DateTime.Today;
     private string? _reason;
+
+    // Si la nouvelle date de début dépasse la date de fin, on l'aligne dessus (plage d'un jour) ;
+    // si elle reste avant, on ne touche pas à la date de fin déjà choisie.
+    private void OnStartDateChanged()
+    {
+        if (_startDate > _endDate)
+        {
+            _endDate = _startDate;
+        }
+    }
 
     private async Task SubmitAsync()
     {
