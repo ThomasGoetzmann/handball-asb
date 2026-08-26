@@ -162,29 +162,33 @@
         letter-spacing: .8px;
     }
 
-    /* --- Police d'accroche (titres uniquement, + nom du club adverse) — candidats à comparer --- */
-    [data-font="anton"] .brand-title, [data-font="anton"] .section-heading, [data-font="anton"] .club-name {
+    /*
+     * --- Police d'accroche (titres uniquement) — candidats à comparer.
+     * Le nom du club adverse (.club-name) n'utilise plus cette police : Chivo 900 était trop
+     * imposant à cette taille (retour Thomas) — il reste en police système, coloré --accent.
+     */
+    [data-font="anton"] .brand-title, [data-font="anton"] .section-heading {
         font-family: 'Anton', sans-serif;
         font-weight: 400;
         letter-spacing: .5px;
     }
-    [data-font="archivo"] .brand-title, [data-font="archivo"] .section-heading, [data-font="archivo"] .club-name {
+    [data-font="archivo"] .brand-title, [data-font="archivo"] .section-heading {
         font-family: 'Archivo Black', sans-serif;
         font-weight: 400;
     }
-    [data-font="poppins"] .brand-title, [data-font="poppins"] .section-heading, [data-font="poppins"] .club-name {
+    [data-font="poppins"] .brand-title, [data-font="poppins"] .section-heading {
         font-family: 'Poppins', sans-serif;
         font-weight: 900;
     }
-    [data-font="chivo"] .brand-title, [data-font="chivo"] .section-heading, [data-font="chivo"] .club-name {
+    [data-font="chivo"] .brand-title, [data-font="chivo"] .section-heading {
         font-family: 'Chivo', sans-serif;
         font-weight: 900;
     }
-    [data-font="rubik"] .brand-title, [data-font="rubik"] .section-heading, [data-font="rubik"] .club-name {
+    [data-font="rubik"] .brand-title, [data-font="rubik"] .section-heading {
         font-family: 'Rubik', sans-serif;
         font-weight: 900;
     }
-    [data-font="montserrat"] .brand-title, [data-font="montserrat"] .section-heading, [data-font="montserrat"] .club-name {
+    [data-font="montserrat"] .brand-title, [data-font="montserrat"] .section-heading {
         font-family: 'Montserrat', sans-serif;
         font-weight: 900;
     }
@@ -209,7 +213,7 @@
         border: 1px solid var(--line);
         background: var(--surface);
         color: var(--ink);
-        border-radius: 0;
+        border-radius: 3px;
         padding: 8px 12px;
         font-size: 13px;
         cursor: pointer;
@@ -239,7 +243,7 @@
 
     .gear-button {
         border: 1px solid var(--line);
-        border-radius: 0;
+        border-radius: 3px;
         width: 26px;
         height: 26px;
         background: var(--surface);
@@ -258,22 +262,28 @@
 
     .card {
         border: 1.5px solid var(--ink);
-        border-radius: 0;
+        border-radius: 3px;
         padding: 10px 12px;
         background: var(--surface);
     }
 
-    /* Nom du club adverse : tout en haut de la carte, police titre — voir sélecteur de police. */
-    .card .club-name { font-size: 17px; margin-bottom: 4px; color: var(--ink); }
+    /* Nom du club adverse : tout en haut de la carte, police système (Chivo 900 était trop
+       imposant à cette taille — retour Thomas), coloré --accent pour rester le point d'appel. */
+    .card .club-name { font-size: 15px; font-weight: 700; margin-bottom: 4px; color: var(--accent); }
     .card .venue { font-weight: 700; color: var(--ink); font-size: 13px; }
+    /* Icône Domicile/Extérieur : --ink au repos, --accent quand le match se joue à l'extérieur
+       (déplacement) — voir classe .venue.away posée sur la carte concernée. */
+    .card .venue i { margin-right: 5px; color: var(--ink); }
+    .card .venue.away i { color: var(--accent); }
     .card .when-date { font-weight: 700; font-size: 14px; margin-top: 2px; }
     .card .when-time { font-weight: 700; font-size: 13px; margin-top: 1px; }
-    .card .when-time i { margin-right: 4px; color: var(--muted); }
+    /* Icônes date/heure à la même taille, même si leurs lignes ont des tailles de texte différentes. */
+    .card .when-date i, .card .when-time i { font-size: 13px; margin-right: 4px; color: var(--muted); }
 
     .card .chevron {
         float: right;
         border: 1px solid var(--muted);
-        border-radius: 0;
+        border-radius: 3px;
         width: 22px;
         height: 22px;
         text-align: center;
@@ -284,13 +294,14 @@
         color: var(--ink);
     }
 
+    /* Pastille de compétition : reste arrondie comme avant l'introduction des cadres rectangulaires. */
     .competition-pill {
         float: right;
         font-size: 11px;
         font-weight: 600;
         color: var(--accent);
         border: 1px solid var(--accent);
-        border-radius: 0;
+        border-radius: 8px;
         padding: 1px 6px;
         margin-right: 4px;
     }
@@ -306,7 +317,7 @@
     .breakdown {
         display: flex;
         border: 1px solid var(--ink);
-        border-radius: 0;
+        border-radius: 3px;
         overflow: hidden;
         margin-top: 8px;
     }
@@ -326,7 +337,7 @@
     .respond-row { display: flex; gap: 8px; margin-top: 8px; }
     .respond-row button {
         flex: 1;
-        border-radius: 0;
+        border-radius: 3px;
         border: 1px solid var(--ink);
         padding: 8px 0;
         font-weight: 600;
@@ -342,7 +353,7 @@
     .responded-row button {
         border: 1px solid var(--line);
         background: var(--bg);
-        border-radius: 0;
+        border-radius: 3px;
         width: 28px;
         height: 28px;
         cursor: pointer;
@@ -404,7 +415,7 @@
     .swatch-chip {
         width: 28px;
         height: 28px;
-        border-radius: 0;
+        border-radius: 3px;
         border: 1px solid var(--line);
         flex-shrink: 0;
     }
@@ -445,8 +456,8 @@
             <button class="chevron"><i class="bi bi-chevron-right"></i></button>
             <span class="competition-pill">SM1</span>
             <div class="club-name">ES Schweighouse</div>
-            <div class="venue">Extérieur</div>
-            <div class="when-date">Dimanche 6 septembre</div>
+            <div class="venue away"><i class="bi bi-signpost-split-fill"></i>Extérieur</div>
+            <div class="when-date"><i class="bi bi-calendar3"></i>Dimanche 6 septembre</div>
             <div class="when-time"><i class="bi bi-clock"></i>15h30</div>
             <div class="where"><i class="bi bi-geo-alt-fill"></i> <a href="#">Gymnase de Schweighouse</a></div>
             <div class="summary-line">
@@ -465,8 +476,8 @@
             <button class="chevron"><i class="bi bi-chevron-down"></i></button>
             <span class="competition-pill">SM2</span>
             <div class="club-name">HB Haguenau 2</div>
-            <div class="venue">Domicile</div>
-            <div class="when-date">Samedi 12 septembre</div>
+            <div class="venue"><i class="bi bi-house-door-fill"></i>Domicile</div>
+            <div class="when-date"><i class="bi bi-calendar3"></i>Samedi 12 septembre</div>
             <div class="when-time"><i class="bi bi-clock"></i>20h00</div>
             <div class="where"><i class="bi bi-geo-alt-fill"></i> <a href="#">Salle Escal, Betschdorf</a></div>
             <div class="breakdown">
