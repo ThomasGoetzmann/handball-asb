@@ -33,8 +33,12 @@ public class FfhbUrlsTests
     [Fact]
     public void BuildIcsUrl_combines_competition_and_structure_ids()
     {
+        // Arrange
+        const string extCompetitionId = "32548";
+        const string extStructureId = "1393";
+
         // Act
-        var url = FfhbUrls.BuildIcsUrl("32548", "1393");
+        var url = FfhbUrls.BuildIcsUrl(extCompetitionId, extStructureId);
 
         // Assert
         Assert.Equal("https://competition-calendar.ffhandball.fr/c-32548/s-1393.ics", url);
@@ -71,8 +75,11 @@ public class FfhbUrlsTests
     [Fact]
     public void ExtractRencontreId_returns_null_when_url_is_null()
     {
+        // Arrange
+        const string? url = null;
+
         // Act
-        var extRencontreId = FfhbUrls.ExtractRencontreId(null);
+        var extRencontreId = FfhbUrls.ExtractRencontreId(url);
 
         // Assert
         Assert.Null(extRencontreId);

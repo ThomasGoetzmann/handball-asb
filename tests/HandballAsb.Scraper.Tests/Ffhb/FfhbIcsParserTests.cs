@@ -27,6 +27,8 @@ public class FfhbIcsParserTests
     [Fact]
     public void Parse_reads_ext_rencontre_id_from_match_sheet_url()
     {
+        // Arrange — SampleIcs (champ de classe)
+
         // Act
         var events = FfhbIcsParser.Parse(SampleIcs);
 
@@ -37,7 +39,9 @@ public class FfhbIcsParserTests
     [Fact]
     public void Parse_converts_local_paris_start_to_utc()
     {
-        // Act — 12/09/2026 20h00 Europe/Paris = heure d'été (+02:00) → 18h00 UTC.
+        // Arrange — SampleIcs (champ de classe), 12/09/2026 20h00 Europe/Paris = heure d'été (+02:00).
+
+        // Act
         var events = FfhbIcsParser.Parse(SampleIcs);
 
         // Assert
@@ -47,6 +51,8 @@ public class FfhbIcsParserTests
     [Fact]
     public void Parse_unescapes_commas_in_location()
     {
+        // Arrange — SampleIcs (champ de classe)
+
         // Act
         var events = FfhbIcsParser.Parse(SampleIcs);
 

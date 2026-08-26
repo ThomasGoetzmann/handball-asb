@@ -8,14 +8,19 @@ namespace HandballAsb.Scraper.Ffhb;
 /// <summary>
 /// Extraction du JSON server-rendered des pages de compétition FFHB (research §1.1/§1.2) : les
 /// données utiles sont sérialisées dans l'attribut <c>attributes</c> d'un
-/// <c>&lt;smartfire-component&gt;</c>, pas dans du HTML/DOM exploitable par sélecteur. Pure — ne
-/// fait aucun appel réseau, prend le HTML déjà téléchargé en entrée.
+/// <c>&lt;smartfire-component&gt;</c>, pas dans du HTML/DOM exploitable par sélecteur.
+/// Pure — ne fait aucun appel réseau, prend le HTML déjà téléchargé en entrée.
 /// </summary>
 public static class FfhbHtmlParser
 {
     private static readonly Regex ComponentRegex = new(
         @"<smartfire-component\s+name='(?<name>[^']+)'\s+attributes=""(?<attrs>.*?)""\s*>",
         RegexOptions.Singleline | RegexOptions.Compiled);
+
+    // Exige un offset explicite en fin de date ("Z" ou "+02:00"/"-01:00"). Research §1.4 : la
+    // fiche de match sert par ailleurs une variante naïve (UTC implicite) — piège documenté qu'on
+    // refuse plutôt que de deviner un fuseau.
+    private static readonly Regex ExplicitOffsetRegex = new(@"(Z|[+-]\d{2}:\d{2})$", RegexOptions.Compiled);
 
     /// <summary>JSON (déjà décodé des entités HTML) porté par le composant nommé, ou null s'il est absent de la page.</summary>
     public static string? ExtractComponentAttributes(string html, string componentName)
@@ -37,17 +42,11 @@ public static class FfhbHtmlParser
         var root = document.RootElement;
         var poule = root.GetProperty("poule");
 
-        if (!poule.TryGetProperty("ext_pouleId", out var extPouleIdElement) || extPouleIdElement.GetString() is not { } extPouleId)
-        {
-            throw new FfhbScrapingException("poule.ext_pouleId manquant dans le JSON rencontre-list.");
-        }
+        var extPouleId = RequireStringProperty(poule, "ext_pouleId");
 
-        // `journees` est elle-même une chaîne JSON imbriquée (research §1.2) — un tableau d'objets
-        // {journee_numero, date_debut, date_fin} dont seule la longueur nous intéresse ici.
-        if (!poule.TryGetProperty("journees", out var journeesElement) || journeesElement.GetString() is not { } journeesJson)
-        {
-            throw new FfhbScrapingException("poule.journees manquant dans le JSON rencontre-list.");
-        }
+        // `journees` est elle-même une chaîne JSON imbriquée (research §1.2) — un tableau
+        // d'objets {journee_numero, date_debut, date_fin} dont seule la longueur nous intéresse ici.
+        var journeesJson = RequireStringProperty(poule, "journees");
         using var journeesDocument = JsonDocument.Parse(journeesJson);
         var journeeCount = journeesDocument.RootElement.GetArrayLength();
 
@@ -57,19 +56,36 @@ public static class FfhbHtmlParser
             foreach (var rencontre in rencontresElement.EnumerateArray())
             {
                 rencontres.Add(new FfhbRencontre(
-                    ExtRencontreId: rencontre.GetProperty("ext_rencontreId").GetString()
-                        ?? throw new FfhbScrapingException("rencontre.ext_rencontreId manquant."),
+                    ExtRencontreId: RequireStringProperty(rencontre, "ext_rencontreId"),
                     Date: ParseDate(rencontre.GetProperty("date")),
-                    Equipe1Libelle: rencontre.GetProperty("equipe1Libelle").GetString() ?? "",
-                    Equipe2Libelle: rencontre.GetProperty("equipe2Libelle").GetString() ?? ""));
+                    Equipe1Libelle: RequireStringProperty(rencontre, "equipe1Libelle"),
+                    Equipe2Libelle: RequireStringProperty(rencontre, "equipe2Libelle")));
             }
         }
 
         return new RencontreListPayload(extPouleId, journeeCount, rencontres);
     }
 
-    private static DateTimeOffset? ParseDate(JsonElement dateElement) =>
-        dateElement.ValueKind == JsonValueKind.String
-            ? DateTimeOffset.Parse(dateElement.GetString()!, CultureInfo.InvariantCulture)
-            : null;
+    private static DateTimeOffset? ParseDate(JsonElement dateElement)
+    {
+        if (dateElement.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        var raw = dateElement.GetString()!;
+        if (!ExplicitOffsetRegex.IsMatch(raw))
+        {
+            throw new FfhbScrapingException($"rencontre.date sans offset explicite (piège naïf/UTC connu, research §1.4) : « {raw} ».");
+        }
+
+        return DateTimeOffset.Parse(raw, CultureInfo.InvariantCulture);
+    }
+
+    // Échoue bruyamment plutôt que de dégrader silencieusement une valeur métier (research §5.3 :
+    // alerter en cas de rupture de schéma, jamais écrire de données vides/fausses).
+    private static string RequireStringProperty(JsonElement element, string propertyName) =>
+        element.TryGetProperty(propertyName, out var value) && value.GetString() is { } stringValue
+            ? stringValue
+            : throw new FfhbScrapingException($"Propriété « {propertyName} » manquante ou nulle dans le JSON rencontre-list.");
 }
