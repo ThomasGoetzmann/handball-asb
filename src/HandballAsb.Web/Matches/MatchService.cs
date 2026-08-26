@@ -6,9 +6,10 @@ namespace HandballAsb.Web.Matches;
 
 /// <summary>
 /// Écran Match (spec §7.1, issue #22) : charge les Matchs déjà en base (seed manuel en v1, scraper
-/// à venir #23), agrège les Réponses, et gère les Réponses elles-mêmes (self uniquement, comme
-/// #20). Contrairement à l'Entraînement, aucune occurrence virtuelle à calculer : un Match est
-/// toujours une ligne réelle, éventuellement sans date encore fixée (pas encore un Rdv).
+/// à venir #23) dans l'horizon choisi par l'Utilisateur (Préférences ⚙, #28), agrège les Réponses,
+/// et gère les Réponses elles-mêmes (self uniquement, comme #20). Contrairement à l'Entraînement,
+/// aucune occurrence virtuelle à calculer : un Match est toujours une ligne réelle,
+/// éventuellement sans date encore fixée (pas encore un Rdv).
 /// </summary>
 public sealed class MatchService
 {
@@ -21,11 +22,15 @@ public sealed class MatchService
         _logger = logger;
     }
 
-    public async Task<IReadOnlyList<MatchCardViewModel>> LoadUpcomingAsync(Guid teamId, Guid currentUserId)
+    public async Task<IReadOnlyList<MatchCardViewModel>> LoadUpcomingAsync(
+        Guid teamId, Guid currentUserId, MatchDisplayHorizon horizon)
     {
-        var matches = OrderForDisplay((await _client.From<MatchRow>().Where(m => m.TeamId == teamId).Get()).Models
-            .Select(FixTimestamps)
-            .ToList());
+        var matches = OrderForDisplay(FilterByHorizon(
+            (await _client.From<MatchRow>().Where(m => m.TeamId == teamId).Get()).Models
+                .Select(FixTimestamps)
+                .ToList(),
+            horizon,
+            DateTime.UtcNow));
         var competitions = (await _client.From<CompetitionRow>().Where(c => c.TeamId == teamId).Get()).Models;
         var competitionLabelById = competitions.ToDictionary(c => c.Id, c => c.Label);
 
@@ -156,4 +161,25 @@ public sealed class MatchService
             .ThenBy(m => m.StartsAt)
             .ThenBy(m => m.Opponent, StringComparer.Ordinal)
             .ToList();
+
+    /// <summary>
+    /// Ne garde que les Matchs dans l'horizon choisi (Préférences ⚙, spec §7.1). Un Match sans
+    /// date encore fixée reste toujours affiché : l'horizon ne s'applique qu'aux Matchs datés.
+    /// Pure — testée directement en unitaire.
+    /// </summary>
+    internal static List<MatchRow> FilterByHorizon(
+        IReadOnlyList<MatchRow> matches, MatchDisplayHorizon horizon, DateTime now)
+    {
+        // switch exhaustif plutôt qu'un ternaire : une valeur d'enum ajoutée plus tard sans être
+        // traitée ici doit planter fort, pas retomber silencieusement sur un autre horizon.
+        DateTime? cutoff = horizon switch
+        {
+            MatchDisplayHorizon.OneMonth => now.AddMonths(1),
+            MatchDisplayHorizon.ThreeMonths => now.AddMonths(3),
+            MatchDisplayHorizon.WholeSeason => null,
+            _ => throw new ArgumentOutOfRangeException(nameof(horizon), horizon, "Horizon inconnu."),
+        };
+
+        return matches.Where(m => m.StartsAt is null || cutoff is null || m.StartsAt <= cutoff).ToList();
+    }
 }
