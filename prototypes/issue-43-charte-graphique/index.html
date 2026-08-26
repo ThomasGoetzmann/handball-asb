@@ -404,6 +404,49 @@
     .swatch-name { flex: 1; font-family: monospace; }
     .swatch-old { color: var(--muted); text-decoration: line-through; font-family: monospace; font-size: 12px; }
     .swatch-new { font-family: monospace; font-weight: 700; }
+
+    /* --- Comparateur 2 nuances côte à côte (pas dans l'app, outil de choix pour ce prototype) --- */
+    .compare-section {
+        max-width: 900px;
+        margin: 28px auto 0;
+        padding: 0 16px;
+    }
+
+    .compare-section h2 { font-size: 15px; margin-bottom: 4px; }
+    .compare-section p.hint { color: var(--muted); margin-top: 0; font-size: 13px; }
+
+    .compare-row {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .compare-col {
+        flex: 1;
+        min-width: 220px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px;
+        background: var(--surface);
+    }
+
+    .compare-col select {
+        width: 100%;
+        padding: 6px 8px;
+        font-size: 13px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        margin-bottom: 10px;
+        background: var(--bg);
+        color: var(--ink);
+    }
+
+    .compare-hex {
+        margin-top: 8px;
+        font-family: monospace;
+        font-size: 11px;
+        color: var(--muted);
+    }
 </style>
 </head>
 <body data-theme="light" data-font="chivo" data-palette="foret">
@@ -485,9 +528,42 @@
     <button><i class="bi bi-trophy"></i>Match</button>
 </div>
 
+<div class="compare-section">
+    <h2>Comparateur — 2 nuances côte à côte</h2>
+    <p class="hint">Choisis une palette à gauche et une à droite pour les comparer directement, sans devoir mémoriser d'un clic de bouton à l'autre. Suit le thème clair/sombre global (bouton en haut de page).</p>
+    <div class="compare-row">
+        <div class="compare-col" id="compare-col-a" data-palette="foret">
+            <select id="compare-select-a" onchange="setComparePalette('a', this.value)"></select>
+            <div class="breakdown">
+                <div class="present"><span class="count">7 présents</span></div>
+                <div class="absent"><span class="count">2 absents</span></div>
+                <div class="unknown"><span class="count">9 sans réponse</span></div>
+            </div>
+            <div class="respond-row">
+                <button class="btn-present">Présent</button>
+                <button class="btn-absent">Absent</button>
+            </div>
+            <div class="compare-hex" id="compare-hex-a"></div>
+        </div>
+        <div class="compare-col" id="compare-col-b" data-palette="trefle">
+            <select id="compare-select-b" onchange="setComparePalette('b', this.value)"></select>
+            <div class="breakdown">
+                <div class="present"><span class="count">7 présents</span></div>
+                <div class="absent"><span class="count">2 absents</span></div>
+                <div class="unknown"><span class="count">9 sans réponse</span></div>
+            </div>
+            <div class="respond-row">
+                <button class="btn-present">Présent</button>
+                <button class="btn-absent">Absent</button>
+            </div>
+            <div class="compare-hex" id="compare-hex-b"></div>
+        </div>
+    </div>
+</div>
+
 <div class="swatches">
     <h2>Nuancier — tokens proposés (thème courant : <span id="theme-label">clair</span>)</h2>
-    <p class="hint">Basculez le thème (clair/sombre) et la palette --present/--absent (Forêt/Cerise, Émeraude/Framboise, Olive/Bordeaux) en haut de page. Couleurs extraites des visuels A.S.B (orange ≈ #ED5A0C / #F35912) ; rouge/vert/gris redérivés pour rester cohérents (même température, saturation relevée) sans se confondre avec l'orange de marque.</p>
+    <p class="hint">Basculez le thème (clair/sombre) et la palette --present/--absent en haut de page. Couleurs extraites des visuels A.S.B (orange ≈ #ED5A0C / #F35912) ; rouge/vert/gris redérivés pour rester cohérents (même température, saturation relevée) sans se confondre avec l'orange de marque.</p>
     <div id="swatch-list"></div>
 </div>
 
@@ -567,6 +643,31 @@
         render();
     }
 
+    // --- Comparateur 2 nuances côte à côte ---
+    function setComparePalette(side, key) {
+        const col = document.getElementById(`compare-col-${side}`);
+        col.setAttribute('data-palette', key);
+        renderCompareHex(side, key);
+    }
+
+    function renderCompareHex(side, key) {
+        const p = palettes[key];
+        document.getElementById(`compare-hex-${side}`).innerHTML =
+            `--present: ${p.present}<br>--absent: ${p.absent}`;
+    }
+
+    function initCompare() {
+        for (const side of ['a', 'b']) {
+            const select = document.getElementById(`compare-select-${side}`);
+            select.innerHTML = Object.entries(palettes)
+                .map(([key, p]) => `<option value="${key}">${p.label}</option>`)
+                .join('');
+            const initial = document.getElementById(`compare-col-${side}`).getAttribute('data-palette');
+            select.value = initial;
+            renderCompareHex(side, initial);
+        }
+    }
+
     // Candidats de police d'accroche (titres uniquement) — Chivo 900 retenu par Thomas, les
     // autres restent là pour comparaison si besoin d'y revenir.
     const fonts = [
@@ -588,6 +689,7 @@
     }
 
     render();
+    initCompare();
 </script>
 
 </body>
