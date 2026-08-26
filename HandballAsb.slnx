@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/HandballAsb.Web/HandballAsb.Web.csproj" />
+    <Project Path="src/HandballAsb.Scraper/HandballAsb.Scraper.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HandballAsb.Web.Tests/HandballAsb.Web.Tests.csproj" />
     <Project Path="tests/HandballAsb.Web.PlaywrightTests/HandballAsb.Web.PlaywrightTests.csproj" />
+    <Project Path="tests/HandballAsb.Scraper.Tests/HandballAsb.Scraper.Tests.csproj" />
   </Folder>
 </Solution>

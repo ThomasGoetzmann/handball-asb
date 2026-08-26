@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Épinglé à 1.5.0, même raison que HandballAsb.Web.csproj : 1.6.0+ référence
+         Supabase.Core.Http.RetryOptions, jamais publié dans Supabase.Core — TypeLoadException
+         dès la construction du client. Revoir une fois Supabase.Core republié avec ce type. -->
+    <PackageReference Include="Supabase" Version="1.5.0" />
+    <!-- Parsing iCal (RFC 5545 : dépliage de lignes, TZID/VTIMEZONE) : trop de cas limites pour
+         un parseur maison fiable, préférer une lib éprouvée (CODING_GUIDELINES). -->
+    <PackageReference Include="Ical.Net" Version="5.2.3" />
+  </ItemGroup>
+
+</Project>
