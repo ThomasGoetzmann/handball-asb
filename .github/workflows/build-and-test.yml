@@ -1,0 +1,27 @@
+name: Build & Test
+
+# Tourne sur toute PR vers main : build + tests unitaires uniquement (pas les
+# tests Playwright, qui nécessitent un backend Supabase et un navigateur — pas
+# encore câblés en CI). Le déploiement (previews de PR, prod sur merge) reste
+# entièrement porté par le workflow Azure Static Web Apps CI/CD.
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build_and_test:
+    runs-on: ubuntu-latest
+    name: Build and unit tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Tests unitaires — HandballAsb.Web
+        run: dotnet test tests/HandballAsb.Web.Tests/HandballAsb.Web.Tests.csproj --configuration Release
+
+      - name: Tests unitaires — HandballAsb.Scraper
+        run: dotnet test tests/HandballAsb.Scraper.Tests/HandballAsb.Scraper.Tests.csproj --configuration Release
