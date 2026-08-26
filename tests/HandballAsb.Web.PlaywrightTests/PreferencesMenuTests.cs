@@ -31,7 +31,7 @@ public sealed class PreferencesMenuTests(TrainingScreenFixture fixture)
     }
 
     [Fact]
-    public async Task SelectingHorizon_MarksItActive()
+    public async Task SelectingHorizon_ClosesMenu()
     {
         // Arrange
         var page = await fixture.LoginAsync(PlayerEmail);
@@ -41,6 +41,29 @@ public sealed class PreferencesMenuTests(TrainingScreenFixture fixture)
 
             // Act
             await HorizonButton(page, "3 mois").ClickAsync();
+
+            // Assert
+            await Assertions.Expect(page.Locator(".settings-menu")).Not.ToBeVisibleAsync();
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task SelectingHorizon_MarksItActive()
+    {
+        // Arrange : le menu se ferme tout seul après un choix (SelectingHorizon_ClosesMenu),
+        // donc rouvert ici pour vérifier l'état plutôt que de rester sur l'écran juste après le clic.
+        var page = await fixture.LoginAsync(PlayerEmail);
+        try
+        {
+            await page.Locator("button.gear-button").ClickAsync();
+            await HorizonButton(page, "3 mois").ClickAsync();
+
+            // Act
+            await page.Locator("button.gear-button").ClickAsync();
 
             // Assert
             await Assertions.Expect(HorizonButton(page, "3 mois")).ToHaveClassAsync("active");
