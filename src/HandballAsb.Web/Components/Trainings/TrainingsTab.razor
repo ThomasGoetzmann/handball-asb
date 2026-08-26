@@ -11,14 +11,9 @@ else if (_error is not null)
 }
 else
 {
-    @if (_respondError is not null)
+    @if (_actionError is not null)
     {
-        <p class="error">@_respondError</p>
-    }
-
-    @if (_isCoachOrAdmin)
-    {
-        <TrainingCancellationForm TeamId="TeamId" CurrentUserId="CurrentUserId" OnCancelled="ReloadAsync" />
+        <p class="error">@_actionError</p>
     }
 
     @if (_occurrences.Count == 0)
@@ -30,7 +25,9 @@ else
         <div class="card-list">
             @foreach (var occurrence in _occurrences)
             {
-                <TrainingCard @key="occurrence.StartsAt" Occurrence="occurrence" OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" />
+                <TrainingCard @key="occurrence.StartsAt" Occurrence="occurrence" IsCoachOrAdmin="IsCoachOrAdmin"
+                              OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
+                              OnQuickCancel="QuickCancelAsync" OnRestore="RestoreAsync" />
             }
         </div>
     }
@@ -43,19 +40,15 @@ else
     [Parameter, EditorRequired]
     public Guid CurrentUserId { get; set; }
 
+    [Parameter]
+    public bool IsCoachOrAdmin { get; set; }
+
     private bool _loading = true;
     private string? _error;
-    private string? _respondError;
-    private bool _isCoachOrAdmin;
+    private string? _actionError;
     private IReadOnlyList<TrainingCardViewModel> _occurrences = Array.Empty<TrainingCardViewModel>();
 
-    // Deux appels indépendants (rôle + occurrences) : lancés en parallèle, pas en séquence.
-    protected override async Task OnInitializedAsync()
-    {
-        var roleTask = TrainingService.IsCoachOrAdminAsync(TeamId, CurrentUserId);
-        await ReloadAsync();
-        _isCoachOrAdmin = await roleTask;
-    }
+    protected override Task OnInitializedAsync() => ReloadAsync();
 
     private async Task ReloadAsync()
     {
@@ -77,7 +70,7 @@ else
 
     private async Task RespondAsync((TrainingCardViewModel Occurrence, string Value) payload)
     {
-        _respondError = null;
+        _actionError = null;
         try
         {
             await TrainingService.RespondAsync(TeamId, payload.Occurrence, CurrentUserId, payload.Value);
@@ -86,13 +79,13 @@ else
         catch (NotAPlayerException ex)
         {
             var valueLabel = payload.Value == "present" ? "Présent" : "Absent";
-            _respondError =
+            _actionError =
                 $"Impossible de se marquer {valueLabel}. Ton utilisateur n'est pas configuré " +
                 $"en tant que 'Joueur' pour l'équipe {ex.TeamName}.";
         }
         catch (Exception)
         {
-            _respondError = "Impossible d'enregistrer la réponse.";
+            _actionError = "Impossible d'enregistrer la réponse.";
         }
     }
 
@@ -102,6 +95,37 @@ else
         {
             await TrainingService.CancelResponseAsync(trainingId, CurrentUserId);
             await ReloadAsync();
+        }
+    }
+
+    // Annulation rapide (croix sur la carte) : plage d'un jour, la date de l'occurrence elle-même
+    // (heure de Paris — la plage d'une annulation ignore l'heure du Créneau, spec §4).
+    private async Task QuickCancelAsync(TrainingCardViewModel occurrence)
+    {
+        _actionError = null;
+        try
+        {
+            var dateParis = TimeZoneInfo.ConvertTimeFromUtc(occurrence.StartsAt, TrainingService.ParisTimeZone).Date;
+            await TrainingService.CreateCancellationAsync(TeamId, dateParis, dateParis, null, CurrentUserId);
+            await ReloadAsync();
+        }
+        catch (Exception)
+        {
+            _actionError = "Impossible d'annuler cet Entraînement.";
+        }
+    }
+
+    private async Task RestoreAsync(Guid trainingId)
+    {
+        _actionError = null;
+        try
+        {
+            await TrainingService.RestoreTrainingAsync(trainingId);
+            await ReloadAsync();
+        }
+        catch (Exception)
+        {
+            _actionError = "Impossible de rétablir cet Entraînement.";
         }
     }
 }

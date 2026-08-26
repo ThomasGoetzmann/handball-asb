@@ -212,6 +212,21 @@ public sealed class TrainingService
         }
     }
 
+    /// <summary>
+    /// Rétablit un Entraînement matérialisé marqué cancelled=true (retour arrière depuis la carte,
+    /// Entraîneur/Admin). Ne touche jamais à la ligne `training_cancellation` d'origine : elle ne
+    /// sert qu'à bloquer la génération virtuelle, jamais revérifiée pour un Entraînement déjà
+    /// matérialisé (voir <see cref="ComputeOccurrences"/>), donc son maintien est sans effet ici.
+    /// </summary>
+    public async Task RestoreTrainingAsync(Guid trainingId)
+    {
+        var training = await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Single()
+            ?? throw new InvalidOperationException($"Entraînement {trainingId} introuvable.");
+
+        training.Cancelled = false;
+        await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Update(training);
+    }
+
     private async Task<TrainingRow> MaterializeAsync(Guid teamId, DateTime startsAt, DateTime endsAt)
     {
         try
