@@ -22,7 +22,7 @@ public class ResponseRow : BaseModel
     [Column("match_id")]
     public Guid? MatchId { get; set; }
 
-    // "present" ou "absent" (spec CONTEXT.md — deux valeurs seulement).
+    // "present" ou "absent" (voir CONTEXT.md).
     [Column("value")]
     public string Value { get; set; } = string.Empty;
 

@@ -7,6 +7,7 @@ App de gestion de présence pour les équipes de handball du club de Betschdorf.
 - Le travail de planification est suivi via **wayfinder** sur les issues GitHub de ce repo : la carte est l'[issue #1](https://github.com/ThomasGoetzmann/handball-asb/issues/1) (label `wayfinder:map`), ses tickets sont ses sub-issues.
 - Vocabulaire du domaine : [CONTEXT.md](./CONTEXT.md).
 - Règles de style de code (notamment les commentaires) : [CODING_GUIDELINES.md](./CODING_GUIDELINES.md).
+- Règles de test (structure, assertions) : [TESTING_GUIDELINES.md](./TESTING_GUIDELINES.md).
 
 ## Langue
 

@@ -21,8 +21,7 @@ public class MembershipRow : BaseModel
     [Column("role")]
     public string Role { get; set; } = string.Empty;
 
-    // null = Adhésion active (spec §3.1) ; les lignes retirées restent lisibles (historique),
-    // à filtrer explicitement côté appli quand seules les Adhésions actives comptent.
+    // null = Adhésion active (spec §3.1).
     [Column("end_date")]
     public DateTime? EndDate { get; set; }
 }

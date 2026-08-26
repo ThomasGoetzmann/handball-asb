@@ -2,4 +2,8 @@
   <Folder Name="/src/">
     <Project Path="src/HandballAsb.Web/HandballAsb.Web.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HandballAsb.Web.Tests/HandballAsb.Web.Tests.csproj" />
+    <Project Path="tests/HandballAsb.Web.PlaywrightTests/HandballAsb.Web.PlaywrightTests.csproj" />
+  </Folder>
 </Solution>

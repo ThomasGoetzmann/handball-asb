@@ -1,6 +1,6 @@
 # Gestion de présence handball
 
-Application permettant aux joueurs et entraîneurs d'un club de handball de déclarer leur présence/absence aux entraînements et matchs à venir, et aux entraîneurs/admins de gérer ces rendez-vous.
+Application permettant aux joueurs d'un club de handball de déclarer leur présence/absence aux entraînements et matchs à venir, et aux entraîneurs/admins de gérer ces rendez-vous.
 
 ## Language
 
@@ -42,7 +42,7 @@ La règle (jour(s) de la semaine + heure) propre à une Équipe qui génère aut
 _Avoid_: Récurrence, planning
 
 **Réponse** _(technique : table `response`, colonne `value`)_:
-L'état d'un participant attendu vis-à-vis d'un Rdv donné. Trois valeurs strictes : Présent, Absent, Sans réponse. Il n'existe pas d'état intermédiaire ("incertain"). Techniquement, seules les valeurs Présent/Absent sont stockées (`present`/`absent`) ; Sans réponse correspond à l'absence de ligne, et annuler sa Réponse supprime la ligne.
+L'état d'un participant attendu vis-à-vis d'un Rdv donné. Trois valeurs strictes : Présent, Absent, Sans réponse. Il n'existe pas d'état intermédiaire ("incertain"). Techniquement, seules les valeurs Présent/Absent sont stockées (`present`/`absent`) ; Sans réponse correspond à l'absence de ligne, et annuler sa Réponse supprime la ligne. Auto-déclarer sa propre Réponse est réservé au Rôle Joueur — un Entraîneur/Admin sans Adhésion Joueur sur l'Équipe ne peut pas se marquer lui-même (un joueur-entraîneur le peut via son Adhésion Joueur). Saisir la Réponse d'un tiers (`entered_by_user_id`) reste ouvert à l'Entraîneur/Admin, hors scope #20.
 _Avoid_: Statut, présence (le mot "présence" désigne le domaine dans son ensemble, pas cette valeur)
 
 **Invitation** _(technique : table `invitation`)_:

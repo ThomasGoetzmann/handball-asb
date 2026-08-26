@@ -51,14 +51,22 @@ public sealed class TrainingService
 
         var slots = (await _client.From<RecurringSlotRow>().Where(s => s.TeamId == teamId).Get()).Models;
         var cancellations = (await _client.From<TrainingCancellationRow>().Where(c => c.TeamId == teamId).Get()).Models;
-        var trainings = (await _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get()).Models;
+        var trainings = (await _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get()).Models
+            .Select(FixTimestamps)
+            .ToList();
 
         var occurrences = ComputeOccurrences(slots, cancellations, trainings, nowParis, horizonEndDate)
             .OrderBy(o => o.StartsAt)
             .ToList();
 
+        // Roster présent/absent/sans réponse : Joueurs uniquement
+        // (Entraîneur/Admin exclus, ils ne s'auto-déclarent jamais — voir NotAPlayerException).
         var memberships = (await _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get()).Models;
-        var activeUserIds = memberships.Where(m => m.EndDate is null).Select(m => m.UserId).Distinct().ToList();
+        var activePlayerUserIds = memberships
+            .Where(m => m.Role == "player" && m.EndDate is null)
+            .Select(m => m.UserId)
+            .Distinct()
+            .ToList();
 
         // Table entière plutôt qu'un filtre IN (...) : club ~30 personnes, plus simple à lire,
         // et déjà lisible par tout authentifié (policy user_select_authenticated).
@@ -81,7 +89,7 @@ public sealed class TrainingService
             var present = new List<string>();
             var absent = new List<string>();
             var unknown = new List<string>();
-            foreach (var userId in activeUserIds)
+            foreach (var userId in activePlayerUserIds)
             {
                 var name = displayNameByUserId.GetValueOrDefault(userId, "?");
                 if (!responsesByUserId.TryGetValue(userId, out var value))
@@ -114,10 +122,19 @@ public sealed class TrainingService
 
     /// <summary>
     /// Répond Présent/Absent pour l'Utilisateur courant (self uniquement, #20).
-    /// Matérialise l'Entraînement d'abord si l'occurrence est encore virtuelle (spec §4 étape 2).
+    /// Réservé au Rôle Joueur (voir <see cref="NotAPlayerException"/>) ;
+    /// matérialise l'Entraînement d'abord si l'occurrence est encore virtuelle (spec §4 étape 2).
     /// </summary>
     public async Task RespondAsync(Guid teamId, TrainingCardViewModel occurrence, Guid currentUserId, string value)
     {
+        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == currentUserId && m.TeamId == teamId).Get();
+        var isActivePlayer = memberships.Models.Any(m => m.Role == "player" && m.EndDate is null);
+        if (!isActivePlayer)
+        {
+            var team = await _client.From<TeamRow>().Where(t => t.Id == teamId).Single();
+            throw new NotAPlayerException(team?.Name ?? "?");
+        }
+
         var trainingId = occurrence.TrainingId
             ?? (await MaterializeAsync(teamId, occurrence.StartsAt, occurrence.EndsAt)).Id;
 
@@ -157,15 +174,13 @@ public sealed class TrainingService
                 Source = "auto_slot",
                 Cancelled = false,
             });
-            return inserted.Models.Single();
+            return FixTimestamps(inserted.Models.Single());
         }
         catch (Exception ex)
         {
-            // Contrainte unique (team_id, starts_at) : quelqu'un d'autre a matérialisé cet
-            // Entraînement entre le calcul de l'occurrence et cet INSERT (double réponse
-            // simultanée, spec §4 étape 2). On récupère la ligne posée par l'autre requête —
-            // jamais d'upsert ici, ça effacerait un cancelled=true posé entre-temps par un
-            // Entraîneur.
+            // Contrainte unique (team_id, starts_at) : concurrence, quelqu'un d'autre a matérialisé
+            // cet Entraînement entre-temps. On récupère sa ligne — jamais d'upsert,
+            // ça effacerait un cancelled=true posé entre-temps par un Entraîneur.
             var existing = await _client.From<TrainingRow>()
                 .Where(t => t.TeamId == teamId && t.StartsAt == startsAt)
                 .Single();
@@ -175,16 +190,27 @@ public sealed class TrainingService
                 throw;
             }
 
-            return existing;
+            return FixTimestamps(existing);
         }
+    }
+
+    /// <summary>
+    /// Corrige StartsAt/EndsAt d'un Entraînement fraîchement lu depuis Supabase —
+    /// voir <see cref="PostgrestDateTimeExtensions.FixPostgrestTimestamptz"/>.
+    /// </summary>
+    private static TrainingRow FixTimestamps(TrainingRow training)
+    {
+        training.StartsAt = training.StartsAt.FixPostgrestTimestamptz();
+        training.EndsAt = training.EndsAt.FixPostgrestTimestamptz();
+        return training;
     }
 
     /// <summary>
     /// Calcule les occurrences virtuelles depuis les Créneaux récurrents, en excluant les plages
     /// annulées sans ligne déjà matérialisée, et les fusionne avec les Entraînements matérialisés
-    /// de la fenêtre (spec §4 étapes 1 et 3). Pure — aucun accès réseau/base ici.
+    /// de la fenêtre (spec §4 étapes 1 et 3). Pure — testée directement en unitaire.
     /// </summary>
-    private static List<(DateTime StartsAt, DateTime EndsAt, TrainingRow? Materialized)> ComputeOccurrences(
+    internal static List<(DateTime StartsAt, DateTime EndsAt, TrainingRow? Materialized)> ComputeOccurrences(
         IReadOnlyList<RecurringSlotRow> slots,
         IReadOnlyList<TrainingCancellationRow> cancellations,
         IReadOnlyList<TrainingRow> trainings,
@@ -207,7 +233,6 @@ public sealed class TrainingService
                 var endsAtParis = date + slot.EndTime;
                 if (startsAtParis <= nowParis)
                 {
-                    // Entraînement déjà commencé ou passé : jamais affiché (CONTEXT.md).
                     continue;
                 }
 
@@ -225,7 +250,7 @@ public sealed class TrainingService
                 var cancelled = cancellations.Any(c => date.Date >= c.StartDate.Date && date.Date <= c.EndDate.Date);
                 if (cancelled)
                 {
-                    // Plage annulée, jamais matérialisée : bloque la génération virtuelle (spec §4).
+                    // Bloque seulement la génération virtuelle, pas les Entraînements déjà matérialisés.
                     continue;
                 }
 
