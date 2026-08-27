@@ -3,8 +3,9 @@
   PROTOTYPE JETABLE — issue #66 (Contraste : cartes Match/Entraînement vs fond).
   Compare des pistes de contraste sur les vraies cartes (couleurs reprises de theme.css/app.css),
   en clair et en sombre. Ouvrir ce fichier directement dans un navigateur, aucune installation.
-  Round 2 : pistes 1 et 3 gardées comme référence, piste 4 = piste 1 en gris neutre (moins de
-  rouge/orange que la teinte beige initiale).
+  Round 3 : pistes 1 et 3 gardées comme référence ; en dessous, 3 teintes de gris neutre (A/B/C)
+  reprenant le principe de la piste 1, chacune déclinée avec la bordure de la piste 1 (noire) et
+  celle de la piste 3 (orange).
   Ne pas fusionner sur main : ce fichier vit uniquement sur la branche
   prototype/issue-66-contraste-cartes (voir docs/charte-graphique.md pour la convention).
 -->
@@ -142,12 +143,36 @@
   [data-theme="dark"] .v3 { --bg: #121110; --surface: #1c1a18; --card-shadow: 0 2px 6px rgba(0,0,0,.6); }
 
   /* ============================================================
-     PISTE 4 — Même principe que la piste 1 (écart fond/carte agrandi, pas
-     d'ombre) mais en gris neutre plutôt que beige : quasiment aucune
-     dominante rouge/orange (R≈G≈B), au lieu d'un gris tirant vers le chaud.
+     TEINTES DE GRIS (round 3) — même principe que la piste 1 (écart
+     --bg/--surface agrandi, clair : fond assombri / sombre : carte
+     éclaircie), mais en gris neutre (R≈G≈B, pas de dominante rouge/orange).
+     3 teintes (A = légère, B = moyenne — reprend l'ancienne piste 4 —,
+     C = soutenue), chacune combinable avec un style de bordure ci-dessous.
      ============================================================ */
-  .v4 { --bg: #e7e7e5; --surface: #ffffff; --card-border: 1.5px solid var(--ink); --card-shadow: none; }
-  [data-theme="dark"] .v4 { --bg: #121110; --surface: #2a2a2a; }
+  .gA { --bg: #eeeeee; --surface: #ffffff; }
+  [data-theme="dark"] .gA { --bg: #121110; --surface: #242424; }
+
+  .gB { --bg: #e7e7e7; --surface: #ffffff; }
+  [data-theme="dark"] .gB { --bg: #121110; --surface: #2a2a2a; }
+
+  .gC { --bg: #d6d6d6; --surface: #ffffff; }
+  [data-theme="dark"] .gC { --bg: #121110; --surface: #363636; }
+
+  /* Styles de bordure, indépendants de la teinte de gris ci-dessus : composer
+     "gA/gB/gC" + "border-ink/border-accent" sur le même .page. */
+  .border-ink { --card-border: 1.5px solid var(--ink); --card-shadow: none; }
+  .border-accent { --card-border: 2px solid var(--accent); --card-shadow: 0 1px 4px rgba(20,15,10,.14); }
+  [data-theme="dark"] .border-accent { --card-shadow: 0 2px 6px rgba(0,0,0,.6); }
+
+  .tones-grid { grid-template-columns: repeat(3, 1fr); }
+  .tone-row-label {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .3px;
+    color: var(--muted);
+    margin: 18px 0 8px;
+  }
 
   .page { background: var(--bg); }
   .card { background: var(--surface); border: var(--card-border); box-shadow: var(--card-shadow); }
@@ -157,10 +182,11 @@
 
 <h1>Proto #66 — Contraste cartes Match/Entraînement vs fond</h1>
 <p class="intro">
-  Pistes 1 et 3 gardées comme référence (rondes précédentes), piste 4 = piste 1 reprise en gris
-  neutre plutôt que beige. Bascule clair/sombre en haut à droite. Les couleurs qui ne sont pas
-  testées (<code>--accent</code>, <code>--ink</code>, <code>--present-text</code>…) restent celles
-  de <code>theme.css</code>.
+  Pistes 1 et 3 gardées comme référence (rondes précédentes) ; plus bas, les teintes de gris
+  supplémentaires. Bascule clair/sombre en haut à droite — voir aussi <code>index-sombre.html</code>
+  (même contenu, ouvert directement en thème sombre). Les couleurs qui ne sont pas testées
+  (<code>--accent</code>, <code>--ink</code>, <code>--present-text</code>…) restent celles de
+  <code>theme.css</code>.
 </p>
 
 <div class="toolbar">
@@ -231,10 +257,177 @@
     </div>
   </div>
 
+</div>
+
+<h2>Teintes de gris (round 3)</h2>
+<p class="intro">
+  3 teintes de gris neutre — A (légère) / B (moyenne, reprend le gris du round précédent) / C
+  (soutenue) —, chacune déclinée avec la bordure de la piste 1 (noire, sans ombre) puis celle de
+  la piste 3 (orange + ombre légère).
+</p>
+
+<div class="tone-row-label">Bordure noire (piste 1)</div>
+<div class="grid tones-grid">
+
   <div class="variant">
-    <div class="label">Piste 4 — Fond/carte contrastés, gris neutre</div>
-    <div class="desc">Même principe que la piste 1 (écart <code>--bg</code>/<code>--surface</code> agrandi, pas d'ombre) mais en gris neutre plutôt que beige — quasi aucune dominante rouge/orange.</div>
-    <div class="page v4">
+    <div class="label">Gris A — léger</div>
+    <div class="desc">Clair <code>#eeeeee</code> / sombre <code>#242424</code>.</div>
+    <div class="page gA border-ink">
+      <div class="card-list">
+        <div class="card">
+          <span class="club-name">HB Haguenau</span>
+          <div class="venue away"><i class="bi bi-signpost-split-fill"></i>Extérieur</div>
+          <div class="when-date"><i class="bi bi-calendar3"></i>Samedi 12 Septembre</div>
+          <div class="when-time"><i class="bi bi-clock"></i>18h30</div>
+          <div class="where"><i class="bi bi-geo-alt-fill"></i> Gymnase Haguenau</div>
+          <div class="summary-line">
+            <span class="present-text">9 présents</span>,
+            <span class="absent-text">2 absents</span>,
+            <span class="unknown-text">3 sans réponse</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="when-date"><i class="bi bi-calendar3"></i>Mardi 15 Septembre</div>
+          <div class="when-time"><i class="bi bi-clock"></i>19h00 – 20h30</div>
+          <div class="summary-line">
+            <span class="present-text">11 présents</span>,
+            <span class="absent-text">1 absent</span>,
+            <span class="unknown-text">2 sans réponse</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="variant">
+    <div class="label">Gris B — moyen</div>
+    <div class="desc">Clair <code>#e7e7e7</code> / sombre <code>#2a2a2a</code>.</div>
+    <div class="page gB border-ink">
+      <div class="card-list">
+        <div class="card">
+          <span class="club-name">HB Haguenau</span>
+          <div class="venue away"><i class="bi bi-signpost-split-fill"></i>Extérieur</div>
+          <div class="when-date"><i class="bi bi-calendar3"></i>Samedi 12 Septembre</div>
+          <div class="when-time"><i class="bi bi-clock"></i>18h30</div>
+          <div class="where"><i class="bi bi-geo-alt-fill"></i> Gymnase Haguenau</div>
+          <div class="summary-line">
+            <span class="present-text">9 présents</span>,
+            <span class="absent-text">2 absents</span>,
+            <span class="unknown-text">3 sans réponse</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="when-date"><i class="bi bi-calendar3"></i>Mardi 15 Septembre</div>
+          <div class="when-time"><i class="bi bi-clock"></i>19h00 – 20h30</div>
+          <div class="summary-line">
+            <span class="present-text">11 présents</span>,
+            <span class="absent-text">1 absent</span>,
+            <span class="unknown-text">2 sans réponse</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="variant">
+    <div class="label">Gris C — soutenu</div>
+    <div class="desc">Clair <code>#d6d6d6</code> / sombre <code>#363636</code>.</div>
+    <div class="page gC border-ink">
+      <div class="card-list">
+        <div class="card">
+          <span class="club-name">HB Haguenau</span>
+          <div class="venue away"><i class="bi bi-signpost-split-fill"></i>Extérieur</div>
+          <div class="when-date"><i class="bi bi-calendar3"></i>Samedi 12 Septembre</div>
+          <div class="when-time"><i class="bi bi-clock"></i>18h30</div>
+          <div class="where"><i class="bi bi-geo-alt-fill"></i> Gymnase Haguenau</div>
+          <div class="summary-line">
+            <span class="present-text">9 présents</span>,
+            <span class="absent-text">2 absents</span>,
+            <span class="unknown-text">3 sans réponse</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="when-date"><i class="bi bi-calendar3"></i>Mardi 15 Septembre</div>
+          <div class="when-time"><i class="bi bi-clock"></i>19h00 – 20h30</div>
+          <div class="summary-line">
+            <span class="present-text">11 présents</span>,
+            <span class="absent-text">1 absent</span>,
+            <span class="unknown-text">2 sans réponse</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="tone-row-label">Bordure orange (piste 3)</div>
+<div class="grid tones-grid">
+
+  <div class="variant">
+    <div class="label">Gris A — léger</div>
+    <div class="desc">Clair <code>#eeeeee</code> / sombre <code>#242424</code>.</div>
+    <div class="page gA border-accent">
+      <div class="card-list">
+        <div class="card">
+          <span class="club-name">HB Haguenau</span>
+          <div class="venue away"><i class="bi bi-signpost-split-fill"></i>Extérieur</div>
+          <div class="when-date"><i class="bi bi-calendar3"></i>Samedi 12 Septembre</div>
+          <div class="when-time"><i class="bi bi-clock"></i>18h30</div>
+          <div class="where"><i class="bi bi-geo-alt-fill"></i> Gymnase Haguenau</div>
+          <div class="summary-line">
+            <span class="present-text">9 présents</span>,
+            <span class="absent-text">2 absents</span>,
+            <span class="unknown-text">3 sans réponse</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="when-date"><i class="bi bi-calendar3"></i>Mardi 15 Septembre</div>
+          <div class="when-time"><i class="bi bi-clock"></i>19h00 – 20h30</div>
+          <div class="summary-line">
+            <span class="present-text">11 présents</span>,
+            <span class="absent-text">1 absent</span>,
+            <span class="unknown-text">2 sans réponse</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="variant">
+    <div class="label">Gris B — moyen</div>
+    <div class="desc">Clair <code>#e7e7e7</code> / sombre <code>#2a2a2a</code>.</div>
+    <div class="page gB border-accent">
+      <div class="card-list">
+        <div class="card">
+          <span class="club-name">HB Haguenau</span>
+          <div class="venue away"><i class="bi bi-signpost-split-fill"></i>Extérieur</div>
+          <div class="when-date"><i class="bi bi-calendar3"></i>Samedi 12 Septembre</div>
+          <div class="when-time"><i class="bi bi-clock"></i>18h30</div>
+          <div class="where"><i class="bi bi-geo-alt-fill"></i> Gymnase Haguenau</div>
+          <div class="summary-line">
+            <span class="present-text">9 présents</span>,
+            <span class="absent-text">2 absents</span>,
+            <span class="unknown-text">3 sans réponse</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="when-date"><i class="bi bi-calendar3"></i>Mardi 15 Septembre</div>
+          <div class="when-time"><i class="bi bi-clock"></i>19h00 – 20h30</div>
+          <div class="summary-line">
+            <span class="present-text">11 présents</span>,
+            <span class="absent-text">1 absent</span>,
+            <span class="unknown-text">2 sans réponse</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="variant">
+    <div class="label">Gris C — soutenu</div>
+    <div class="desc">Clair <code>#d6d6d6</code> / sombre <code>#363636</code>.</div>
+    <div class="page gC border-accent">
       <div class="card-list">
         <div class="card">
           <span class="club-name">HB Haguenau</span>
