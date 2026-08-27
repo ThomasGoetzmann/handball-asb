@@ -2,6 +2,7 @@ using HandballAsb.Web;
 using HandballAsb.Web.Auth;
 using HandballAsb.Web.Invitations;
 using HandballAsb.Web.Matches;
+using HandballAsb.Web.Profile;
 using HandballAsb.Web.Theme;
 using HandballAsb.Web.Trainings;
 using Microsoft.AspNetCore.Components.Web;
@@ -44,6 +45,7 @@ builder.Services.AddScoped<TrainingService>();
 builder.Services.AddScoped<MatchService>();
 builder.Services.AddScoped<InvitationService>();
 builder.Services.AddScoped<InvitationLinkClient>();
+builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped(sp =>
 {
     // IJSInProcessRuntime : synchrone, Blazor WebAssembly uniquement — voir MatchHorizonPreferenceStore.

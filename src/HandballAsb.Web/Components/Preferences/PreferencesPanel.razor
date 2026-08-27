@@ -1,0 +1,62 @@
+@using HandballAsb.Web.Matches
+@using HandballAsb.Web.Theme
+
+<div class="panel-header">
+    <button type="button" class="back" @onclick="() => OnClose.InvokeAsync()">← Retour</button>
+    <b>Préférences</b>
+    <span></span>
+</div>
+
+<div class="preferences-panel">
+    <span class="settings-section-title">Horizon des Matchs</span>
+    <div class="preferences-options">
+        @foreach (var horizon in HorizonOptions)
+        {
+            <button type="button" class="@(CurrentHorizon == horizon.Value ? "active" : "")"
+                    @onclick="() => OnHorizonChanged.InvokeAsync(horizon.Value)">
+                @(CurrentHorizon == horizon.Value ? "✓ " : "")@horizon.Label
+            </button>
+        }
+    </div>
+
+    <span class="settings-section-title">Thème</span>
+    <div class="preferences-options">
+        @foreach (var theme in ThemeOptions)
+        {
+            <button type="button" class="@(CurrentTheme == theme.Value ? "active" : "")"
+                    @onclick="() => OnThemeChanged.InvokeAsync(theme.Value)">
+                @(CurrentTheme == theme.Value ? "✓ " : "")@theme.Label
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public MatchDisplayHorizon CurrentHorizon { get; set; }
+
+    [Parameter, EditorRequired]
+    public ThemePreference CurrentTheme { get; set; }
+
+    [Parameter]
+    public EventCallback<MatchDisplayHorizon> OnHorizonChanged { get; set; }
+
+    [Parameter]
+    public EventCallback<ThemePreference> OnThemeChanged { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private static readonly (MatchDisplayHorizon Value, string Label)[] HorizonOptions =
+    [
+        (MatchDisplayHorizon.OneMonth, "1 mois"),
+        (MatchDisplayHorizon.ThreeMonths, "3 mois"),
+        (MatchDisplayHorizon.WholeSeason, "Toute la saison"),
+    ];
+
+    private static readonly (ThemePreference Value, string Label)[] ThemeOptions =
+    [
+        (ThemePreference.Light, "Clair"),
+        (ThemePreference.Dark, "Sombre"),
+    ];
+}
