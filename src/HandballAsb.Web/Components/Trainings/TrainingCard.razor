@@ -4,10 +4,10 @@
 <div class="card @(Occurrence.Cancelled ? "muted" : "")">
     @if (!Occurrence.Cancelled)
     {
-        <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-chevron-down" : "bi-chevron-right")"></i></button>
+        <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>
         @if (IsCoachOrAdmin)
         {
-            <button type="button" class="quick-cancel" disabled="@_sending" @onclick="QuickCancelAsync" title="Annuler cet Entraînement"><i class="bi bi-x-lg"></i></button>
+            <button type="button" class="quick-cancel icon-x" disabled="@_sending" @onclick="QuickCancelAsync" title="Annuler cet Entraînement"><i class="bi bi-x-lg"></i></button>
         }
     }
     <div class="when-date"><i class="bi bi-calendar3"></i>@FormatDate()</div>
@@ -79,8 +79,8 @@
                     <strong class="@(Occurrence.MyResponse == "present" ? "present-text" : "absent-text")">
                         @(Occurrence.MyResponse == "present" ? "Présent" : "Absent")
                     </strong>
-                    <button type="button" @onclick="() => _editing = true" title="Modifier ma réponse"><i class="bi bi-pencil"></i></button>
-                    <button type="button" @onclick="CancelResponseAsync" title="Annuler ma réponse"><i class="bi bi-x-lg"></i></button>
+                    <button type="button" @onclick="() => _editing = true" title="Modifier ma réponse"><i class="bi bi-pencil-fill"></i></button>
+                    <button type="button" class="icon-x" @onclick="CancelResponseAsync" title="Annuler ma réponse"><i class="bi bi-x-lg"></i></button>
                 </div>
             }
         }
