@@ -21,7 +21,8 @@ Identité du club mesurée sur les visuels de référence : orange vif (~`#ED5A0
 - Pastille de compétition (SM1/SM2)
 - Icône Domicile/Extérieur, **uniquement** quand le Match est à l'extérieur (déplacement) — l'icône Domicile reste en `--ink`
 - Icône + liseré de l'onglet actif (tab-bar Entraînement/Match)
-- Liseré de l'en-tête de l'app, boutons d'action primaires (ex. connexion)
+- Boutons d'action primaires (ex. connexion)
+- Bouton ← Retour d'un panneau plein écran (Inviter, Annuler des Entraînements)
 
 **Non-usages** : jamais pour "Présent"/"Absent" (restent vert/rouge sémantiques), ni pour le libellé "Domicile"/"Extérieur" lui-même (reste `--ink` en gras — seule son icône change de couleur).
 
@@ -63,12 +64,13 @@ Méthode utilisée pour dériver les 5 nuances "Olivier" à "Menthe" : même sat
 
 | Usage | Avant | Après |
 |---|---|---|
-| Réglages | `⚙` | `bi-gear` |
+| Réglages | `⚙` | `bi-gear-fill` |
 | Modifier une réponse | `✏️` | `bi-pencil` |
 | Annuler une réponse | `✕` | `bi-x-lg` |
 | Lieu | `📍` | `bi-geo-alt-fill` |
-| Déplier une carte | `›` | `bi-chevron-right` |
-| Replier une carte | `v` | `bi-chevron-down` |
+| Déplier une carte | `v` | `bi-caret-down-fill` |
+| Replier une carte | `^` | `bi-caret-up-fill` |
+| Se déconnecter | — | `bi-box-arrow-right` |
 | Onglet Entraînement | — | `bi-stopwatch` |
 | Onglet Match | — | `bi-trophy` |
 | Date | — | `bi-calendar3` |
