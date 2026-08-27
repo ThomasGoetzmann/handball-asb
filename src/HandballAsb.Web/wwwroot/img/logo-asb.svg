@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Logo A.S.B (en-tête) — losange noir/blanc, texte "A.S.B" en contour (variante B retenue sur
+  l'issue #62 après prototype ; voir la branche prototype/issue-62-losange-svg pour le détail des
+  variantes écartées). Remplace la reproduction en CSS pur (clip-path + mix-blend-mode) utilisée
+  jusqu'ici dans app.css/.logo-mark (issue #55/#58) — géométrie identique (outline blanc plein →
+  ring noir → face blanche coupée par un triangle noir sur le coin haut-gauche), simplement
+  redessinée en SVG. Couleurs fixes (identité visuelle du logo), indépendantes du thème
+  clair/sombre de l'app.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 84 44" role="img" aria-label="A.S.B">
+  <polygon points="42,0 84,22 42,44 0,22" fill="#fff" />
+  <polygon points="42,4 80,22 42,40 4,22" fill="#000" />
+  <clipPath id="face-clip">
+    <polygon points="42,8 76,22 42,36 8,22" />
+  </clipPath>
+  <g clip-path="url(#face-clip)">
+    <polygon points="42,8 76,22 42,36 8,22" fill="#fff" />
+    <polygon points="8,8 76,8 8,36" fill="#000" />
+  </g>
+  <text x="42" y="22" text-anchor="middle" dominant-baseline="central" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round" paint-order="stroke">A.S.B</text>
+</svg>

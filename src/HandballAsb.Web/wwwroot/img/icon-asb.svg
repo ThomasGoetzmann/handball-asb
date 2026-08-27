@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Source de l'icône PWA "plein cadre" (favicon, icône générique — purpose "any" dans
+  manifest.webmanifest). Même losange que le logo de l'en-tête (logo-asb.svg), en conservant ses
+  vraies proportions allongées (~21:11, pas un diamant carré — voir issue #62) : recentré dans le
+  canevas carré 100x100 imposé par le format d'icône, avec des coins transparents (pas de fond).
+  Régénérer les PNG après modification :
+    rsvg-convert -w 192 -h 192 icon-asb.svg -o icon-192.png
+    rsvg-convert -w 512 -h 512 icon-asb.svg -o icon-512.png
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="A.S.B">
+  <polygon points="50,26 96,50 50,74 4,50" fill="#fff" />
+  <polygon points="50,30 92,50 50,70 8,50" fill="#000" />
+  <clipPath id="face-clip">
+    <polygon points="50,34 88,50 50,66 12,50" />
+  </clipPath>
+  <g clip-path="url(#face-clip)">
+    <polygon points="50,34 88,50 50,66 12,50" fill="#fff" />
+    <polygon points="12,34 88,34 12,66" fill="#000" />
+  </g>
+  <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#fff" stroke="#000" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke">A.S.B</text>
+</svg>
