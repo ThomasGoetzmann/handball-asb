@@ -10,7 +10,9 @@ body {
    avec repli sur la police système tant que la police custom n'est pas chargée. */
 .login h1,
 .section-heading,
-.panel-header b {
+.panel-header b,
+.brand-title,
+.logo-mark .label {
     font-family: 'Chivo', -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     font-weight: 900;
     text-transform: uppercase;
@@ -106,13 +108,94 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    gap: 8px;
     padding-bottom: 10px;
-    /* Liseré en --accent (en-tête de l'app, docs/charte-graphique.md) plutôt que --line. */
-    border-bottom: 2px solid var(--accent);
-    margin-bottom: 10px;
+}
+
+.brand-inline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.brand-title {
+    font-size: 13px;
+    letter-spacing: .3px;
+    color: var(--ink);
+}
+
+.user-name {
+    display: flex;
+    align-items: center;
+    gap: 4px;
     font-size: 13px;
     color: var(--muted);
+}
+
+/* Filet qui clôt l'en-tête (issue #55) : ligne noire pleine et épaisse, remplace l'ancien
+   liseré --accent de .topline (rejeté au round 2, jugé pas assez marqué). */
+.header-divider {
+    height: 4px;
+    background: var(--ink);
+    margin: 0 0 10px;
+}
+
+/* Marque du club : losange "A.S.B" (issue #55), reproduit en CSS pur à partir du vrai logo
+   (à remplacer par un asset SVG/PNG si l'occasion se présente). Empilement du fond au dessus :
+   .outline (losange blanc plein, pleine taille) -> .ring (losange noir, en retrait de 2px, sert
+   de liseré) -> .face (losange blanc, en retrait de 4px, clippe aussi ses enfants) -> .half
+   (triangle noir sur le coin haut-gauche de .face) -> .label ("A.S.B", mix-blend-mode:difference
+   pour rester lisible sur les deux fonds). .outline fait ressortir le losange noir en thème
+   sombre (sinon absorbé par --bg) — sans lui, .ring se fondrait dans le fond sombre de l'app.
+   "1935" omis, pas la place à cette taille compacte. Couleurs fixes (identité visuelle du logo),
+   pas de tokens de thème ici. */
+.logo-mark {
+    position: relative;
+    width: 42px;
+    height: 22px;
+    flex-shrink: 0;
+}
+
+.logo-mark .outline,
+.logo-mark .ring,
+.logo-mark .face {
+    position: absolute;
+    clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+}
+
+.logo-mark .outline {
+    inset: 0;
+    background: #fff;
+}
+
+.logo-mark .ring {
+    inset: 2px;
+    background: #000;
+}
+
+.logo-mark .face {
+    inset: 4px;
+    background: #fff;
+}
+
+.logo-mark .half {
+    position: absolute;
+    inset: 0;
+    background: #000;
+    clip-path: polygon(0% 0%, 100% 0%, 0% 100%);
+}
+
+.logo-mark .label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 7px;
+    letter-spacing: .3px;
+    color: #fff;
+    mix-blend-mode: difference;
+    white-space: nowrap;
 }
 
 .app-shell .empty {
@@ -364,6 +447,13 @@ body {
     color: var(--ink);
 }
 
+/* bi-x-lg n'a pas de variante pleine dans Bootstrap Icons (contrairement à bi-pencil-fill) :
+   même "faux gras" par double-trait que .signout-button, partagé par Annuler ma réponse
+   (.responded-row) et Annuler cet Entraînement (.quick-cancel). */
+.icon-x i {
+    text-shadow: 0.5px 0 currentColor, -0.5px 0 currentColor;
+}
+
 /* Icône ⚙ (spec §7.1) et son menu déroulant — voir prototype issue #6, .settings-menu. */
 .topline-right {
     display: flex;
@@ -375,7 +465,10 @@ body {
     position: relative;
 }
 
-.gear-button {
+/* Préférences (⚙) et Se déconnecter (issue #55) : même fond/bordure/taille, pour se lire comme
+   une vraie paire plutôt qu'un bouton "chrome" isolé. */
+.gear-button,
+.signout-button {
     border: 1px solid var(--line);
     border-radius: var(--radius);
     width: 26px;
@@ -383,7 +476,16 @@ body {
     background: var(--surface);
     cursor: pointer;
     font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     color: var(--ink);
+}
+
+/* bi-gear a un vrai équivalent plein (bi-gear-fill) mais bi-box-arrow-right n'en a pas dans
+   Bootstrap Icons : "faux gras" par double-trait, à confirmer visuellement une fois en place. */
+.signout-button i {
+    text-shadow: 0.5px 0 currentColor, -0.5px 0 currentColor;
 }
 
 .settings-menu {
@@ -441,8 +543,9 @@ body {
     border: none;
     background: transparent;
     font-size: 14px;
+    font-weight: 700;
     cursor: pointer;
-    color: var(--ink);
+    color: var(--accent);
 }
 
 /* Annulation d'Entraînement (#21), réservée Entraîneur/Admin. */
