@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <!--
   PROTOTYPE JETABLE — issue #66 (Contraste : cartes Match/Entraînement vs fond).
-  Compare 4 pistes de contraste sur les vraies cartes (couleurs reprises de theme.css/app.css),
+  Compare des pistes de contraste sur les vraies cartes (couleurs reprises de theme.css/app.css),
   en clair et en sombre. Ouvrir ce fichier directement dans un navigateur, aucune installation.
+  Round 2 : pistes 1 et 3 gardées comme référence, piste 4 = piste 1 en gris neutre (moins de
+  rouge/orange que la teinte beige initiale).
   Ne pas fusionner sur main : ce fichier vit uniquement sur la branche
   prototype/issue-66-contraste-cartes (voir docs/charte-graphique.md pour la convention).
 -->
@@ -125,30 +127,27 @@
   .unknown-text { color: var(--unknown-text); }
 
   /* ============================================================
-     PISTE 0 — ACTUEL (référence, aucun changement) : theme.css tel quel.
-     ============================================================ */
-  .v0 { --bg: #faf8f6; --surface: #ffffff; --card-border: 1.5px solid var(--ink); --card-shadow: none; }
-  [data-theme="dark"] .v0 { --bg: #121110; --surface: #1c1a18; }
-
-  /* ============================================================
      PISTE 1 — Écart fond/carte agrandi (couleur uniquement, pas d'ombre).
      Clair : fond assombri (la carte reste blanc pur). Sombre : carte éclaircie
      (le fond reste quasi noir) — dans les deux cas l'écart --bg/--surface grandit.
+     Teinte beige/chaude (rejetée au 1er passage) — gardée comme référence.
      ============================================================ */
   .v1 { --bg: #ece3d6; --surface: #ffffff; --card-border: 1.5px solid var(--ink); --card-shadow: none; }
   [data-theme="dark"] .v1 { --bg: #121110; --surface: #2b2723; }
-
-  /* ============================================================
-     PISTE 2 — Carte teintée + ombre portée légère (fond de page inchangé).
-     ============================================================ */
-  .v2 { --bg: #faf8f6; --surface: #f3ede3; --card-border: 1px solid var(--line); --card-shadow: 0 1px 3px rgba(20,15,10,.12), 0 1px 2px rgba(20,15,10,.06); }
-  [data-theme="dark"] .v2 { --bg: #121110; --surface: #24211d; --card-shadow: 0 2px 6px rgba(0,0,0,.55); }
 
   /* ============================================================
      PISTE 3 — Bordure accent + ombre (couleurs de fond/carte inchangées).
      ============================================================ */
   .v3 { --bg: #faf8f6; --surface: #ffffff; --card-border: 2px solid var(--accent); --card-shadow: 0 1px 4px rgba(20,15,10,.14); }
   [data-theme="dark"] .v3 { --bg: #121110; --surface: #1c1a18; --card-shadow: 0 2px 6px rgba(0,0,0,.6); }
+
+  /* ============================================================
+     PISTE 4 — Même principe que la piste 1 (écart fond/carte agrandi, pas
+     d'ombre) mais en gris neutre plutôt que beige : quasiment aucune
+     dominante rouge/orange (R≈G≈B), au lieu d'un gris tirant vers le chaud.
+     ============================================================ */
+  .v4 { --bg: #e7e7e5; --surface: #ffffff; --card-border: 1.5px solid var(--ink); --card-shadow: none; }
+  [data-theme="dark"] .v4 { --bg: #121110; --surface: #2a2a2a; }
 
   .page { background: var(--bg); }
   .card { background: var(--surface); border: var(--card-border); box-shadow: var(--card-shadow); }
@@ -158,9 +157,10 @@
 
 <h1>Proto #66 — Contraste cartes Match/Entraînement vs fond</h1>
 <p class="intro">
-  4 pistes, appliquées aux vraies cartes. Bascule clair/sombre en haut à droite. Piste 0 = état
-  actuel (référence). Les couleurs qui ne sont pas testées (<code>--accent</code>, <code>--ink</code>,
-  <code>--present-text</code>…) restent celles de <code>theme.css</code>.
+  Pistes 1 et 3 gardées comme référence (rondes précédentes), piste 4 = piste 1 reprise en gris
+  neutre plutôt que beige. Bascule clair/sombre en haut à droite. Les couleurs qui ne sont pas
+  testées (<code>--accent</code>, <code>--ink</code>, <code>--present-text</code>…) restent celles
+  de <code>theme.css</code>.
 </p>
 
 <div class="toolbar">
@@ -172,37 +172,7 @@
 <div class="grid">
 
   <div class="variant">
-    <div class="label">Piste 0 — Actuel (référence)</div>
-    <div class="desc">Aucun changement : <code>--surface</code> blanc/quasi-noir sur <code>--bg</code> à peine plus terne, bordure 1.5px --ink, pas d'ombre.</div>
-    <div class="page v0">
-      <div class="card-list">
-        <div class="card">
-          <span class="club-name">HB Haguenau</span>
-          <div class="venue away"><i class="bi bi-signpost-split-fill"></i>Extérieur</div>
-          <div class="when-date"><i class="bi bi-calendar3"></i>Samedi 12 Septembre</div>
-          <div class="when-time"><i class="bi bi-clock"></i>18h30</div>
-          <div class="where"><i class="bi bi-geo-alt-fill"></i> Gymnase Haguenau</div>
-          <div class="summary-line">
-            <span class="present-text">9 présents</span>,
-            <span class="absent-text">2 absents</span>,
-            <span class="unknown-text">3 sans réponse</span>
-          </div>
-        </div>
-        <div class="card">
-          <div class="when-date"><i class="bi bi-calendar3"></i>Mardi 15 Septembre</div>
-          <div class="when-time"><i class="bi bi-clock"></i>19h00 – 20h30</div>
-          <div class="summary-line">
-            <span class="present-text">11 présents</span>,
-            <span class="absent-text">1 absent</span>,
-            <span class="unknown-text">2 sans réponse</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="variant">
-    <div class="label">Piste 1 — Fond/carte plus contrastés</div>
+    <div class="label">Piste 1 — Fond/carte plus contrastés (référence)</div>
     <div class="desc">Écart <code>--bg</code>/<code>--surface</code> agrandi (clair : fond assombri ; sombre : carte éclaircie). Carte toujours blanche/quasi-noire, pas d'ombre.</div>
     <div class="page v1">
       <div class="card-list">
@@ -232,9 +202,9 @@
   </div>
 
   <div class="variant">
-    <div class="label">Piste 2 — Carte teintée + ombre légère</div>
-    <div class="desc">Fond de page inchangé ; carte légèrement teintée (crème/chaude) au lieu de blanc pur, + ombre portée douce pour la détacher.</div>
-    <div class="page v2">
+    <div class="label">Piste 3 — Bordure accent + ombre (référence)</div>
+    <div class="desc">Couleurs de fond/carte inchangées ; bordure 2px en <code>--accent</code> (au lieu de --ink) + légère ombre portée.</div>
+    <div class="page v3">
       <div class="card-list">
         <div class="card">
           <span class="club-name">HB Haguenau</span>
@@ -262,9 +232,9 @@
   </div>
 
   <div class="variant">
-    <div class="label">Piste 3 — Bordure accent + ombre</div>
-    <div class="desc">Couleurs de fond/carte inchangées ; bordure 2px en <code>--accent</code> (au lieu de --ink) + légère ombre portée.</div>
-    <div class="page v3">
+    <div class="label">Piste 4 — Fond/carte contrastés, gris neutre</div>
+    <div class="desc">Même principe que la piste 1 (écart <code>--bg</code>/<code>--surface</code> agrandi, pas d'ombre) mais en gris neutre plutôt que beige — quasi aucune dominante rouge/orange.</div>
+    <div class="page v4">
       <div class="card-list">
         <div class="card">
           <span class="club-name">HB Haguenau</span>
