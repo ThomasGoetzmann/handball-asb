@@ -1,5 +1,7 @@
 @using HandballAsb.Web.Components.Invitations
 @using HandballAsb.Web.Components.Matches
+@using HandballAsb.Web.Components.Preferences
+@using HandballAsb.Web.Components.Profile
 @using HandballAsb.Web.Components.Trainings
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Theme
@@ -24,8 +26,8 @@
             <span class="brand-title">ASB Handball</span>
         </span>
         <span class="topline-right">
-            <span class="user-name"><i class="bi bi-person-circle"></i>@DisplayName</span>
-            @* Icône ⚙ toujours présente (spec §7.1) : Préférences pour tout rôle,
+            <span class="user-name"><i class="bi bi-person-circle"></i>@_displayName</span>
+            @* Icône ⚙ toujours présente (spec §7.1) : Préférences et Profil pour tout rôle,
                + Annuler des Entraînements et Inviter pour l'Entraîneur/Admin. Item "Administration"
                (spec §7.1, is_admin) hors scope de #28, pas encore construit. *@
             <span class="settings-gear">
@@ -33,22 +35,8 @@
                 @if (_settingsMenuOpen)
                 {
                     <div class="settings-menu">
-                        <span class="settings-section-title">Horizon des Matchs</span>
-                        @foreach (var horizon in HorizonOptions)
-                        {
-                            <button type="button" class="@(_matchHorizon == horizon.Value ? "active" : "")"
-                                    @onclick="() => SetMatchHorizon(horizon.Value)">
-                                @(_matchHorizon == horizon.Value ? "✓ " : "")@horizon.Label
-                            </button>
-                        }
-                        <span class="settings-section-title">Thème</span>
-                        @foreach (var theme in ThemeOptions)
-                        {
-                            <button type="button" class="@(_theme == theme.Value ? "active" : "")"
-                                    @onclick="() => SetTheme(theme.Value)">
-                                @(_theme == theme.Value ? "✓ " : "")@theme.Label
-                            </button>
-                        }
+                        <button type="button" @onclick="OpenPreferencesPanel">Préférences</button>
+                        <button type="button" @onclick="OpenProfilePanel">Profil</button>
                         @if (_isCoachOrAdmin)
                         {
                             <button type="button" @onclick="OpenCancellationPanel">Annuler des Entraînements</button>
@@ -62,7 +50,17 @@
     </div>
     <div class="header-divider"></div>
 
-    @if (_cancellationPanelOpen && _teamId is { } teamId)
+    @if (_preferencesPanelOpen)
+    {
+        <PreferencesPanel CurrentHorizon="_matchHorizon" CurrentTheme="_theme"
+                           OnHorizonChanged="SetMatchHorizon" OnThemeChanged="SetTheme"
+                           OnClose="ClosePreferencesPanel" />
+    }
+    else if (_profilePanelOpen)
+    {
+        <ProfilePanel UserId="UserId" Email="@Email" OnDisplayNameChanged="HandleDisplayNameChanged" OnClose="CloseProfilePanel" />
+    }
+    else if (_cancellationPanelOpen && _teamId is { } teamId)
     {
         <TrainingCancellationForm TeamId="teamId" CurrentUserId="UserId" OnClose="CloseCancellationPanel" />
     }
@@ -96,6 +94,9 @@
     [Parameter, EditorRequired]
     public string DisplayName { get; set; } = string.Empty;
 
+    [Parameter, EditorRequired]
+    public string Email { get; set; } = string.Empty;
+
     [Parameter]
     public EventCallback OnSignOut { get; set; }
 
@@ -104,29 +105,22 @@
     private bool _isCoachOrAdmin;
     private bool _isPlayer;
     private bool _settingsMenuOpen;
+    private bool _preferencesPanelOpen;
+    private bool _profilePanelOpen;
     private bool _cancellationPanelOpen;
     private bool _invitationsPanelOpen;
     private MatchDisplayHorizon _matchHorizon;
     private ThemePreference _theme;
-
-    private static readonly (MatchDisplayHorizon Value, string Label)[] HorizonOptions =
-    [
-        (MatchDisplayHorizon.OneMonth, "1 mois"),
-        (MatchDisplayHorizon.ThreeMonths, "3 mois"),
-        (MatchDisplayHorizon.WholeSeason, "Toute la saison"),
-    ];
-
-    private static readonly (ThemePreference Value, string Label)[] ThemeOptions =
-    [
-        (ThemePreference.Light, "Clair"),
-        (ThemePreference.Dark, "Sombre"),
-    ];
+    // Copie locale de DisplayName (spec #56) : mise à jour par ProfilePanel après une modification,
+    // pour que le nom affiché dans la topline reflète le changement sans recharger la page.
+    private string _displayName = string.Empty;
 
     // Une seule Équipe en v1 (spec §1) : résolue une fois, pas de filtre à proposer (spec §7.1).
     // Les rôles sont chargés sans attendre ici (fire-and-forget + StateHasChanged),
     // pour ne pas retarder le montage de TrainingsTab, qui charge les occurrences en parallèle de son côté.
     protected override async Task OnInitializedAsync()
     {
+        _displayName = DisplayName;
         _matchHorizon = MatchHorizonPreferenceStore.Load();
         // Posé au chargement, pas seulement au changement (SetTheme) : un thème sombre déjà
         // enregistré doit s'appliquer dès l'arrivée sur l'app, pas seulement après un nouveau choix.
@@ -154,20 +148,39 @@
 
     private void ToggleSettingsMenu() => _settingsMenuOpen = !_settingsMenuOpen;
 
+    private void OpenPreferencesPanel()
+    {
+        _preferencesPanelOpen = true;
+        _settingsMenuOpen = false;
+    }
+
+    // PreferencesPanel reste ouvert après un choix (contrairement à l'ancien sous-menu ⚙) :
+    // fermeture uniquement via son bouton ← Retour.
+    private void ClosePreferencesPanel() => _preferencesPanelOpen = false;
+
+    private void OpenProfilePanel()
+    {
+        _profilePanelOpen = true;
+        _settingsMenuOpen = false;
+    }
+
+    private void CloseProfilePanel() => _profilePanelOpen = false;
+
+    // Répercute le nouveau nom d'affichage (spec #56) sur la topline, sans recharger l'app.
+    private void HandleDisplayNameChanged(string displayName) => _displayName = displayName;
+
     // @key="_matchHorizon" sur <MatchesTab> (ci-dessus) force le remontage au changement,
     // ce qui recharge les Matchs avec le nouvel horizon sans code de rafraîchissement dédié.
     private void SetMatchHorizon(MatchDisplayHorizon horizon)
     {
         _matchHorizon = horizon;
         MatchHorizonPreferenceStore.Save(horizon);
-        _settingsMenuOpen = false;
     }
 
     private void SetTheme(ThemePreference theme)
     {
         _theme = theme;
         ThemePreferenceStore.Save(theme);
-        _settingsMenuOpen = false;
     }
 
     private void OpenCancellationPanel()

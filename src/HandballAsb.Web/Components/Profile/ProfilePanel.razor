@@ -1,0 +1,138 @@
+@using HandballAsb.Web.Profile
+@inject ProfileService ProfileService
+
+<div class="panel-header">
+    <button type="button" class="back" @onclick="() => OnClose.InvokeAsync()">← Retour</button>
+    <b>Profil</b>
+    <span></span>
+</div>
+
+<div class="profile-panel">
+    @if (_error is not null)
+    {
+        <p class="error">@_error</p>
+    }
+
+    <label>
+        Nom d'affichage
+        <input type="text" @bind="_displayName" @bind:event="oninput" required maxlength="50" />
+    </label>
+    <button type="button" disabled="@_saving" @onclick="SaveDisplayNameAsync">Enregistrer</button>
+
+    <label class="profile-readonly">
+        Email
+        <span>@Email</span>
+    </label>
+
+    @if (_isAdmin)
+    {
+        <span class="admin-badge">Admin</span>
+    }
+
+    <span class="settings-section-title">Adhésions actives</span>
+    @if (_memberships.Count == 0)
+    {
+        <p class="empty">Aucune Adhésion active.</p>
+    }
+    else
+    {
+        <table class="memberships-table">
+            <thead>
+                <tr>
+                    <th>Équipe</th>
+                    <th>Joueur</th>
+                    <th>Entraîneur</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var membership in _memberships)
+                {
+                    <tr>
+                        <td>@membership.TeamName</td>
+                        <td>
+                            @if (membership.IsPlayer)
+                            {
+                                <i class="bi bi-check-lg role-held"></i>
+                            }
+                            else
+                            {
+                                <i class="bi bi-x-lg role-missing"></i>
+                            }
+                        </td>
+                        <td>
+                            @if (membership.IsCoach)
+                            {
+                                <i class="bi bi-check-lg role-held"></i>
+                            }
+                            else
+                            {
+                                <i class="bi bi-x-lg role-missing"></i>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid UserId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Email { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> OnDisplayNameChanged { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private string _displayName = string.Empty;
+    private bool _isAdmin;
+    private IReadOnlyList<ProfileMembershipRow> _memberships = [];
+    private bool _saving;
+    private string? _error;
+
+    // En parallèle plutôt qu'en séquence : deux requêtes indépendantes (même choix que
+    // AppShell.LoadRolesAsync).
+    protected override async Task OnInitializedAsync()
+    {
+        var userTask = ProfileService.LoadOwnUserAsync(UserId);
+        var membershipsTask = ProfileService.LoadActiveMembershipsAsync(UserId);
+        await Task.WhenAll(userTask, membershipsTask);
+
+        _displayName = userTask.Result.DisplayName;
+        _isAdmin = userTask.Result.IsAdmin;
+        _memberships = membershipsTask.Result;
+    }
+
+    private async Task SaveDisplayNameAsync()
+    {
+        _error = null;
+        _saving = true;
+        try
+        {
+            await ProfileService.UpdateDisplayNameAsync(UserId, _displayName);
+            _displayName = _displayName.Trim();
+            await OnDisplayNameChanged.InvokeAsync(_displayName);
+        }
+        catch (ArgumentException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (DisplayNameAlreadyTakenException)
+        {
+            _error = "Ce nom d'affichage est déjà pris.";
+        }
+        catch (Exception)
+        {
+            _error = "Impossible d'enregistrer le nom d'affichage.";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

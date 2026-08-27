@@ -501,7 +501,10 @@ body {
     overflow: hidden;
 }
 
-.settings-menu button {
+/* Boutons de choix : entrées du sous-menu ⚙ (Préférences/Profil, Annuler des Entraînements,
+   Inviter) et, même apparence, options horizon/thème listées dans PreferencesPanel (issue #60). */
+.settings-menu button,
+.preferences-options button {
     display: block;
     width: 100%;
     text-align: left;
@@ -513,11 +516,13 @@ body {
     cursor: pointer;
 }
 
-.settings-menu button:hover {
+.settings-menu button:hover,
+.preferences-options button:hover {
     background: var(--bg);
 }
 
-.settings-menu button.active {
+.settings-menu button.active,
+.preferences-options button.active {
     font-weight: 600;
 }
 
@@ -528,6 +533,16 @@ body {
     font-size: 11px;
     text-transform: uppercase;
     color: var(--muted);
+}
+
+/* Page Préférences (issue #60, remplace les contrôles horizon/thème auparavant inline dans
+   .settings-menu) : chaque groupe d'options a le même cadre que .settings-menu, mais posé en flux
+   plutôt qu'en popover. */
+.preferences-options {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 14px;
 }
 
 /* En-tête d'un panneau plein écran (ex. Annuler des Entraînements) — reprend .prefs-row du
@@ -639,6 +654,86 @@ body {
 
 .invitation-row button.revoke {
     color: var(--absent-text);
+}
+
+/* Profil (issue #60) : nom d'affichage self-service, même structure de formulaire que
+   .cancellation-form, plus email en lecture seule, badge Admin et tableau des Adhésions actives. */
+.profile-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.profile-panel label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.profile-panel input {
+    padding: 8px;
+    font-size: 14px;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+}
+
+.profile-panel > button {
+    padding: 8px 0;
+    border-radius: var(--radius);
+    border: 1px solid var(--ink);
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Email : même position qu'un champ de formulaire, mais texte simple (jamais modifiable, spec #56). */
+.profile-readonly span {
+    padding: 8px 0;
+    font-size: 14px;
+    color: var(--ink);
+}
+
+.admin-badge {
+    align-self: flex-start;
+    padding: 3px 10px;
+    border-radius: var(--radius);
+    border: 1px solid var(--muted);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+/* Première utilisation d'un <table> dans l'app (spec #56) : pas de convention existante à reprendre
+   au-delà des tokens de thème. */
+.memberships-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.memberships-table th,
+.memberships-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+}
+
+.memberships-table th:not(:first-child),
+.memberships-table td:not(:first-child) {
+    text-align: center;
+}
+
+.memberships-table .role-held {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.memberships-table .role-missing {
+    color: var(--muted);
 }
 
 /* Croix d'annulation rapide sur une carte non annulée, à côté du chevron. */
