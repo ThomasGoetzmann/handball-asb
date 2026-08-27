@@ -12,24 +12,20 @@
      * (voir src/HandballAsb.Web/wwwroot/css/app.css, .logo-mark et alentours, issue #55/#58).
      * Le point dur : le texte "A.S.B" utilise mix-blend-mode:difference en CSS pour rester
      * lisible sur les deux fonds (noir/blanc) — cet effet n'existe pas dans un SVG/PNG statique
-     * exporté pour une icône PWA. Round 1 : 3 traitements du texte, radicalement différents,
-     * appliqués à la même géométrie de losange (fond noir plein, triangle noir coin haut-gauche
-     * / blanc coin bas-droit) :
-     *   A. Fidèle    — texte dédoublé et découpé exactement sur la diagonale (blanc sur la
-     *                  moitié noire, noir sur la moitié blanche) : reproduit à l'identique
-     *                  l'effet mix-blend-mode actuel, mais dépend d'un alignement précis —
-     *                  risque de mal vieillir à très petite taille (favicon 16px).
-     *   B. Contour   — texte blanc à contour noir, ne dépend d'aucun découpage : reste lisible
-     *                  n'importe où, y compris si la position du texte bouge plus tard.
-     *   C. Décalé    — texte entièrement replié sur la moitié blanche (une seule couleur,
-     *                  aucun découpage) : perd le texte "à cheval" sur les deux moitiés, mais
-     *                  la variante la plus simple et la plus robuste à petite taille.
-     * Chaque variante est montrée dans 3 contextes : l'en-tête réel (fond clair + fond sombre),
-     * l'icône PWA "plein cadre" (favicon/icône générique, coins transparents), et l'icône PWA
-     * "maskable" (fond carré plein, contenu resserré dans la zone de sécurité Android — guides
-     * en pointillés, pas exportés). Géométrie commune (outline/ring/face/moitié) définie une
-     * seule fois par contexte dans le bloc <defs> ci-dessous et réutilisée via <use> : seul le
-     * texte change d'une variante à l'autre.
+     * exporté pour une icône PWA.
+     *
+     * Round 1 : 3 traitements du texte, radicalement différents, sur la même géométrie de
+     * losange (fond noir plein, triangle noir coin haut-gauche / blanc coin bas-droit) : A
+     * fidèle (texte dédoublé, découpé sur la diagonale), B contour (texte + liseré, aucun
+     * découpage), C décalé (texte replié sur la moitié blanche). L'icône PWA (carrée par
+     * contrainte de plateforme) utilisait un losange redessiné en diamant régulier (= un carré
+     * tourné à 45°) plutôt que le rhombus allongé du vrai logo/en-tête.
+     * Round 2 (ici) — retours de Thomas : variante C abandonnée (ne garder que A et B). Le
+     * "diamant régulier" de l'icône rejeté : ce n'est qu'un carré tourné, pas un vrai losange —
+     * la géométrie de l'icône reprend maintenant les mêmes proportions que le rhombus de
+     * l'en-tête (mesurées sur le vrai logo), simplement recentrées dans le canevas carré exigé
+     * par le format d'icône PWA (192×192/512×512) avec du remplissage transparent (icône plein
+     * cadre) ou noir plein (icône maskable) de part et d'autre.
      */
 
     :root {
@@ -173,7 +169,7 @@
     }
     .guide-legend .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
 
-    /* --- Barre de bascule flottante (variantes A/B/C), même mécanique que prototypes/issue-55 --- */
+    /* --- Barre de bascule flottante (variantes A/B), même mécanique que prototypes/issue-55 --- */
     .switcher {
         position: fixed;
         left: 50%;
@@ -206,17 +202,16 @@
 
     [data-variant] .variant-only { display: none; }
     .variant-a .variant-only-a,
-    .variant-b .variant-only-b,
-    .variant-c .variant-only-c { display: inline; }
+    .variant-b .variant-only-b { display: inline; }
 </style>
 </head>
 <body class="variant-a" id="body" data-variant>
 
 <h1 class="brand-font">Logo A.S.B en SVG — issue #62</h1>
 <p class="question">
-    Trois traitements du texte "A.S.B" sur le losange noir/blanc (voir le commentaire en tête du
-    fichier). Bascule entre variantes avec la barre en bas ou les flèches ← →.
-    Réutilise la géométrie et les tokens réels de l'app — rien ici n'est câblé dans le vrai code.
+    Round 2 : variante C abandonnée, il ne reste que A et B. L'icône PWA reprend maintenant les
+    proportions du vrai losange (celles de l'en-tête) au lieu d'un diamant carré. Bascule entre
+    variantes avec la barre en bas ou les flèches ← →.
 </p>
 
 <!-- Géométrie partagée : définie une fois par contexte (en-tête / icône), réutilisée via <use>
@@ -231,15 +226,16 @@
     <clipPath id="hdr-tri-ul"><polygon points="8,8 76,8 8,36" /></clipPath>
     <clipPath id="hdr-tri-lr"><polygon points="76,8 76,36 8,36" /></clipPath>
 
-    <!-- Icône PWA : viewBox 100x100, losange carré (contrairement au rhombus allongé de
-         l'en-tête) — une icône d'app doit rester carrée, le vrai losange du club est ici
-         redessiné en diamant régulier plutôt qu'étiré. -->
-    <polygon id="icon-outline" points="50,0 100,50 50,100 0,50" />
-    <polygon id="icon-ring" points="50,5 95,50 50,95 5,50" />
-    <polygon id="icon-face" points="50,10 90,50 50,90 10,50" />
+    <!-- Icône PWA : viewBox 100x100 (contrainte de format carré), mais le losange dessiné dedans
+         reprend les mêmes proportions que le rhombus de l'en-tête (~21:11, mesurées sur le vrai
+         logo) au lieu d'un diamant carré — recentré dans le canevas, avec du remplissage
+         transparent (plein cadre) ou noir plein (maskable) au-dessus/en-dessous. -->
+    <polygon id="icon-outline" points="50,26 96,50 50,74 4,50" />
+    <polygon id="icon-ring" points="50,30 92,50 50,70 8,50" />
+    <polygon id="icon-face" points="50,34 88,50 50,66 12,50" />
     <clipPath id="icon-face-clip"><use href="#icon-face" /></clipPath>
-    <clipPath id="icon-tri-ul"><polygon points="10,10 90,10 10,90" /></clipPath>
-    <clipPath id="icon-tri-lr"><polygon points="90,10 90,90 10,90" /></clipPath>
+    <clipPath id="icon-tri-ul"><polygon points="12,34 88,34 12,66" /></clipPath>
+    <clipPath id="icon-tri-lr"><polygon points="88,34 88,66 12,66" /></clipPath>
   </defs>
 </svg>
 
@@ -263,8 +259,6 @@
                 </g>
                 <!-- Variante B : texte à contour, aucun découpage -->
                 <text class="variant-only variant-only-b" x="42" y="22" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#fff" stroke="#000" stroke-width="1.5" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
-                <!-- Variante C : texte replié sur la moitié blanche -->
-                <text class="variant-only variant-only-c" x="50" y="30" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#000">A.S.B</text>
             </svg>
             <span class="brand-title brand-font">ASB HANDBALL</span>
         </div>
@@ -285,7 +279,6 @@
                     <text x="42" y="22" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000" clip-path="url(#hdr-tri-lr)">A.S.B</text>
                 </g>
                 <text class="variant-only variant-only-b" x="42" y="22" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#fff" stroke="#000" stroke-width="1.5" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
-                <text class="variant-only variant-only-c" x="50" y="30" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#000">A.S.B</text>
             </svg>
             <span class="brand-title brand-font" style="color:#fbf9f6">ASB HANDBALL</span>
         </div>
@@ -295,7 +288,7 @@
 
 <section>
     <h2>2. Icône PWA — plein cadre (favicon / icône générique)</h2>
-    <p class="legend">Coins transparents en dehors du losange (damier = zone transparente) : pas de zone de sécurité ici, l'icône bord-à-bord. Trois tailles pour juger la lisibilité du texte quand ça rétrécit.</p>
+    <p class="legend">Le losange garde les proportions du vrai logo (allongé, pas un diamant carré), centré dans le canevas carré imposé par le format d'icône — coins transparents (damier = zone transparente) au-dessus/en-dessous. Trois tailles pour juger la lisibilité du texte quand ça rétrécit.</p>
     <div class="icon-row">
         <div class="icon-cell">
             <span class="checkerboard"><svg class="icon-svg" width="128" height="128" viewBox="0 0 100 100">
@@ -303,14 +296,13 @@
                 <use href="#icon-ring" fill="#000" />
                 <g clip-path="url(#icon-face-clip)">
                     <use href="#icon-face" fill="#fff" />
-                    <polygon points="10,10 90,10 10,90" fill="#000" />
+                    <polygon points="12,34 88,34 12,66" fill="#000" />
                 </g>
                 <g class="variant-only variant-only-a">
-                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" clip-path="url(#icon-tri-ul)">A.S.B</text>
-                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000" clip-path="url(#icon-tri-lr)">A.S.B</text>
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#fff" clip-path="url(#icon-tri-ul)">A.S.B</text>
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000" clip-path="url(#icon-tri-lr)">A.S.B</text>
                 </g>
-                <text class="variant-only variant-only-b" x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" stroke="#000" stroke-width="2" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
-                <text class="variant-only variant-only-c" x="60" y="62" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">A.S.B</text>
+                <text class="variant-only variant-only-b" x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#fff" stroke="#000" stroke-width="1.6" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
             </svg></span>
             <span class="size-label">512×512</span>
         </div>
@@ -320,14 +312,13 @@
                 <use href="#icon-ring" fill="#000" />
                 <g clip-path="url(#icon-face-clip)">
                     <use href="#icon-face" fill="#fff" />
-                    <polygon points="10,10 90,10 10,90" fill="#000" />
+                    <polygon points="12,34 88,34 12,66" fill="#000" />
                 </g>
                 <g class="variant-only variant-only-a">
-                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" clip-path="url(#icon-tri-ul)">A.S.B</text>
-                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000" clip-path="url(#icon-tri-lr)">A.S.B</text>
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#fff" clip-path="url(#icon-tri-ul)">A.S.B</text>
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000" clip-path="url(#icon-tri-lr)">A.S.B</text>
                 </g>
-                <text class="variant-only variant-only-b" x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" stroke="#000" stroke-width="2" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
-                <text class="variant-only variant-only-c" x="60" y="62" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">A.S.B</text>
+                <text class="variant-only variant-only-b" x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#fff" stroke="#000" stroke-width="1.6" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
             </svg></span>
             <span class="size-label">48×48</span>
         </div>
@@ -337,14 +328,13 @@
                 <use href="#icon-ring" fill="#000" />
                 <g clip-path="url(#icon-face-clip)">
                     <use href="#icon-face" fill="#fff" />
-                    <polygon points="10,10 90,10 10,90" fill="#000" />
+                    <polygon points="12,34 88,34 12,66" fill="#000" />
                 </g>
                 <g class="variant-only variant-only-a">
-                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" clip-path="url(#icon-tri-ul)">A.S.B</text>
-                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000" clip-path="url(#icon-tri-lr)">A.S.B</text>
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#fff" clip-path="url(#icon-tri-ul)">A.S.B</text>
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000" clip-path="url(#icon-tri-lr)">A.S.B</text>
                 </g>
-                <text class="variant-only variant-only-b" x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" stroke="#000" stroke-width="2" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
-                <text class="variant-only variant-only-c" x="60" y="62" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">A.S.B</text>
+                <text class="variant-only variant-only-b" x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#fff" stroke="#000" stroke-width="1.6" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
             </svg></span>
             <span class="size-label">24×24 (favicon)</span>
         </div>
@@ -355,25 +345,25 @@
     <h2>3. Icône PWA — maskable (Android, zone de sécurité)</h2>
     <p class="legend">
         Fond carré plein (obligatoire pour une icône maskable, le système applique son propre
-        masque par-dessus) ; le losange est resserré à 62 % et centré. Cercles en pointillés =
+        masque par-dessus) ; le losange (toujours dans ses vraies proportions allongées) est
+        resserré à 70 % et centré pour tenir dans la zone de sécurité. Cercles en pointillés =
         guides de zone de sécurité uniquement (pas exportés) :
     </p>
     <div class="mask-wrap">
         <svg class="icon-svg" width="160" height="160" viewBox="0 0 100 100">
             <rect x="0" y="0" width="100" height="100" fill="#000" />
-            <g transform="translate(50,50) scale(0.62) translate(-50,-50)">
+            <g transform="translate(50,50) scale(0.7) translate(-50,-50)">
                 <use href="#icon-outline" fill="#fff" />
                 <use href="#icon-ring" fill="#000" />
                 <g clip-path="url(#icon-face-clip)">
                     <use href="#icon-face" fill="#fff" />
-                    <polygon points="10,10 90,10 10,90" fill="#000" />
+                    <polygon points="12,34 88,34 12,66" fill="#000" />
                 </g>
                 <g class="variant-only variant-only-a">
-                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" clip-path="url(#icon-tri-ul)">A.S.B</text>
-                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000" clip-path="url(#icon-tri-lr)">A.S.B</text>
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#fff" clip-path="url(#icon-tri-ul)">A.S.B</text>
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000" clip-path="url(#icon-tri-lr)">A.S.B</text>
                 </g>
-                <text class="variant-only variant-only-b" x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" stroke="#000" stroke-width="2" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
-                <text class="variant-only variant-only-c" x="60" y="62" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">A.S.B</text>
+                <text class="variant-only variant-only-b" x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#fff" stroke="#000" stroke-width="1.6" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
             </g>
             <circle cx="50" cy="50" r="40" fill="none" stroke="#ff6a1a" stroke-width="0.8" stroke-dasharray="3 2" />
             <circle cx="50" cy="50" r="33" fill="none" stroke="#7fd0ff" stroke-width="0.8" stroke-dasharray="3 2" />
@@ -394,8 +384,7 @@
 <script>
     var VARIANTS = {
         A: "A — Fidèle (texte découpé sur la diagonale)",
-        B: "B — Contour (texte + contour, aucun découpage)",
-        C: "C — Décalé (texte replié sur la moitié blanche)"
+        B: "B — Contour (texte + contour, aucun découpage)"
     };
     var KEYS = Object.keys(VARIANTS);
 
