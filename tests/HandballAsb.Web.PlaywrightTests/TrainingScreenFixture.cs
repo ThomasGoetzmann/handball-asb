@@ -15,7 +15,9 @@ namespace HandballAsb.Web.PlaywrightTests;
 /// </summary>
 public sealed class TrainingScreenFixture : IAsyncLifetime
 {
-    private const string BaseUrl = "http://127.0.0.1:5179";
+    // Public : les tests de l'écran de connexion (état anonyme) y naviguent directement,
+    // sans passer par LoginAsync.
+    public const string BaseUrl = "http://127.0.0.1:5179";
 
     private static readonly HttpClient Http = new();
 
@@ -86,16 +88,17 @@ public sealed class TrainingScreenFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Connecte un nouvel onglet (contexte isolé, cookies/localStorage propres)
-    /// via le lien généré par l'Edge Function `generate-login-link` —
-    /// elle renvoie le lien sans vérifier la boîte mail (compromis de sécurité v1 assumé),
-    /// ce qui sert ici de point d'entrée de test sans mailbox réelle.
+    /// Connecte un nouvel onglet (contexte isolé, cookies/localStorage propres) en passant par le
+    /// vrai flux self-service de `LoginForm` (issue #53) : saisit l'email, soumet, attend la
+    /// session établie. Fonctionne sans mailbox réelle car `generate-login-link` ne vérifie pas
+    /// la boîte mail (compromis de sécurité v1 assumé).
     /// </summary>
     public async Task<IPage> LoginAsync(string email)
     {
-        var link = await GenerateLoginLinkAsync(email);
         var page = await Browser.NewPageAsync();
-        await page.GotoAsync(link);
+        await page.GotoAsync(BaseUrl);
+        await page.FillAsync("input[type=email]", email);
+        await page.ClickAsync("button[type=submit]");
         await page.WaitForSelectorAsync(".card-list, .empty", new PageWaitForSelectorOptions { Timeout = 15_000 });
         return page;
     }
@@ -141,22 +144,6 @@ public sealed class TrainingScreenFixture : IAsyncLifetime
         using var doc = JsonDocument.Parse(sessionJson);
         return doc.RootElement.GetProperty("access_token").GetString()
             ?? throw new InvalidOperationException("Session sans access_token.");
-    }
-
-    private async Task<string> GenerateLoginLinkAsync(string email)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_supabase.Url}/functions/v1/generate-login-link")
-        {
-            Content = JsonContent.Create(new { email, redirectTo = BaseUrl + "/" }),
-        };
-        request.Headers.Add("Authorization", $"Bearer {_supabase.AnonKey}");
-        request.Headers.Add("apikey", _supabase.AnonKey);
-
-        using var response = await Http.SendAsync(request);
-        response.EnsureSuccessStatusCode();
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        return body.GetProperty("action_link").GetString()
-            ?? throw new InvalidOperationException("Réponse de generate-login-link sans action_link.");
     }
 
     private void StartDevServer()

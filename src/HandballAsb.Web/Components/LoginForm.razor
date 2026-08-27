@@ -1,83 +1,64 @@
 @inject BrowserInterop BrowserInterop
 @inject LoginLinkClient LoginLinkClient
+@inject AuthSession AuthSession
 
 <div class="login">
     <h1>handball-asb</h1>
 
-    @if (_actionLink is not null)
+    <form @onsubmit="ConnectAsync" @onsubmit:preventDefault="true">
+        <input type="email" @bind="_email" @bind:event="oninput" placeholder="Ton email" required />
+        <button type="submit" disabled="@_connecting">Se connecter</button>
+    </form>
+    @if (_error is not null)
     {
-        <p>Lien généré pour <strong>@_email</strong> — copie-le et transmets-le (SMS, WhatsApp...) ou clique-le directement :</p>
-        <input type="text" readonly value="@_actionLink" />
-        <div class="link-actions">
-            <button @onclick="CopyLinkAsync">@(_copied ? "Copié !" : "Copier le lien")</button>
-            <a href="@_actionLink">Ouvrir le lien</a>
-        </div>
-        <button class="link-back" @onclick="Reset">← Générer un autre lien</button>
-    }
-    else
-    {
-        <form @onsubmit="GenerateLinkAsync" @onsubmit:preventDefault="true">
-            <input type="email" @bind="_email" @bind:event="oninput" placeholder="Email (le tien, ou celui d'un joueur)" required />
-            <button type="submit" disabled="@_sending">Générer le lien de connexion</button>
-        </form>
-        @if (_error is not null)
-        {
-            <p class="error">@_error</p>
-        }
+        <p class="error">@_error</p>
     }
 </div>
 
 @code {
+    private const string UnknownEmailError = "Cet email n'est pas encore enregistré. Demande une invitation à ton entraîneur ou à l'admin.";
+    private const string GenericError = "Une erreur est survenue. Réessaie.";
+
     private string _email = string.Empty;
-    private bool _sending;
-    private bool _copied;
-    private string? _actionLink;
+    private bool _connecting;
     private string? _error;
 
-    // Aucun envoi d'email :
-    // le lien est généré par une Edge Function (service_role, jamais exposée au navigateur),
-    // puis affiché ici, à copier soi-même.
-    // Voir LoginLinkClient et supabase/functions/generate-login-link pour le détail,
-    // et le compromis de sécurité v1 assumé (à revoir en v2).
-    private async Task GenerateLinkAsync()
+    // Aucun envoi d'email, aucun clic sur un lien : l'Edge Function generate-login-link génère
+    // un lien magique (service_role, jamais exposée au navigateur) et en extrait le hashed_token,
+    // que le client échange lui-même (VerifyTokenHash) pour établir la session en place.
+    // Voir LoginLinkClient, AuthSession.SignInWithTokenHashAsync et supabase/functions/generate-login-link,
+    // et le compromis de sécurité v1 assumé (à revoir en v2, voir #34).
+    private async Task ConnectAsync()
     {
         _error = null;
-        _copied = false;
-        _sending = true;
+        _connecting = true;
         try
         {
             var origin = await BrowserInterop.GetOriginAsync();
             var result = await LoginLinkClient.GenerateAsync(_email, origin);
 
-            if (result.ActionLink is null)
+            if (result.HashedToken is null)
             {
-                _error = result.Error;
+                // unknown_email distingue un email réellement inconnu (le seul cas où demander
+                // une Invitation est la bonne réponse) d'un échec technique de génération.
+                _error = result.UnknownEmail ? UnknownEmailError : GenericError;
                 return;
             }
 
-            _actionLink = result.ActionLink;
+            try
+            {
+                await AuthSession.SignInWithTokenHashAsync(result.HashedToken);
+            }
+            catch (Exception)
+            {
+                // Réseau, lien déjà consommé, ou expiré (1h) — distinct d'un email inconnu :
+                // le lien a bien été généré, seul l'échange a échoué.
+                _error = GenericError;
+            }
         }
         finally
         {
-            _sending = false;
+            _connecting = false;
         }
-    }
-
-    private async Task CopyLinkAsync()
-    {
-        if (_actionLink is null)
-        {
-            return;
-        }
-
-        await BrowserInterop.CopyToClipboardAsync(_actionLink);
-        _copied = true;
-    }
-
-    private void Reset()
-    {
-        _actionLink = null;
-        _copied = false;
-        _error = null;
     }
 }
