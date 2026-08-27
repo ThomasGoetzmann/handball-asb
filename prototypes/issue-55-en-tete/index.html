@@ -63,7 +63,11 @@
         gap: 10px;
     }
 
-    .gear-button {
+    /* Boutons Préférences (⚙) et Se déconnecter : même fond/bordure/taille (retour Thomas), pour
+       se lire comme une paire d'icônes équivalentes plutôt qu'un bouton "chrome" + un lien texte.
+       Icône de déconnexion en --accent (orange) pour se détacher un peu du gris de ⚙. */
+    .gear-button,
+    .link-back {
         border: 1px solid var(--line);
         border-radius: var(--radius);
         width: 26px;
@@ -71,19 +75,17 @@
         background: var(--surface);
         cursor: pointer;
         font-size: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .gear-button {
         color: var(--ink);
     }
 
     .link-back {
-        background: none;
-        border: none;
-        color: var(--muted);
-        text-decoration: underline;
-        cursor: pointer;
-        font-size: 13px;
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
+        color: var(--accent);
     }
 
     .tab-bar {
