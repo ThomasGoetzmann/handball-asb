@@ -38,9 +38,13 @@ public sealed class LoginLinkClient
             var response = await _httpClient.SendAsync(request);
             var body = await response.Content.ReadFromJsonAsync<GenerateLoginLinkResponse>();
 
-            if (!response.IsSuccessStatusCode || body?.ActionLink is null)
+            if (!response.IsSuccessStatusCode || body?.HashedToken is null)
             {
-                return new GenerateLoginLinkResponse { Error = body?.Error ?? DefaultErrorMessage };
+                return new GenerateLoginLinkResponse
+                {
+                    Error = body?.Error ?? DefaultErrorMessage,
+                    UnknownEmail = body?.UnknownEmail ?? false,
+                };
             }
 
             return body;
