@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Source de l'icône PWA "maskable" (purpose "maskable" dans manifest.webmanifest, utilisée par
+  Android pour découper l'icône selon la forme du launcher — cercle, squircle...). Contrairement à
+  icon-asb.svg, le fond doit couvrir tout le canevas (aucune transparence garantie après découpe) :
+  fond noir plein, losange resserré à 70 % et centré pour tenir dans la zone de sécurité
+  (recommandation ~66-80 % de diamètre — voir le prototype de l'issue #62 pour les guides visuels).
+  Régénérer les PNG après modification :
+    rsvg-convert -w 192 -h 192 icon-asb-maskable.svg -o icon-192-maskable.png
+    rsvg-convert -w 512 -h 512 icon-asb-maskable.svg -o icon-512-maskable.png
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="A.S.B">
+  <rect x="0" y="0" width="100" height="100" fill="#000" />
+  <g transform="translate(50,50) scale(0.7) translate(-50,-50)">
+    <polygon points="50,26 96,50 50,74 4,50" fill="#fff" />
+    <polygon points="50,30 92,50 50,70 8,50" fill="#000" />
+    <clipPath id="face-clip-mask">
+      <polygon points="50,34 88,50 50,66 12,50" />
+    </clipPath>
+    <g clip-path="url(#face-clip-mask)">
+      <polygon points="50,34 88,50 50,66 12,50" fill="#fff" />
+      <polygon points="12,34 88,34 12,66" fill="#000" />
+    </g>
+    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#fff" stroke="#000" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke">A.S.B</text>
+  </g>
+</svg>
