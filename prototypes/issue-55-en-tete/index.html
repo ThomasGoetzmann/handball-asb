@@ -312,10 +312,13 @@
     </div>
     <div class="header-divider"></div>
 
-    <!-- Carte témoin : sert uniquement à juger le chevron (glyphe "caret" plein, fixé au round 1). -->
+    <!-- Carte témoin : sert uniquement à juger le chevron (glyphe "caret" plein, fixé au round 1).
+         Repliée (par défaut) -> pointe vers le bas ("déplier"), dépliée -> pointe vers le haut
+         ("replier") : retour Thomas, remplace repliée=droite/dépliée=bas (convention app.css
+         actuelle, jugée pas assez claire). -->
     <div class="card-list">
         <div class="card">
-            <button type="button" class="chevron" id="demo-chevron" onclick="toggleChevron()"><i class="bi bi-caret-right-fill" id="demo-chevron-icon"></i></button>
+            <button type="button" class="chevron" id="demo-chevron" onclick="toggleChevron()"><i class="bi bi-caret-down-fill" id="demo-chevron-icon"></i></button>
             <div class="club-name">FC Adversaire</div>
             <div class="venue"><i class="bi bi-house-door"></i> Domicile</div>
             <div class="when-date"><i class="bi bi-calendar3"></i> Dim. 12 octobre</div>
@@ -331,12 +334,13 @@
 <script>
     // Plus de switcher : round 1 (structure de l'en-tête) et round 2 (logo, filet) sont tranchés,
     // il ne reste qu'une seule version à confirmer. Seule interaction restante : le chevron de la
-    // carte témoin, pour juger le glyphe "caret" plein dans ses deux états.
+    // carte témoin, pour juger le glyphe "caret" plein dans ses deux états — repliée = bas
+    // ("déplier"), dépliée = haut ("replier").
     var chevronExpanded = false;
     function toggleChevron() {
         chevronExpanded = !chevronExpanded;
         document.getElementById('demo-chevron-icon').className =
-            'bi ' + (chevronExpanded ? 'bi-caret-down-fill' : 'bi-caret-right-fill');
+            'bi ' + (chevronExpanded ? 'bi-caret-up-fill' : 'bi-caret-down-fill');
     }
 </script>
 </body>
