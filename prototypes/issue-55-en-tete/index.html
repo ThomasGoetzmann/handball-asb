@@ -85,6 +85,13 @@
         color: var(--accent);
     }
 
+    /* Essai "gras" (retour Thomas) : bi-gear a un vrai équivalent plein (bi-gear-fill, utilisé
+       dans le markup ci-dessous) — mais bi-box-arrow-right n'en a pas dans Bootstrap Icons, donc
+       même "faux gras" par double-trait (text-shadow) que tenté pour le chevron au round 2. */
+    .link-back i {
+        text-shadow: 0.5px 0 currentColor, -0.5px 0 currentColor;
+    }
+
     .tab-bar {
         position: fixed;
         left: 0;
@@ -304,7 +311,7 @@
         <span class="topline-right">
             <span class="user-name-b"><i class="bi bi-person-circle"></i> Thomas G.</span>
             <span class="settings-gear">
-                <button type="button" class="gear-button" title="Préférences"><i class="bi bi-gear"></i></button>
+                <button type="button" class="gear-button" title="Préférences"><i class="bi bi-gear-fill"></i></button>
             </span>
             <button type="button" class="link-back" title="Se déconnecter"><i class="bi bi-box-arrow-right"></i></button>
         </span>
