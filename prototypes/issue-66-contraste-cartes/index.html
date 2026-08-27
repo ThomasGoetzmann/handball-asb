@@ -176,6 +176,24 @@
 
   .page { background: var(--bg); }
   .card { background: var(--surface); border: var(--card-border); box-shadow: var(--card-shadow); }
+
+  /* ============================================================
+     DÉCISION RETENUE (round 4) — clair : bordure noire + gris entre A et B ;
+     sombre : bordure orange + gris B (moyen). Toutes les variables sont
+     redéfinies directement ici (pas juste dans [data-theme=dark]) pour que
+     les deux rendus restent visibles côte à côte, indépendamment du bouton
+     clair/sombre en haut de page.
+     ============================================================ */
+  .decision-light {
+    --bg: #ebebeb; --surface: #ffffff; --ink: #0e0c0a; --muted: #4a453f; --accent: #ee5a0c;
+    --present-text: #256b18; --absent-text: #9c1f3d; --unknown-text: #4a453f;
+    --card-border: 1.5px solid var(--ink); --card-shadow: none;
+  }
+  .decision-dark {
+    --bg: #121110; --surface: #2a2a2a; --ink: #fbf9f6; --muted: #bfb9b1; --accent: #ff6a1a;
+    --present-text: #8fe070; --absent-text: #ff6e8e; --unknown-text: #bfb9b1;
+    --card-border: 2px solid var(--accent); --card-shadow: 0 2px 6px rgba(0,0,0,.6);
+  }
 </style>
 </head>
 <body>
@@ -195,6 +213,77 @@
   </button>
 </div>
 
+<h2>Décision retenue (round 4 — à confirmer)</h2>
+<p class="intro">
+  Clair : bordure noire (piste 1) + gris entre A et B (<code>#ebebeb</code>). Sombre : bordure
+  orange + ombre (piste 3) + gris B moyen (<code>#2a2a2a</code>). Affiché indépendamment du bouton
+  clair/sombre ci-dessus pour comparer les deux réglages côte à côte.
+</p>
+<div class="grid">
+
+  <div class="variant">
+    <div class="label">Décision — Thème clair</div>
+    <div class="desc">Fond <code>#ebebeb</code>, carte blanche, bordure 1.5px noire, pas d'ombre.</div>
+    <div class="page decision-light">
+      <div class="card-list">
+        <div class="card">
+          <span class="club-name">HB Haguenau</span>
+          <div class="venue away"><i class="bi bi-signpost-split-fill"></i>Extérieur</div>
+          <div class="when-date"><i class="bi bi-calendar3"></i>Samedi 12 Septembre</div>
+          <div class="when-time"><i class="bi bi-clock"></i>18h30</div>
+          <div class="where"><i class="bi bi-geo-alt-fill"></i> Gymnase Haguenau</div>
+          <div class="summary-line">
+            <span class="present-text">9 présents</span>,
+            <span class="absent-text">2 absents</span>,
+            <span class="unknown-text">3 sans réponse</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="when-date"><i class="bi bi-calendar3"></i>Mardi 15 Septembre</div>
+          <div class="when-time"><i class="bi bi-clock"></i>19h00 – 20h30</div>
+          <div class="summary-line">
+            <span class="present-text">11 présents</span>,
+            <span class="absent-text">1 absent</span>,
+            <span class="unknown-text">2 sans réponse</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="variant">
+    <div class="label">Décision — Thème sombre</div>
+    <div class="desc">Fond <code>#121110</code>, carte <code>#2a2a2a</code>, bordure 2px orange + ombre.</div>
+    <div class="page decision-dark">
+      <div class="card-list">
+        <div class="card">
+          <span class="club-name">HB Haguenau</span>
+          <div class="venue away"><i class="bi bi-signpost-split-fill"></i>Extérieur</div>
+          <div class="when-date"><i class="bi bi-calendar3"></i>Samedi 12 Septembre</div>
+          <div class="when-time"><i class="bi bi-clock"></i>18h30</div>
+          <div class="where"><i class="bi bi-geo-alt-fill"></i> Gymnase Haguenau</div>
+          <div class="summary-line">
+            <span class="present-text">9 présents</span>,
+            <span class="absent-text">2 absents</span>,
+            <span class="unknown-text">3 sans réponse</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="when-date"><i class="bi bi-calendar3"></i>Mardi 15 Septembre</div>
+          <div class="when-time"><i class="bi bi-clock"></i>19h00 – 20h30</div>
+          <div class="summary-line">
+            <span class="present-text">11 présents</span>,
+            <span class="absent-text">1 absent</span>,
+            <span class="unknown-text">2 sans réponse</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<h2>Historique des pistes</h2>
 <div class="grid">
 
   <div class="variant">
