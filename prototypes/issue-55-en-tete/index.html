@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prototype en-tête (topline) — issue #55</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@900&display=swap" rel="stylesheet">
+<style>
+    /*
+     * Prototype JETABLE (issue #55) — ne pas fusionner dans main tel quel.
+     * Trois variantes de l'en-tête (marque ASB HANDBALL + icônes nom/déconnexion + chevron des
+     * cartes), affichées avec le reste de l'app-shell réel (topline actuelle, tab-bar, une carte
+     * Match) pour juger sur le contexte plutôt que sur un en-tête isolé. Reprend les classes et
+     * tokens réels de src/HandballAsb.Web/wwwroot/css/{theme,app}.css — pas de nouveau jeu de
+     * couleurs, la charte graphique (#43) est déjà tranchée.
+     * Pas de vrai logo (aucun asset fourni) : les 3 variantes utilisent un badge texte comme
+     * point de départ (même approche que le prototype #43) ; si un logo réel arrive plus tard, il
+     * prend juste la place du badge, la disposition ne change pas.
+     */
+
+    /* --- Tokens réels (theme.css, thème clair uniquement pour ce prototype) --- */
+    :root {
+        --accent: #ee5a0c;
+        --accent-hover: #c94a00;
+        --ink: #0e0c0a;
+        --muted: #4a453f;
+        --line: #e4dfda;
+        --bg: #faf8f6;
+        --surface: #ffffff;
+        --radius: 3px;
+        --radius-pill: 8px;
+    }
+
+    body {
+        margin: 0;
+        font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+    }
+
+    .brand-font {
+        font-family: 'Chivo', -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 900;
+    }
+
+    /* --- app-shell réel (app.css) --- */
+    .app-shell {
+        max-width: 480px;
+        margin: 0 auto;
+        padding: 12px 12px 70px;
+        min-height: 100vh;
+        box-sizing: border-box;
+        background: var(--bg);
+    }
+
+    .app-shell .topline {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid var(--accent);
+        margin-bottom: 10px;
+        font-size: 13px;
+        color: var(--muted);
+    }
+
+    .topline-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .gear-button {
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        width: 26px;
+        height: 26px;
+        background: var(--surface);
+        cursor: pointer;
+        font-size: 14px;
+        color: var(--ink);
+    }
+
+    .link-back {
+        background: none;
+        border: none;
+        color: var(--muted);
+        text-decoration: underline;
+        cursor: pointer;
+        font-size: 13px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .tab-bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        max-width: 480px;
+        margin: 0 auto;
+        display: flex;
+        border-top: 1px solid var(--line);
+        background: var(--surface);
+    }
+
+    .tab-bar button {
+        flex: 1;
+        padding: 12px 0;
+        border: none;
+        box-sizing: border-box;
+        background: var(--surface);
+        font-size: 14px;
+        cursor: pointer;
+        color: var(--ink);
+    }
+
+    .tab-bar button.active {
+        font-weight: 700;
+        border: 2px solid var(--accent);
+        border-bottom: none;
+        margin-top: -1px;
+    }
+
+    .tab-bar button i {
+        color: var(--ink);
+        margin-right: 6px;
+    }
+
+    .tab-bar button.active i {
+        color: var(--accent);
+    }
+
+    .card-list {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    .card {
+        border: 1.5px solid var(--ink);
+        border-radius: var(--radius);
+        padding: 10px 12px;
+        background: var(--surface);
+    }
+
+    .card .club-name {
+        font-size: 15px;
+        font-weight: 700;
+        margin-bottom: 4px;
+        color: var(--accent);
+    }
+
+    .card .venue {
+        font-weight: 700;
+        color: var(--ink);
+        font-size: 13px;
+    }
+
+    .card .venue i {
+        margin-right: 5px;
+        color: var(--ink);
+    }
+
+    .card .when-date {
+        font-weight: 700;
+        font-size: 14px;
+        margin-top: 2px;
+    }
+
+    .card .when-date i {
+        font-size: 13px;
+        margin-right: 4px;
+        color: var(--muted);
+    }
+
+    /* Chevron actuel (app.css), repère de base pour juger les variantes ci-dessous. */
+    .card .chevron {
+        float: right;
+        border: 1px solid var(--muted);
+        border-radius: var(--radius);
+        width: 22px;
+        height: 22px;
+        text-align: center;
+        line-height: 20px;
+        cursor: pointer;
+        font-size: 12px;
+        background: var(--bg);
+        color: var(--ink);
+    }
+
+    /* --- Nouveauté #55 : variantes de "gras" pour le chevron ---
+       Un glyphe Bootstrap Icons n'a qu'une seule épaisseur : font-weight n'a aucun effet visuel
+       sur lui. Chaque variante propose donc une vraie façon d'obtenir un chevron "plus gras". */
+
+    /* Variante A : agrandir le cercle + la police (simple, mais discret). */
+    .variant-a .card .chevron {
+        width: 26px;
+        height: 26px;
+        line-height: 24px;
+        font-size: 15px;
+        border-width: 1.5px;
+    }
+
+    /* Variante B : remplacer le glyphe par un "caret" plein (triangle solide, bi-caret-*-fill),
+       qui porte l'idée de "gras" beaucoup mieux qu'un chevron fin — voir toggleChevron() plus bas,
+       qui choisit le glyphe selon la variante active. */
+    .variant-b .card .chevron {
+        font-size: 13px;
+    }
+
+    /* Variante C : chevron fin conservé mais "faux gras" via double-trait (text-shadow), + cercle
+       plein accent au survol/actif pour un contraste plus net. */
+    .variant-c .card .chevron {
+        font-size: 13px;
+        text-shadow: 0.5px 0 currentColor, -0.5px 0 currentColor;
+    }
+    .variant-c .card .chevron.expanded {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+        text-shadow: 0.5px 0 currentColor, -0.5px 0 currentColor;
+    }
+
+    /* ============================================================
+       Variante A — bandeau marque au-dessus de la topline actuelle
+       (2 lignes : bandeau marque, puis topline inchangée + icônes)
+       ============================================================ */
+    .brand-banner-a {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 2px 12px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 10px;
+    }
+
+    .brand-badge-a {
+        width: 34px;
+        height: 34px;
+        border: 2px solid var(--ink);
+        border-radius: var(--radius);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        background: var(--surface);
+    }
+
+    .brand-badge-a span {
+        font-size: 10px;
+        letter-spacing: .3px;
+    }
+
+    .brand-title-a {
+        font-size: 15px;
+        letter-spacing: .3px;
+        text-transform: uppercase;
+        color: var(--ink);
+    }
+
+    /* ============================================================
+       Variante B — marque intégrée dans une topline à une seule ligne
+       (badge + wordmark compact à gauche, nom+icônes à droite, comme
+       aujourd'hui mais tassé) : gagne la hauteur du bandeau de A.
+       ============================================================ */
+    .topline-b {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid var(--accent);
+        margin-bottom: 10px;
+    }
+
+    .brand-inline-b {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .brand-badge-b {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        flex-shrink: 0;
+    }
+
+    .brand-title-b {
+        font-size: 13px;
+        letter-spacing: .3px;
+        text-transform: uppercase;
+        color: var(--ink);
+    }
+
+    .user-name-b {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 13px;
+        color: var(--muted);
+    }
+
+    /* ============================================================
+       Variante C — masthead plein-bleed (déborde du cadre 480px),
+       fond accent, topline classique dessous.
+       ============================================================ */
+    .brand-masthead-c {
+        background: var(--accent);
+        color: #fff;
+        padding: 10px 16px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: -12px -12px 10px;
+    }
+
+    .brand-badge-c {
+        width: 30px;
+        height: 30px;
+        border: 2px solid #fff;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .brand-badge-c span {
+        font-size: 10px;
+    }
+
+    .brand-title-c {
+        font-size: 15px;
+        letter-spacing: .5px;
+        text-transform: uppercase;
+    }
+
+    /* --- icônes nom / déconnexion (communes aux 3 variantes) --- */
+    .user-name {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    /* --- Switcher de prototype (jamais dans l'app réelle) --- */
+    #proto-switcher {
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--ink);
+        color: #fff;
+        border-radius: var(--radius-pill);
+        padding: 8px 10px;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+        font-size: 13px;
+        z-index: 100;
+    }
+
+    #proto-switcher button {
+        background: rgba(255, 255, 255, .15);
+        border: none;
+        color: #fff;
+        border-radius: var(--radius);
+        width: 26px;
+        height: 26px;
+        cursor: pointer;
+    }
+
+    #proto-switcher button:hover {
+        background: rgba(255, 255, 255, .3);
+    }
+
+    #proto-switcher .label {
+        min-width: 190px;
+        text-align: center;
+    }
+
+    [data-variant] .variant-block {
+        display: none;
+    }
+
+    .variant-a .variant-block-a,
+    .variant-b .variant-block-b,
+    .variant-c .variant-block-c {
+        display: block;
+    }
+</style>
+</head>
+<body class="variant-a" id="body">
+
+<div class="app-shell">
+
+    <!-- ==================== VARIANTE A ==================== -->
+    <div class="variant-block variant-block-a">
+        <div class="brand-banner-a">
+            <div class="brand-badge-a"><span class="brand-font">ASB</span></div>
+            <div class="brand-title-a brand-font">ASB Handball</div>
+        </div>
+        <div class="topline">
+            <span class="user-name"><i class="bi bi-person-circle"></i> Thomas G.</span>
+            <span class="topline-right">
+                <span class="settings-gear">
+                    <button type="button" class="gear-button" title="Préférences"><i class="bi bi-gear"></i></button>
+                </span>
+                <button type="button" class="link-back"><i class="bi bi-box-arrow-right"></i> Se déconnecter</button>
+            </span>
+        </div>
+    </div>
+
+    <!-- ==================== VARIANTE B ==================== -->
+    <div class="variant-block variant-block-b">
+        <div class="topline-b">
+            <span class="brand-inline-b">
+                <span class="brand-badge-b"><span class="brand-font">A</span></span>
+                <span class="brand-title-b brand-font">ASB Handball</span>
+            </span>
+            <span class="topline-right">
+                <span class="user-name-b"><i class="bi bi-person-circle"></i> Thomas G.</span>
+                <span class="settings-gear">
+                    <button type="button" class="gear-button" title="Préférences"><i class="bi bi-gear"></i></button>
+                </span>
+                <button type="button" class="link-back" title="Se déconnecter"><i class="bi bi-box-arrow-right"></i></button>
+            </span>
+        </div>
+    </div>
+
+    <!-- ==================== VARIANTE C ==================== -->
+    <div class="variant-block variant-block-c">
+        <div class="brand-masthead-c">
+            <div class="brand-badge-c"><span class="brand-font">ASB</span></div>
+            <div class="brand-title-c brand-font">ASB Handball</div>
+        </div>
+        <div class="topline">
+            <span class="user-name"><i class="bi bi-person-circle"></i> Thomas G.</span>
+            <span class="topline-right">
+                <span class="settings-gear">
+                    <button type="button" class="gear-button" title="Préférences"><i class="bi bi-gear"></i></button>
+                </span>
+                <button type="button" class="link-back"><i class="bi bi-box-arrow-right"></i> Se déconnecter</button>
+            </span>
+        </div>
+    </div>
+
+    <!-- Carte témoin, commune aux 3 variantes : sert uniquement à juger le chevron. -->
+    <div class="card-list">
+        <div class="card">
+            <button type="button" class="chevron" id="demo-chevron" onclick="toggleChevron()"><i class="bi bi-chevron-right" id="demo-chevron-icon"></i></button>
+            <div class="club-name">FC Adversaire</div>
+            <div class="venue"><i class="bi bi-house-door"></i> Domicile</div>
+            <div class="when-date"><i class="bi bi-calendar3"></i> Dim. 12 octobre</div>
+        </div>
+    </div>
+
+    <div class="tab-bar">
+        <button type="button" class="active"><i class="bi bi-stopwatch"></i>Entraînement</button>
+        <button type="button"><i class="bi bi-trophy"></i>Match</button>
+    </div>
+</div>
+
+<div id="proto-switcher">
+    <button type="button" id="proto-prev" aria-label="Variante précédente"><i class="bi bi-chevron-left"></i></button>
+    <span class="label" id="proto-label"></span>
+    <button type="button" id="proto-next" aria-label="Variante suivante"><i class="bi bi-chevron-right"></i></button>
+</div>
+
+<script>
+    // Plan (voir prototypes/README ou le commentaire en tête du <style>) :
+    // trois variantes de l'en-tête, commutables via ?variant=A|B|C, sur une "page" unique qui
+    // rejoue l'app-shell réel (topline/tab-bar/carte) pour juger en contexte.
+    var VARIANTS = {
+        A: 'Bandeau marque au-dessus (2 lignes)',
+        B: 'Marque intégrée, 1 ligne compacte',
+        C: 'Masthead plein-bleed (fond accent)'
+    };
+    var KEYS = Object.keys(VARIANTS);
+
+    function currentVariant() {
+        var v = new URLSearchParams(location.search).get('variant');
+        return KEYS.includes(v) ? v : 'A';
+    }
+
+    var chevronExpanded = false;
+
+    function applyVariant(key) {
+        document.getElementById('body').className = 'variant-' + key.toLowerCase();
+        document.getElementById('proto-label').textContent = key + ' — ' + VARIANTS[key];
+        var url = new URL(location.href);
+        url.searchParams.set('variant', key);
+        history.replaceState(null, '', url);
+        renderChevronIcon();
+    }
+
+    function cycle(delta) {
+        var idx = KEYS.indexOf(currentVariant());
+        var next = KEYS[(idx + delta + KEYS.length) % KEYS.length];
+        applyVariant(next);
+    }
+
+    document.getElementById('proto-prev').addEventListener('click', function () { cycle(-1); });
+    document.getElementById('proto-next').addEventListener('click', function () { cycle(1); });
+
+    document.addEventListener('keydown', function (e) {
+        var t = document.activeElement;
+        var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+        if (typing) return;
+        if (e.key === 'ArrowLeft') cycle(-1);
+        if (e.key === 'ArrowRight') cycle(1);
+    });
+
+    // Démo locale : le chevron de la carte témoin bascule replié/déplié, pour juger le rendu
+    // "gras" dans ses deux états. Le glyphe dépend de la variante active (bi-caret-*-fill en B,
+    // bi-chevron-* sinon) — recalculé ici plutôt que figé dans le HTML.
+    function toggleChevron() {
+        chevronExpanded = !chevronExpanded;
+        document.getElementById('demo-chevron').classList.toggle('expanded', chevronExpanded);
+        renderChevronIcon();
+    }
+
+    function renderChevronIcon() {
+        var icon = document.getElementById('demo-chevron-icon');
+        var variant = currentVariant();
+        if (variant === 'B') {
+            icon.className = 'bi ' + (chevronExpanded ? 'bi-caret-down-fill' : 'bi-caret-right-fill');
+        } else {
+            icon.className = 'bi ' + (chevronExpanded ? 'bi-chevron-down' : 'bi-chevron-right');
+        }
+    }
+
+    applyVariant(currentVariant());
+</script>
+</body>
+</html>
