@@ -12,7 +12,8 @@
 }
 else if (AuthSession.Current is AuthSessionState.Authenticated authenticated)
 {
-    <AppShell UserId="authenticated.UserId" DisplayName="@(authenticated.DisplayName ?? authenticated.Email)" OnSignOut="SignOutAsync" />
+    <AppShell UserId="authenticated.UserId" DisplayName="@(authenticated.DisplayName ?? authenticated.Email)"
+              Email="@authenticated.Email" OnSignOut="SignOutAsync" />
 }
 else
 {
