@@ -13,9 +13,11 @@
      * intégrée 1 ligne / masthead plein-bleed) → Thomas a choisi la marque intégrée 1 ligne.
      * Round 2 : logo provisoire + 3 traitements du filet de bas d'en-tête → logo remplacé par le
      * vrai logo du club (losange rectangulaire "A.S.B"), les 3 filets noir/blanc rejetés en bloc.
-     * Round 3 (ici) : ligne noire pleine et épaisse à la place, logo élargi (le vrai logo n'est
-     * pas un carré). Plus rien à trancher sur ce ticket — cette version est la proposition finale
-     * à confirmer avant de la reporter dans AppShell.razor/app.css.
+     * Round 3 : ligne noire pleine et épaisse à la place du filet.
+     * Round 4 (ici) : logo refait d'après une capture d'écran du vrai logo — un losange (pas un
+     * rectangle) au fond noir plein, traversé d'un bandeau blanc portant "A.S.B" ; le "1935" du
+     * logo complet reste omis à cette taille. Plus rien à trancher sur ce ticket — cette version
+     * est la proposition finale à confirmer avant de la reporter dans AppShell.razor/app.css.
      * Reprend les classes et tokens réels de src/HandballAsb.Web/wwwroot/css/{theme,app}.css —
      * pas de nouveau jeu de couleurs, la charte graphique (#43) est déjà tranchée.
      */
@@ -183,29 +185,46 @@
         color: var(--ink);
     }
 
-    /* Marque réelle du club (visuels Instagram A.S.B fournis par Thomas) : losange à coins vifs
-       (pas le rayon --radius habituel des éléments de chrome de l'app, ce badge reproduit un logo
-       externe existant), fond clair, "A.S.B" en Chivo 900. Rectangulaire avant rotation (retour
-       Thomas : le vrai logo n'est pas un carré) plutôt qu'un losange régulier. Le "1935" du logo
-       complet n'est pas repris ici : pas la place dans une marque aussi compacte (à revoir si le
-       logo réapparaît en plus grand ailleurs, ex. page "À propos"). */
+    /* Marque réelle du club (capture d'écran du vrai logo fournie par Thomas) : un losange
+       (pas un carré ni un rectangle) large et bas — fond NOIR plein, PAS de fond clair/bordure
+       comme dans les rounds précédents — avec un bandeau blanc horizontal qui le traverse au
+       milieu, portant "A.S.B" en noir. clip-path plutôt qu'un rotate(45deg) : donne un vrai
+       losange (pointes gauche/droite, sommets haut/bas), pas un carré tourné. Le bandeau blanc
+       est un enfant positionné en absolu : le clip-path du parent le découpe automatiquement à
+       la silhouette du losange, pas besoin de le dessiner à la bonne forme.
+       "1935" (présent sous le losange sur le vrai logo) n'est pas repris ici : pas la place dans
+       une marque aussi compacte sur une seule ligne — à revoir si le logo réapparaît en plus
+       grand ailleurs (ex. page "À propos"). Approximation CSS pour juger l'échelle/l'esprit dans
+       l'en-tête : à remplacer par un vrai asset (SVG/PNG du logo) avant implémentation réelle. */
     .logo-mark {
-        width: 32px;
+        position: relative;
+        width: 40px;
         height: 20px;
-        border: 2px solid var(--ink);
-        background: var(--surface);
-        transform: rotate(45deg);
+        background: #000;
+        clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
+        overflow: hidden;
     }
 
-    .logo-mark span {
-        transform: rotate(-45deg);
+    .logo-mark .band {
+        position: absolute;
+        left: -4px;
+        right: -4px;
+        top: 32%;
+        bottom: 32%;
+        background: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .logo-mark .band span {
         font-size: 7px;
-        letter-spacing: .2px;
-        color: var(--ink);
+        letter-spacing: .3px;
+        color: #000;
         white-space: nowrap;
     }
 
@@ -254,7 +273,7 @@
 
     <div class="topline-b">
         <span class="brand-inline-b">
-            <span class="logo-mark"><span class="brand-font">A.S.B</span></span>
+            <span class="logo-mark"><span class="band"><span class="brand-font">A.S.B</span></span></span>
             <span class="brand-title-b brand-font">ASB Handball</span>
         </span>
         <span class="topline-right">
