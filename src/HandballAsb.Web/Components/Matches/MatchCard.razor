@@ -5,7 +5,7 @@
 <div class="card">
     @if (Match.StartsAt is not null)
     {
-        <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-chevron-down" : "bi-chevron-right")"></i></button>
+        <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>
     }
     <span class="competition-pill">@Match.CompetitionLabel</span>
     <div class="club-name">@(Match.Opponent ?? "Adversaire à confirmer")</div>
@@ -90,8 +90,8 @@
                     <strong class="@(Match.MyResponse == "present" ? "present-text" : "absent-text")">
                         @(Match.MyResponse == "present" ? "Présent" : "Absent")
                     </strong>
-                    <button type="button" @onclick="() => _editing = true" title="Modifier ma réponse"><i class="bi bi-pencil"></i></button>
-                    <button type="button" @onclick="CancelResponseAsync" title="Annuler ma réponse"><i class="bi bi-x-lg"></i></button>
+                    <button type="button" @onclick="() => _editing = true" title="Modifier ma réponse"><i class="bi bi-pencil-fill"></i></button>
+                    <button type="button" class="icon-x" @onclick="CancelResponseAsync" title="Annuler ma réponse"><i class="bi bi-x-lg"></i></button>
                 </div>
             }
         }

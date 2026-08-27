@@ -10,13 +10,26 @@
 
 <div class="app-shell">
     <div class="topline">
-        <span>@DisplayName</span>
+        @* Marque du club : losange noir/blanc "A.S.B" (vrai logo, approximation CSS — voir issue
+           #58). Couleurs fixes (noir/blanc), indépendantes du thème clair/sombre de l'app. *@
+        <span class="brand-inline">
+            <span class="logo-mark">
+                <span class="outline"></span>
+                <span class="ring"></span>
+                <span class="face">
+                    <span class="half"></span>
+                    <span class="label">A.S.B</span>
+                </span>
+            </span>
+            <span class="brand-title">ASB Handball</span>
+        </span>
         <span class="topline-right">
+            <span class="user-name"><i class="bi bi-person-circle"></i>@DisplayName</span>
             @* Icône ⚙ toujours présente (spec §7.1) : Préférences pour tout rôle,
                + Annuler des Entraînements et Inviter pour l'Entraîneur/Admin. Item "Administration"
                (spec §7.1, is_admin) hors scope de #28, pas encore construit. *@
             <span class="settings-gear">
-                <button type="button" class="gear-button" @onclick="ToggleSettingsMenu" title="Préférences"><i class="bi bi-gear"></i></button>
+                <button type="button" class="gear-button" @onclick="ToggleSettingsMenu" title="Préférences"><i class="bi bi-gear-fill"></i></button>
                 @if (_settingsMenuOpen)
                 {
                     <div class="settings-menu">
@@ -44,9 +57,10 @@
                     </div>
                 }
             </span>
-            <button type="button" class="link-back" @onclick="() => OnSignOut.InvokeAsync()">Se déconnecter</button>
+            <button type="button" class="signout-button" @onclick="() => OnSignOut.InvokeAsync()" title="Se déconnecter"><i class="bi bi-box-arrow-right"></i></button>
         </span>
     </div>
+    <div class="header-divider"></div>
 
     @if (_cancellationPanelOpen && _teamId is { } teamId)
     {
