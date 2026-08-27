@@ -95,6 +95,19 @@ Pas une décision de charte graphique au sens strict, mais actée pendant ce tic
 
 **Note technique pour #44** : `FormatWhen()` (`MatchCard.razor`/`TrainingCard.razor`) construit aujourd'hui une seule chaîne "jour date, heure" — à scinder en deux méthodes/propriétés (date, heure) pour alimenter les deux lignes séparées.
 
+## Contraste des cartes (#66)
+
+Une fois la charte en usage réel, le contraste carte/fond restait trop faible (carte qui se fond dans le fond, clair comme sombre) — retravaillé dans [Contraste : cartes Match/Entraînement vs fond (blanc/noir)](https://github.com/ThomasGoetzmann/handball-asb/issues/66) à partir d'un prototype comparant plusieurs teintes de gris et styles de bordure/ombre (branche [`prototype/issue-66-contraste-cartes`](https://github.com/ThomasGoetzmann/handball-asb/tree/prototype/issue-66-contraste-cartes), fichiers `index.html` et `index-sombre.html`).
+
+**Décision retenue**, portée par de nouveaux tokens `--card-border`/`--card-shadow` (theme.css) — le traitement qui détache le mieux la carte du fond diffère entre les deux thèmes :
+
+- **Clair** : `--bg` resserré vers un gris neutre (`#ebebeb`, contre `#faf8f6` avant) pour agrandir l'écart avec la carte blanche (`--surface` inchangé). Bordure inchangée (1.5px `--ink`), pas d'ombre.
+- **Sombre** : `--surface` éclairci (`#2a2a2a`, contre `#1c1a18` avant) pour se détacher d'un `--bg` resté quasi noir, combiné à une bordure `--accent` (2px, au lieu de `--ink`) + une ombre portée — la bordure `--ink` seule restait peu lisible sur un fond déjà très sombre.
+
+Une piste beige plus chaude (`#ece3d6` en clair) a été écartée en cours de route, jugée trop tirée vers le rouge/orange — préférence donnée à un gris neutre (R≈G≈B).
+
+`--bg`/`--surface` étant des tokens partagés (pas propres à `.card`), ce changement se répercute aussi sur la tab-bar et les menus déroulants (assombris/éclaircis en cohérence avec le reste de l'UI) — pas seulement sur les cartes Match/Entraînement.
+
 ## Notes pour le câblage (#44)
 
 - `theme.css` définit déjà tous les tokens ci-dessus (clair + sombre, voir son en-tête) ; ce ticket ne les a pas câblés sur les composants, seulement posés.

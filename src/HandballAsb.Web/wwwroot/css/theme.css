@@ -5,11 +5,12 @@
  * (branche prototype/issue-43-charte-graphique). Câblage sur les composants (app.css, .razor)
  * laissé à #44 — ce fichier ne fait que poser les valeurs.
  *
- * --ink/--muted/--accent/--present-text/--absent-text/--unknown-text changent entre thème clair
- * et sombre (texte sur fond clair/surface). --present/--absent/--on-present/--on-absent/--radius*
- * sont volontairement indépendants du thème : un badge plein ou un rayon doivent rester identiques
- * quel que soit le thème actif — seul le clair existe pour l'instant côté app (#45 ajoutera le
- * bouton de bascule qui pose data-theme="dark" sur <html>, déjà pris en charge ci-dessous).
+ * --ink/--muted/--accent/--present-text/--absent-text/--unknown-text/--bg/--surface changent entre
+ * thème clair et sombre (texte et fonds). --card-border/--card-shadow aussi : la combinaison qui
+ * détache le mieux la carte du fond diffère entre les deux (issue #66, voir docs/charte-graphique.md
+ * et le prototype prototype/issue-66-contraste-cartes). --present/--absent/--on-present/--on-absent/
+ * --radius* sont volontairement indépendants du thème : un badge plein ou un rayon doivent rester
+ * identiques quel que soit le thème actif.
  */
 :root, [data-theme="light"] {
     --accent: #ee5a0c;
@@ -17,13 +18,18 @@
     --ink: #0e0c0a;
     --muted: #4a453f;
     --line: #e4dfda;
-    --bg: #faf8f6;
+    --bg: #ebebeb;
     --surface: #ffffff;
 
     --present-text: #256b18;
     --absent-text: #9c1f3d;
     --unknown: #eceae7;
     --unknown-text: #4a453f;
+
+    /* Contraste carte/fond (issue #66) : bordure fine --ink, pas d'ombre — le gris neutre de
+       --bg suffit à détacher la carte blanche. */
+    --card-border: 1.5px solid var(--ink);
+    --card-shadow: none;
 }
 
 [data-theme="dark"] {
@@ -33,12 +39,17 @@
     --muted: #bfb9b1;
     --line: #3a3532;
     --bg: #121110;
-    --surface: #1c1a18;
+    --surface: #2a2a2a;
 
     --present-text: #8fe070;
     --absent-text: #ff6e8e;
     --unknown: #2c2a28;
     --unknown-text: #bfb9b1;
+
+    /* Contraste carte/fond (issue #66) : ici --surface seul se détache trop peu de --bg (déjà
+       très sombre) pour justifier une bordure fine — bordure --accent + ombre portée à la place. */
+    --card-border: 2px solid var(--accent);
+    --card-shadow: 0 2px 6px rgba(0, 0, 0, .6);
 }
 
 :root {
