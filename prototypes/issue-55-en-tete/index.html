@@ -11,8 +11,11 @@
      * Prototype JETABLE (issue #55) — ne pas fusionner dans main tel quel.
      * Round 1 : 3 structures d'en-tête radicalement différentes (bandeau au-dessus / marque
      * intégrée 1 ligne / masthead plein-bleed) → Thomas a choisi la marque intégrée 1 ligne.
-     * Round 2 (ici) : cette structure est fixée, reste à trancher le logo et le filet de bas
-     * d'en-tête → 3 traitements du filet, commutables via ?sep=1|2|3 (voir <script> en bas).
+     * Round 2 : logo provisoire + 3 traitements du filet de bas d'en-tête → logo remplacé par le
+     * vrai logo du club (losange rectangulaire "A.S.B"), les 3 filets noir/blanc rejetés en bloc.
+     * Round 3 (ici) : ligne noire pleine et épaisse à la place, logo élargi (le vrai logo n'est
+     * pas un carré). Plus rien à trancher sur ce ticket — cette version est la proposition finale
+     * à confirmer avant de la reporter dans AppShell.razor/app.css.
      * Reprend les classes et tokens réels de src/HandballAsb.Web/wwwroot/css/{theme,app}.css —
      * pas de nouveau jeu de couleurs, la charte graphique (#43) est déjà tranchée.
      */
@@ -182,12 +185,13 @@
 
     /* Marque réelle du club (visuels Instagram A.S.B fournis par Thomas) : losange à coins vifs
        (pas le rayon --radius habituel des éléments de chrome de l'app, ce badge reproduit un logo
-       externe existant), fond clair, "A.S.B" en Chivo 900. Le "1935" du logo complet n'est pas
-       repris ici : pas la place dans une marque aussi compacte (à revoir si le logo réapparaît en
-       plus grand ailleurs, ex. page "À propos"). */
+       externe existant), fond clair, "A.S.B" en Chivo 900. Rectangulaire avant rotation (retour
+       Thomas : le vrai logo n'est pas un carré) plutôt qu'un losange régulier. Le "1935" du logo
+       complet n'est pas repris ici : pas la place dans une marque aussi compacte (à revoir si le
+       logo réapparaît en plus grand ailleurs, ex. page "À propos"). */
     .logo-mark {
-        width: 26px;
-        height: 26px;
+        width: 32px;
+        height: 20px;
         border: 2px solid var(--ink);
         background: var(--surface);
         transform: rotate(45deg);
@@ -234,76 +238,17 @@
         color: var(--muted);
     }
 
-    /* --- Filet qui clôt l'en-tête : 3 traitements noir/blanc à réagir (remplace le
-       border-bottom accent du round 1, sur retour de Thomas). Élément séparé plutôt qu'un
-       border, pour pouvoir utiliser un background en motif (tirets, chevrons). --- */
+    /* Filet qui clôt l'en-tête : les 3 traitements noir/blanc du round 2 (double trait, tirets,
+       chevrons) ont été rejetés en bloc ("horrible") — tranché en faveur d'une ligne noire pleine
+       et épaisse, sans motif. Remplace le border-bottom accent du round 1. */
     .header-divider {
-        margin: 0 0 10px;
-    }
-
-    .sep-1 .header-divider {
-        height: 5px;
-        background: linear-gradient(to bottom, #000 0 2px, #fff 2px 3px, #000 3px 5px);
-    }
-
-    .sep-2 .header-divider {
-        height: 3px;
-        background-image: repeating-linear-gradient(to right, #000 0 8px, #fff 8px 16px);
-    }
-
-    /* Chevrons noir/blanc en dents de scie : évoque les flèches tracées à la main des visuels
-       du club (ex. "SOUS LA CONDUITE D'UN...", "PROCHAIN OBJECTIF"), sans reprendre le trait
-       grossier/peinture — approximation CSS à affiner si retenue. */
-    .sep-3 .header-divider {
-        height: 8px;
-        background-color: #fff;
-        background-image:
-            linear-gradient(135deg, #000 25%, transparent 25%),
-            linear-gradient(225deg, #000 25%, transparent 25%);
-        background-position: 0 0, 7px 0;
-        background-size: 14px 8px;
-        background-repeat: repeat-x;
-    }
-
-    /* --- Switcher de prototype (jamais dans l'app réelle) --- */
-    #proto-switcher {
-        position: fixed;
-        bottom: 16px;
-        left: 50%;
-        transform: translateX(-50%);
-        display: flex;
-        align-items: center;
-        gap: 10px;
+        height: 4px;
         background: var(--ink);
-        color: #fff;
-        border-radius: var(--radius-pill);
-        padding: 8px 10px;
-        box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
-        font-size: 13px;
-        z-index: 100;
-    }
-
-    #proto-switcher button {
-        background: rgba(255, 255, 255, .15);
-        border: none;
-        color: #fff;
-        border-radius: var(--radius);
-        width: 26px;
-        height: 26px;
-        cursor: pointer;
-    }
-
-    #proto-switcher button:hover {
-        background: rgba(255, 255, 255, .3);
-    }
-
-    #proto-switcher .label {
-        min-width: 230px;
-        text-align: center;
+        margin: 0 0 10px;
     }
 </style>
 </head>
-<body class="sep-1" id="body">
+<body>
 
 <div class="app-shell">
 
@@ -338,63 +283,16 @@
     </div>
 </div>
 
-<div id="proto-switcher">
-    <button type="button" id="proto-prev" aria-label="Filet précédent"><i class="bi bi-chevron-left"></i></button>
-    <span class="label" id="proto-label"></span>
-    <button type="button" id="proto-next" aria-label="Filet suivant"><i class="bi bi-chevron-right"></i></button>
-</div>
-
 <script>
-    // Round 2 : structure de l'en-tête et logo fixés (retour Thomas sur le round 1 : variante B +
-    // vrai logo du club). Ce qui reste à trancher : le style du filet noir/blanc qui clôt
-    // l'en-tête, commutable via ?sep=1|2|3.
-    var SEPARATORS = {
-        1: 'Double trait plein noir/blanc',
-        2: 'Tirets noir/blanc',
-        3: 'Chevrons noir/blanc (motif flèche)'
-    };
-    var KEYS = Object.keys(SEPARATORS);
-
-    function currentSep() {
-        var v = new URLSearchParams(location.search).get('sep');
-        return KEYS.includes(v) ? v : '1';
-    }
-
-    function applySep(key) {
-        document.getElementById('body').className = 'sep-' + key;
-        document.getElementById('proto-label').textContent = 'Filet ' + key + ' — ' + SEPARATORS[key];
-        var url = new URL(location.href);
-        url.searchParams.set('sep', key);
-        history.replaceState(null, '', url);
-    }
-
-    function cycle(delta) {
-        var idx = KEYS.indexOf(currentSep());
-        var next = KEYS[(idx + delta + KEYS.length) % KEYS.length];
-        applySep(next);
-    }
-
-    document.getElementById('proto-prev').addEventListener('click', function () { cycle(-1); });
-    document.getElementById('proto-next').addEventListener('click', function () { cycle(1); });
-
-    document.addEventListener('keydown', function (e) {
-        var t = document.activeElement;
-        var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
-        if (typing) return;
-        if (e.key === 'ArrowLeft') cycle(-1);
-        if (e.key === 'ArrowRight') cycle(1);
-    });
-
-    // Démo locale : le chevron de la carte témoin bascule replié/déplié, pour juger le glyphe
-    // "caret" plein dans ses deux états, indépendamment du filet actif.
+    // Plus de switcher : round 1 (structure de l'en-tête) et round 2 (logo, filet) sont tranchés,
+    // il ne reste qu'une seule version à confirmer. Seule interaction restante : le chevron de la
+    // carte témoin, pour juger le glyphe "caret" plein dans ses deux états.
     var chevronExpanded = false;
     function toggleChevron() {
         chevronExpanded = !chevronExpanded;
         document.getElementById('demo-chevron-icon').className =
             'bi ' + (chevronExpanded ? 'bi-caret-down-fill' : 'bi-caret-right-fill');
     }
-
-    applySep(currentSep());
 </script>
 </body>
 </html>
