@@ -73,6 +73,17 @@ public sealed class AuthSession : IDisposable
 
     public Task SignOutAsync() => _client.Auth.SignOut();
 
+    /// <summary>
+    /// Établit la session à partir du <c>hashed_token</c> renvoyé par l'Edge Function
+    /// <c>generate-login-link</c> (reconnexion self-service, issue #53) — contrairement à
+    /// l'Invitation, aucune redirection par URL n'est impliquée ici.
+    /// </summary>
+    public async Task SignInWithTokenHashAsync(string tokenHash)
+    {
+        await _client.Auth.VerifyTokenHash(tokenHash, Constants.EmailOtpType.MagicLink);
+        await RefreshAsync();
+    }
+
     private async Task RefreshAsync()
     {
         Current = await ResolveStateAsync();
