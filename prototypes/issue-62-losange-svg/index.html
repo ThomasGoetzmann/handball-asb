@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prototype logo A.S.B en SVG — issue #62</title>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@900&display=swap" rel="stylesheet">
+<style>
+    /*
+     * Prototype JETABLE (issue #62) — ne pas fusionner dans main tel quel.
+     * Question : recréer en SVG le losange A.S.B actuellement construit en CSS pur
+     * (voir src/HandballAsb.Web/wwwroot/css/app.css, .logo-mark et alentours, issue #55/#58).
+     * Le point dur : le texte "A.S.B" utilise mix-blend-mode:difference en CSS pour rester
+     * lisible sur les deux fonds (noir/blanc) — cet effet n'existe pas dans un SVG/PNG statique
+     * exporté pour une icône PWA. Round 1 : 3 traitements du texte, radicalement différents,
+     * appliqués à la même géométrie de losange (fond noir plein, triangle noir coin haut-gauche
+     * / blanc coin bas-droit) :
+     *   A. Fidèle    — texte dédoublé et découpé exactement sur la diagonale (blanc sur la
+     *                  moitié noire, noir sur la moitié blanche) : reproduit à l'identique
+     *                  l'effet mix-blend-mode actuel, mais dépend d'un alignement précis —
+     *                  risque de mal vieillir à très petite taille (favicon 16px).
+     *   B. Contour   — texte blanc à contour noir, ne dépend d'aucun découpage : reste lisible
+     *                  n'importe où, y compris si la position du texte bouge plus tard.
+     *   C. Décalé    — texte entièrement replié sur la moitié blanche (une seule couleur,
+     *                  aucun découpage) : perd le texte "à cheval" sur les deux moitiés, mais
+     *                  la variante la plus simple et la plus robuste à petite taille.
+     * Chaque variante est montrée dans 3 contextes : l'en-tête réel (fond clair + fond sombre),
+     * l'icône PWA "plein cadre" (favicon/icône générique, coins transparents), et l'icône PWA
+     * "maskable" (fond carré plein, contenu resserré dans la zone de sécurité Android — guides
+     * en pointillés, pas exportés). Géométrie commune (outline/ring/face/moitié) définie une
+     * seule fois par contexte dans le bloc <defs> ci-dessous et réutilisée via <use> : seul le
+     * texte change d'une variante à l'autre.
+     */
+
+    :root {
+        --accent: #ee5a0c;
+        --ink: #0e0c0a;
+        --muted: #4a453f;
+        --line: #e4dfda;
+        --bg: #faf8f6;
+        --surface: #ffffff;
+    }
+
+    [data-theme="dark"] {
+        --accent: #ff6a1a;
+        --ink: #fbf9f6;
+        --muted: #bfb9b1;
+        --line: #3a3532;
+        --bg: #121110;
+        --surface: #1c1a18;
+    }
+
+    body {
+        margin: 0;
+        padding: 24px 16px 100px;
+        font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: #f2f0ee;
+        color: #0e0c0a;
+    }
+
+    .brand-font {
+        font-family: 'Chivo', -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 900;
+    }
+
+    h1 {
+        font-size: 18px;
+        margin: 0 0 4px;
+    }
+
+    .question {
+        max-width: 640px;
+        color: #4a453f;
+        font-size: 13px;
+        line-height: 1.5;
+        margin: 0 0 28px;
+    }
+
+    section {
+        max-width: 720px;
+        margin: 0 0 28px;
+        padding: 16px;
+        background: #fff;
+        border: 1px solid #e4dfda;
+        border-radius: 6px;
+    }
+
+    section h2 {
+        font-size: 14px;
+        margin: 0 0 4px;
+    }
+
+    section .legend {
+        font-size: 12px;
+        color: #4a453f;
+        margin: 0 0 14px;
+    }
+
+    /* --- En-tête réel : reprend .topline/.brand-inline/.brand-title de app.css --- */
+    .topline-preview {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 14px 16px;
+        border-radius: 4px;
+        margin-bottom: 10px;
+        background: var(--bg);
+    }
+
+    .topline-preview:last-child { margin-bottom: 0; }
+
+    .brand-inline {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .brand-title {
+        font-size: 13px;
+        letter-spacing: .3px;
+        color: var(--ink);
+    }
+
+    .theme-tag {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: .4px;
+        color: var(--muted);
+    }
+
+    .logo-svg-header { width: 42px; height: 22px; flex-shrink: 0; display: block; }
+
+    /* --- Icônes PWA : grille de tailles + fond damier pour révéler la transparence --- */
+    .icon-row {
+        display: flex;
+        align-items: flex-end;
+        gap: 24px;
+        flex-wrap: wrap;
+    }
+
+    .icon-cell { text-align: center; }
+
+    .icon-cell .size-label {
+        display: block;
+        margin-top: 6px;
+        font-size: 11px;
+        color: #4a453f;
+    }
+
+    .checkerboard {
+        background-image:
+            linear-gradient(45deg, #ddd 25%, transparent 25%),
+            linear-gradient(-45deg, #ddd 25%, transparent 25%),
+            linear-gradient(45deg, transparent 75%, #ddd 75%),
+            linear-gradient(-45deg, transparent 75%, #ddd 75%);
+        background-size: 12px 12px;
+        background-position: 0 0, 0 6px, 6px -6px, -6px 0px;
+        border-radius: 8px;
+        display: inline-block;
+        line-height: 0;
+    }
+
+    .icon-svg { display: block; }
+
+    /* --- Icône maskable : fond noir plein, losange resserré, guides en pointillés --- */
+    .mask-wrap { display: inline-block; border-radius: 8px; overflow: hidden; }
+
+    .guide-legend {
+        font-size: 11px;
+        color: #4a453f;
+        margin-top: 8px;
+    }
+    .guide-legend .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+
+    /* --- Barre de bascule flottante (variantes A/B/C), même mécanique que prototypes/issue-55 --- */
+    .switcher {
+        position: fixed;
+        left: 50%;
+        bottom: 18px;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 14px;
+        background: #0e0c0a;
+        color: #fff;
+        border-radius: 999px;
+        box-shadow: 0 6px 18px rgba(0,0,0,.25);
+        font-size: 13px;
+        z-index: 10;
+    }
+    .switcher button {
+        background: rgba(255,255,255,.12);
+        border: none;
+        color: #fff;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        cursor: pointer;
+        font-size: 14px;
+        line-height: 1;
+    }
+    .switcher button:hover { background: rgba(255,255,255,.24); }
+    .switcher .label { min-width: 190px; text-align: center; }
+
+    [data-variant] .variant-only { display: none; }
+    .variant-a .variant-only-a,
+    .variant-b .variant-only-b,
+    .variant-c .variant-only-c { display: inline; }
+</style>
+</head>
+<body class="variant-a" id="body" data-variant>
+
+<h1 class="brand-font">Logo A.S.B en SVG — issue #62</h1>
+<p class="question">
+    Trois traitements du texte "A.S.B" sur le losange noir/blanc (voir le commentaire en tête du
+    fichier). Bascule entre variantes avec la barre en bas ou les flèches ← →.
+    Réutilise la géométrie et les tokens réels de l'app — rien ici n'est câblé dans le vrai code.
+</p>
+
+<!-- Géométrie partagée : définie une fois par contexte (en-tête / icône), réutilisée via <use>
+     dans chaque variante. Seul le texte diffère d'une variante à l'autre. -->
+<svg aria-hidden="true" style="position:absolute; width:0; height:0; overflow:hidden;">
+  <defs>
+    <!-- En-tête : viewBox 84x44 (2x la taille réelle du .logo-mark, 42x22, pour plus de netteté) -->
+    <polygon id="hdr-outline" points="42,0 84,22 42,44 0,22" />
+    <polygon id="hdr-ring" points="42,4 80,22 42,40 4,22" />
+    <polygon id="hdr-face" points="42,8 76,22 42,36 8,22" />
+    <clipPath id="hdr-face-clip"><use href="#hdr-face" /></clipPath>
+    <clipPath id="hdr-tri-ul"><polygon points="8,8 76,8 8,36" /></clipPath>
+    <clipPath id="hdr-tri-lr"><polygon points="76,8 76,36 8,36" /></clipPath>
+
+    <!-- Icône PWA : viewBox 100x100, losange carré (contrairement au rhombus allongé de
+         l'en-tête) — une icône d'app doit rester carrée, le vrai losange du club est ici
+         redessiné en diamant régulier plutôt qu'étiré. -->
+    <polygon id="icon-outline" points="50,0 100,50 50,100 0,50" />
+    <polygon id="icon-ring" points="50,5 95,50 50,95 5,50" />
+    <polygon id="icon-face" points="50,10 90,50 50,90 10,50" />
+    <clipPath id="icon-face-clip"><use href="#icon-face" /></clipPath>
+    <clipPath id="icon-tri-ul"><polygon points="10,10 90,10 10,90" /></clipPath>
+    <clipPath id="icon-tri-lr"><polygon points="90,10 90,90 10,90" /></clipPath>
+  </defs>
+</svg>
+
+<section>
+    <h2>1. En-tête réel (<code>.topline</code>/<code>.brand-inline</code>)</h2>
+    <p class="legend">Même geste que le <code>.logo-mark</code> actuel : outline blanc (fait ressortir le noir en thème sombre) → ring noir → face blanche coupée par un triangle noir sur le coin haut-gauche.</p>
+
+    <div class="topline-preview" data-theme="light">
+        <div class="brand-inline">
+            <svg class="logo-svg-header" viewBox="0 0 84 44">
+                <use href="#hdr-outline" fill="#fff" />
+                <use href="#hdr-ring" fill="#000" />
+                <g clip-path="url(#hdr-face-clip)">
+                    <use href="#hdr-face" fill="#fff" />
+                    <polygon points="8,8 76,8 8,36" fill="#000" />
+                </g>
+                <!-- Variante A : texte dédoublé, découpé sur la diagonale -->
+                <g class="variant-only variant-only-a">
+                    <text x="42" y="22" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#fff" clip-path="url(#hdr-tri-ul)">A.S.B</text>
+                    <text x="42" y="22" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000" clip-path="url(#hdr-tri-lr)">A.S.B</text>
+                </g>
+                <!-- Variante B : texte à contour, aucun découpage -->
+                <text class="variant-only variant-only-b" x="42" y="22" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#fff" stroke="#000" stroke-width="1.5" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
+                <!-- Variante C : texte replié sur la moitié blanche -->
+                <text class="variant-only variant-only-c" x="50" y="30" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#000">A.S.B</text>
+            </svg>
+            <span class="brand-title brand-font">ASB HANDBALL</span>
+        </div>
+        <span class="theme-tag">thème clair</span>
+    </div>
+
+    <div class="topline-preview" data-theme="dark">
+        <div class="brand-inline">
+            <svg class="logo-svg-header" viewBox="0 0 84 44">
+                <use href="#hdr-outline" fill="#fff" />
+                <use href="#hdr-ring" fill="#000" />
+                <g clip-path="url(#hdr-face-clip)">
+                    <use href="#hdr-face" fill="#fff" />
+                    <polygon points="8,8 76,8 8,36" fill="#000" />
+                </g>
+                <g class="variant-only variant-only-a">
+                    <text x="42" y="22" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#fff" clip-path="url(#hdr-tri-ul)">A.S.B</text>
+                    <text x="42" y="22" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#000" clip-path="url(#hdr-tri-lr)">A.S.B</text>
+                </g>
+                <text class="variant-only variant-only-b" x="42" y="22" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#fff" stroke="#000" stroke-width="1.5" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
+                <text class="variant-only variant-only-c" x="50" y="30" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#000">A.S.B</text>
+            </svg>
+            <span class="brand-title brand-font" style="color:#fbf9f6">ASB HANDBALL</span>
+        </div>
+        <span class="theme-tag" style="color:#bfb9b1">thème sombre</span>
+    </div>
+</section>
+
+<section>
+    <h2>2. Icône PWA — plein cadre (favicon / icône générique)</h2>
+    <p class="legend">Coins transparents en dehors du losange (damier = zone transparente) : pas de zone de sécurité ici, l'icône bord-à-bord. Trois tailles pour juger la lisibilité du texte quand ça rétrécit.</p>
+    <div class="icon-row">
+        <div class="icon-cell">
+            <span class="checkerboard"><svg class="icon-svg" width="128" height="128" viewBox="0 0 100 100">
+                <use href="#icon-outline" fill="#fff" />
+                <use href="#icon-ring" fill="#000" />
+                <g clip-path="url(#icon-face-clip)">
+                    <use href="#icon-face" fill="#fff" />
+                    <polygon points="10,10 90,10 10,90" fill="#000" />
+                </g>
+                <g class="variant-only variant-only-a">
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" clip-path="url(#icon-tri-ul)">A.S.B</text>
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000" clip-path="url(#icon-tri-lr)">A.S.B</text>
+                </g>
+                <text class="variant-only variant-only-b" x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" stroke="#000" stroke-width="2" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
+                <text class="variant-only variant-only-c" x="60" y="62" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">A.S.B</text>
+            </svg></span>
+            <span class="size-label">512×512</span>
+        </div>
+        <div class="icon-cell">
+            <span class="checkerboard"><svg class="icon-svg" width="48" height="48" viewBox="0 0 100 100">
+                <use href="#icon-outline" fill="#fff" />
+                <use href="#icon-ring" fill="#000" />
+                <g clip-path="url(#icon-face-clip)">
+                    <use href="#icon-face" fill="#fff" />
+                    <polygon points="10,10 90,10 10,90" fill="#000" />
+                </g>
+                <g class="variant-only variant-only-a">
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" clip-path="url(#icon-tri-ul)">A.S.B</text>
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000" clip-path="url(#icon-tri-lr)">A.S.B</text>
+                </g>
+                <text class="variant-only variant-only-b" x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" stroke="#000" stroke-width="2" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
+                <text class="variant-only variant-only-c" x="60" y="62" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">A.S.B</text>
+            </svg></span>
+            <span class="size-label">48×48</span>
+        </div>
+        <div class="icon-cell">
+            <span class="checkerboard"><svg class="icon-svg" width="24" height="24" viewBox="0 0 100 100">
+                <use href="#icon-outline" fill="#fff" />
+                <use href="#icon-ring" fill="#000" />
+                <g clip-path="url(#icon-face-clip)">
+                    <use href="#icon-face" fill="#fff" />
+                    <polygon points="10,10 90,10 10,90" fill="#000" />
+                </g>
+                <g class="variant-only variant-only-a">
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" clip-path="url(#icon-tri-ul)">A.S.B</text>
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000" clip-path="url(#icon-tri-lr)">A.S.B</text>
+                </g>
+                <text class="variant-only variant-only-b" x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" stroke="#000" stroke-width="2" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
+                <text class="variant-only variant-only-c" x="60" y="62" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">A.S.B</text>
+            </svg></span>
+            <span class="size-label">24×24 (favicon)</span>
+        </div>
+    </div>
+</section>
+
+<section>
+    <h2>3. Icône PWA — maskable (Android, zone de sécurité)</h2>
+    <p class="legend">
+        Fond carré plein (obligatoire pour une icône maskable, le système applique son propre
+        masque par-dessus) ; le losange est resserré à 62 % et centré. Cercles en pointillés =
+        guides de zone de sécurité uniquement (pas exportés) :
+    </p>
+    <div class="mask-wrap">
+        <svg class="icon-svg" width="160" height="160" viewBox="0 0 100 100">
+            <rect x="0" y="0" width="100" height="100" fill="#000" />
+            <g transform="translate(50,50) scale(0.62) translate(-50,-50)">
+                <use href="#icon-outline" fill="#fff" />
+                <use href="#icon-ring" fill="#000" />
+                <g clip-path="url(#icon-face-clip)">
+                    <use href="#icon-face" fill="#fff" />
+                    <polygon points="10,10 90,10 10,90" fill="#000" />
+                </g>
+                <g class="variant-only variant-only-a">
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" clip-path="url(#icon-tri-ul)">A.S.B</text>
+                    <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000" clip-path="url(#icon-tri-lr)">A.S.B</text>
+                </g>
+                <text class="variant-only variant-only-b" x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#fff" stroke="#000" stroke-width="2" paint-order="stroke" stroke-linejoin="round">A.S.B</text>
+                <text class="variant-only variant-only-c" x="60" y="62" text-anchor="middle" dominant-baseline="central" font-size="15" fill="#000">A.S.B</text>
+            </g>
+            <circle cx="50" cy="50" r="40" fill="none" stroke="#ff6a1a" stroke-width="0.8" stroke-dasharray="3 2" />
+            <circle cx="50" cy="50" r="33" fill="none" stroke="#7fd0ff" stroke-width="0.8" stroke-dasharray="3 2" />
+        </svg>
+    </div>
+    <p class="guide-legend">
+        <span class="dot" style="background:#ff6a1a"></span>zone de sécurité large (80 % Ø, spec maskable)&nbsp;&nbsp;
+        <span class="dot" style="background:#7fd0ff"></span>zone conservatrice (66 % Ø, Android adaptive icon)
+    </p>
+</section>
+
+<div class="switcher">
+    <button type="button" id="prev" aria-label="Variante précédente">‹</button>
+    <span class="label" id="label">A — Fidèle (texte découpé sur la diagonale)</span>
+    <button type="button" id="next" aria-label="Variante suivante">›</button>
+</div>
+
+<script>
+    var VARIANTS = {
+        A: "A — Fidèle (texte découpé sur la diagonale)",
+        B: "B — Contour (texte + contour, aucun découpage)",
+        C: "C — Décalé (texte replié sur la moitié blanche)"
+    };
+    var KEYS = Object.keys(VARIANTS);
+
+    function currentVariant() {
+        var v = new URLSearchParams(location.search).get('variant');
+        return (v && VARIANTS[v.toUpperCase()]) ? v.toUpperCase() : 'A';
+    }
+
+    function applyVariant(key) {
+        document.getElementById('body').className = 'variant-' + key.toLowerCase();
+        document.getElementById('label').textContent = VARIANTS[key];
+        var url = new URL(location.href);
+        url.searchParams.set('variant', key);
+        history.replaceState(null, '', url);
+    }
+
+    function shift(delta) {
+        var i = KEYS.indexOf(currentVariant());
+        applyVariant(KEYS[(i + delta + KEYS.length) % KEYS.length]);
+    }
+
+    document.getElementById('prev').addEventListener('click', function () { shift(-1); });
+    document.getElementById('next').addEventListener('click', function () { shift(1); });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft') shift(-1);
+        if (e.key === 'ArrowRight') shift(1);
+    });
+
+    applyVariant(currentVariant());
+</script>
+
+</body>
+</html>
