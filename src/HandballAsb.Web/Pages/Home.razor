@@ -1,7 +1,9 @@
 @page "/"
+@layout LoginLayout
 @using HandballAsb.Web.Components
 @using HandballAsb.Web.Auth
 @inject AuthSession AuthSession
+@inject NavigationManager NavigationManager
 @implements IDisposable
 
 <PageTitle>handball-asb</PageTitle>
@@ -10,12 +12,7 @@
 {
     <p>Chargement…</p>
 }
-else if (AuthSession.Current is AuthSessionState.Authenticated authenticated)
-{
-    <AppShell UserId="authenticated.UserId" DisplayName="@(authenticated.DisplayName ?? authenticated.Email)"
-              Email="@authenticated.Email" OnSignOut="SignOutAsync" />
-}
-else
+else if (AuthSession.Current is not AuthSessionState.Authenticated)
 {
     <LoginForm />
 }
@@ -25,6 +22,15 @@ else
     {
         AuthSession.Changed += OnAuthSessionChanged;
         await AuthSession.InitializeAsync();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender && AuthSession.Current is AuthSessionState.Authenticated)
+        {
+            // Redirection côté client vers /matchs ou /entrainements selon la préférence (#70)
+            NavigationManager.NavigateTo("/matchs", replace: true);
+        }
     }
 
     private void OnAuthSessionChanged(AuthSessionState state) => _ = InvokeAsync(StateHasChanged);

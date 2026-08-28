@@ -1,0 +1,157 @@
+@inherits LayoutComponentBase
+@using HandballAsb.Web.Matches
+@using HandballAsb.Web.Theme
+@using HandballAsb.Web.Trainings
+@inject NavigationManager NavigationManager
+@inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
+@inject ThemePreferenceStore ThemePreferenceStore
+@inject TrainingService TrainingService
+
+<div class="app-shell">
+    <div class="topline">
+        @* Marque du club : losange noir/blanc "A.S.B" (vrai logo), asset SVG — voir issue #62.
+           Couleurs fixes (noir/blanc) dans le fichier, indépendantes du thème clair/sombre de
+           l'app. Clickable et ramène à l'accueil (issue #67). *@
+        <a class="brand-inline" href="/" title="Retour à l'accueil">
+            <img class="logo-mark" src="img/logo-asb.svg" alt="A.S.B" />
+            <span class="brand-title">ASB Handball</span>
+        </a>
+        <span class="topline-right">
+            <span class="user-name"><i class="bi bi-person-circle"></i>@_displayName</span>
+            @* Icône ⚙ toujours présente (spec §7.1) : Préférences et Profil pour tout rôle,
+               + Annuler des Entraînements et Inviter pour l'Entraîneur/Admin. Item "Administration"
+               (spec §7.1, is_admin) hors scope de #28, pas encore construit. *@
+            <span class="settings-gear">
+                <button type="button" class="gear-button" @onclick="ToggleSettingsMenu" title="Préférences"><i class="bi bi-gear-fill"></i></button>
+                @if (_settingsMenuOpen)
+                {
+                    <div class="settings-menu">
+                        <button type="button" @onclick="() => NavigateToPreferences()">Préférences</button>
+                        <button type="button" @onclick="() => NavigateToProfile()">Profil</button>
+                        @if (_isCoachOrAdmin)
+                        {
+                            <button type="button" @onclick="() => NavigateToCancellation()">Annuler des Entraînements</button>
+                            <button type="button" @onclick="() => NavigateToInviter()">Inviter</button>
+                        }
+                    </div>
+                }
+            </span>
+            <button type="button" class="signout-button" @onclick="() => OnSignOut.InvokeAsync()" title="Se déconnecter"><i class="bi bi-box-arrow-right"></i></button>
+        </span>
+    </div>
+    <div class="header-divider"></div>
+
+    @if (_teamId is null)
+    {
+        <p class="empty">Aucune Équipe trouvée.</p>
+    }
+    else
+    {
+        @Body
+    }
+
+    <div class="tab-bar">
+        <a href="/entrainements" class="@(_isTrainingTab ? "active" : "")"><i class="bi bi-stopwatch"></i>Entraînement</a>
+        <a href="/matchs" class="@(_isMatchTab ? "active" : "")"><i class="bi bi-trophy"></i>Match</a>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid UserId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string DisplayName { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Email { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback OnSignOut { get; set; }
+
+    private Guid? _teamId;
+    private bool _isCoachOrAdmin;
+    private bool _isPlayer;
+    private bool _settingsMenuOpen;
+    private string _displayName = string.Empty;
+    private bool _isTrainingTab;
+    private bool _isMatchTab;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _displayName = DisplayName;
+        var matchHorizon = MatchHorizonPreferenceStore.Load();
+        var theme = ThemePreferenceStore.Load();
+        ThemePreferenceStore.ApplyToDocument(theme);
+        _teamId = await TrainingService.ResolveCurrentTeamIdAsync(UserId);
+        if (_teamId is { } teamId)
+        {
+            _ = LoadRolesAsync(teamId);
+        }
+        NavigationManager.LocationChanged += OnLocationChanged;
+        UpdateTabState();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            UpdateTabState();
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        UpdateTabState();
+        StateHasChanged();
+    }
+
+    private void UpdateTabState()
+    {
+        var uri = NavigationManager.Uri;
+        _isTrainingTab = uri.EndsWith("/entrainements") || uri.EndsWith("/entrainements/");
+        _isMatchTab = uri.EndsWith("/matchs") || uri.EndsWith("/matchs/");
+    }
+
+    private async Task LoadRolesAsync(Guid teamId)
+    {
+        var isCoachOrAdminTask = TrainingService.IsCoachOrAdminAsync(teamId, UserId);
+        var isPlayerTask = TrainingService.IsActivePlayerAsync(teamId, UserId);
+        await Task.WhenAll(isCoachOrAdminTask, isPlayerTask);
+
+        _isCoachOrAdmin = isCoachOrAdminTask.Result;
+        _isPlayer = isPlayerTask.Result;
+        StateHasChanged();
+    }
+
+    private void ToggleSettingsMenu() => _settingsMenuOpen = !_settingsMenuOpen;
+
+    private void NavigateToPreferences()
+    {
+        _settingsMenuOpen = false;
+        NavigationManager.NavigateTo("/preferences");
+    }
+
+    private void NavigateToProfile()
+    {
+        _settingsMenuOpen = false;
+        NavigationManager.NavigateTo("/profil");
+    }
+
+    private void NavigateToCancellation()
+    {
+        _settingsMenuOpen = false;
+        NavigationManager.NavigateTo("/annulation-entrainement");
+    }
+
+    private void NavigateToInviter()
+    {
+        _settingsMenuOpen = false;
+        NavigationManager.NavigateTo("/inviter");
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+}

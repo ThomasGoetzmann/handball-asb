@@ -150,7 +150,8 @@ public sealed class MatchScreenTests(TrainingScreenFixture fixture)
 
     private static async Task<IPage> NavigateToMatchesAsync(IPage page)
     {
-        await page.Locator(".tab-bar button:has-text('Match')").ClickAsync();
+        await page.Locator(".tab-bar a:has-text('Match')").ClickAsync();
+        await page.WaitForURLAsync("**/matchs");
         await page.WaitForSelectorAsync(".card-list, .empty");
         return page;
     }

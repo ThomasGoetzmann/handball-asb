@@ -94,8 +94,9 @@ public sealed class ProfileScreenTests(TrainingScreenFixture fixture)
 
             // Act : persiste après reload.
             await page.ReloadAsync();
-            await page.WaitForSelectorAsync(".card-list, .empty");
-            await OpenProfilePanelAsync(page);
+            await page.WaitForSelectorAsync(".profile-panel");
+            var displayNameInputAfterReload = page.Locator(".profile-panel input[type=text]");
+            await Assertions.Expect(displayNameInputAfterReload).Not.ToHaveValueAsync(string.Empty);
 
             // Assert
             await Assertions.Expect(page.Locator(".profile-panel input[type=text]")).ToHaveValueAsync(renamed);
@@ -105,7 +106,14 @@ public sealed class ProfileScreenTests(TrainingScreenFixture fixture)
             // Restaure le nom d'origine : compte fixture partagé par tous les autres tests Playwright.
             if (original is not null)
             {
-                await OpenProfilePanelAsync(page);
+                // Navigue vers le profil si pas déjà sur la page
+                if (!page.Url.EndsWith("/profil"))
+                {
+                    await page.Locator("button.gear-button").ClickAsync();
+                    await page.Locator(".settings-menu button:has-text('Profil')").ClickAsync();
+                    await page.WaitForURLAsync("**/profil");
+                }
+
                 await page.Locator(".profile-panel input[type=text]").FillAsync(original);
                 await page.Locator(".profile-panel > button:has-text('Enregistrer')").ClickAsync();
             }
@@ -169,6 +177,7 @@ public sealed class ProfileScreenTests(TrainingScreenFixture fixture)
     {
         await page.Locator("button.gear-button").ClickAsync();
         await page.Locator(".settings-menu button:has-text('Profil')").ClickAsync();
+        await page.WaitForURLAsync("**/profil");
 
         // Le panneau s'affiche avant la fin du chargement (nom d'affichage/Adhésions, tous deux
         // async, OnInitializedAsync) : attendre que le champ soit rempli avant d'interagir avec
