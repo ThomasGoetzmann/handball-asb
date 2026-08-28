@@ -1,0 +1,57 @@
+@page "/login"
+@layout LoginLayout
+@using HandballAsb.Web.Components
+@using HandballAsb.Web.Auth
+@inject AuthSession AuthSession
+@inject NavigationManager NavigationManager
+@implements IDisposable
+
+<PageTitle>handball-asb - Connexion</PageTitle>
+
+@if (AuthSession.Current is AuthSessionState.Loading or AuthSessionState.Authenticated)
+{
+    <p>Chargement…</p>
+}
+else
+{
+    <LoginForm />
+}
+
+@code {
+    // Chemin visé par un lien profond non authentifié (spec #74) — voir AuthenticatedPageBase.
+    [SupplyParameterFromQuery]
+    [Parameter]
+    public string? ReturnUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthSession.Changed += OnAuthSessionChanged;
+        await AuthSession.InitializeAsync();
+        RedirectIfAuthenticated(AuthSession.Current);
+    }
+
+    private void OnAuthSessionChanged(AuthSessionState state)
+    {
+        _ = InvokeAsync(() =>
+        {
+            RedirectIfAuthenticated(state);
+            StateHasChanged();
+        });
+    }
+
+    private void RedirectIfAuthenticated(AuthSessionState state)
+    {
+        if (state is AuthSessionState.Authenticated)
+        {
+            NavigationManager.NavigateTo(SafeReturnUrl(), replace: true);
+        }
+    }
+
+    // N'accepte qu'un chemin interne, pour éviter une redirection ouverte vers un autre site.
+    private string SafeReturnUrl() =>
+        ReturnUrl is { Length: > 0 } url && url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal)
+            ? url
+            : "/entrainements";
+
+    public void Dispose() => AuthSession.Changed -= OnAuthSessionChanged;
+}

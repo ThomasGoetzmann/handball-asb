@@ -20,7 +20,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
     public async Task RespondPresent_MaterializesAndPersistsAfterFullReload()
     {
         // Arrange
-        var page = await fixture.LoginAsync(PlayerEmail);
+        var page = await LoginAndNavigateToTrainingsAsync(fixture, PlayerEmail);
         try
         {
             var card = await EnsureUnansweredAsync(page, cardIndex: 0);
@@ -50,7 +50,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
     public async Task ChangeResponse_UpdatesCardAndRoster()
     {
         // Arrange
-        var page = await fixture.LoginAsync(PlayerEmail);
+        var page = await LoginAndNavigateToTrainingsAsync(fixture, PlayerEmail);
         try
         {
             var card = await EnsureUnansweredAsync(page, cardIndex: 1);
@@ -80,7 +80,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
     public async Task CancelResponse_RevertsToUnanswered()
     {
         // Arrange
-        var page = await fixture.LoginAsync(PlayerEmail);
+        var page = await LoginAndNavigateToTrainingsAsync(fixture, PlayerEmail);
         try
         {
             var card = await EnsureUnansweredAsync(page, cardIndex: 2);
@@ -109,7 +109,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
     {
         // Arrange / Act : icône ⚙ toujours présente (spec §7.1) — Préférences pour tout rôle,
         // "Annuler des Entraînements" réservé à l'Entraîneur/Admin (issue #28).
-        var coachPage = await fixture.LoginAsync(CoachEmail);
+        var coachPage = await LoginAndNavigateToTrainingsAsync(fixture, CoachEmail);
         var playerPage = await fixture.LoginAsync(PlayerEmail);
         try
         {
@@ -132,7 +132,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
     {
         // Arrange : le Joueur sert de référence — boutons visibles pour lui,
         // sur une carte sans réponse (EnsureUnansweredAsync le vérifie déjà).
-        var coachPage = await fixture.LoginAsync(CoachEmail);
+        var coachPage = await LoginAndNavigateToTrainingsAsync(fixture, CoachEmail);
         var playerPage = await fixture.LoginAsync(PlayerEmail);
         try
         {
@@ -234,7 +234,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
         // Arrange : le Joueur matérialise l'Entraînement (une Réponse) — indice 3, distinct des
         // autres tests de cette classe (0-2 déjà utilisés, 5 par CreateCancellation_...).
         var playerPage = await fixture.LoginAsync(PlayerEmail);
-        var coachPage = await fixture.LoginAsync(CoachEmail);
+        var coachPage = await LoginAndNavigateToTrainingsAsync(fixture, CoachEmail);
         Guid? cancellationId = null;
         try
         {
@@ -279,6 +279,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
     {
         await page.Locator("button.gear-button").ClickAsync();
         await page.Locator(".settings-menu button:has-text('Annuler des Entraînements')").ClickAsync();
+        await page.WaitForURLAsync("**/annulation-entrainement");
     }
 
     /// <summary>
@@ -308,6 +309,15 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
 
             found++;
         }
+    }
+
+    private static async Task<IPage> LoginAndNavigateToTrainingsAsync(TrainingScreenFixture fixture, string email)
+    {
+        var page = await fixture.LoginAsync(email);
+        await page.Locator(".tab-bar a:has-text('Entraînement')").ClickAsync();
+        await page.WaitForURLAsync("**/entrainements");
+        await page.WaitForSelectorAsync(".card-list, .empty");
+        return page;
     }
 
     private static ILocator GetCard(IPage page, int cardIndex) => page.Locator(".card").Nth(cardIndex);

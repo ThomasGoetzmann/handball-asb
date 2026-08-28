@@ -1,0 +1,182 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@using HandballAsb.Web.Matches
+@using HandballAsb.Web.Theme
+@using HandballAsb.Web.Trainings
+@inject AuthSession AuthSession
+@inject NavigationManager NavigationManager
+@inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
+@inject ThemePreferenceStore ThemePreferenceStore
+@inject TrainingService TrainingService
+
+<div class="app-shell">
+    <div class="topline">
+        @* Marque du club : losange noir/blanc "A.S.B" (vrai logo), asset SVG — voir issue #62.
+           Couleurs fixes (noir/blanc) dans le fichier, indépendantes du thème clair/sombre de
+           l'app. Clickable et ramène à l'accueil (issue #67). *@
+        <a class="brand-inline" href="/" title="Retour à l'accueil">
+            <img class="logo-mark" src="img/logo-asb.svg" alt="A.S.B" />
+            <span class="brand-title">ASB Handball</span>
+        </a>
+        <span class="topline-right">
+            <span class="user-name"><i class="bi bi-person-circle"></i>@_displayName</span>
+            @* Icône ⚙ toujours présente (spec §7.1) : Préférences et Profil pour tout rôle,
+               + Annuler des Entraînements et Inviter pour l'Entraîneur/Admin. Item "Administration"
+               (spec §7.1, is_admin) hors scope de #28, pas encore construit. *@
+            <span class="settings-gear">
+                <button type="button" class="gear-button" @onclick="ToggleSettingsMenu" title="Préférences"><i class="bi bi-gear-fill"></i></button>
+                @if (_settingsMenuOpen)
+                {
+                    <div class="settings-menu">
+                        <button type="button" @onclick="() => NavigateToPreferences()">Préférences</button>
+                        <button type="button" @onclick="() => NavigateToProfile()">Profil</button>
+                        @if (_isCoachOrAdmin)
+                        {
+                            <button type="button" @onclick="() => NavigateToCancellation()">Annuler des Entraînements</button>
+                            <button type="button" @onclick="() => NavigateToInviter()">Inviter</button>
+                        }
+                    </div>
+                }
+            </span>
+            <button type="button" class="signout-button" @onclick="SignOutAsync" title="Se déconnecter"><i class="bi bi-box-arrow-right"></i></button>
+        </span>
+    </div>
+    <div class="header-divider"></div>
+
+    @if (AuthSession.Current is not AuthSessionState.Authenticated)
+    {
+        <p>Chargement…</p>
+    }
+    else if (_teamId is null)
+    {
+        <p class="empty">Aucune Équipe trouvée.</p>
+    }
+    else
+    {
+        @Body
+    }
+
+    <div class="tab-bar">
+        <a href="/entrainements" class="@(_isTrainingTab ? "active" : "")"><i class="bi bi-stopwatch"></i>Entraînement</a>
+        <a href="/matchs" class="@(_isMatchTab ? "active" : "")"><i class="bi bi-trophy"></i>Match</a>
+    </div>
+</div>
+
+@code {
+    private Guid? _teamId;
+    private bool _isCoachOrAdmin;
+    private bool _settingsMenuOpen;
+    private string _displayName = string.Empty;
+    private bool _isTrainingTab;
+    private bool _isMatchTab;
+
+    // Un @layout Blazor ne reçoit pas de paramètres de la page qu'il habille : contrairement à
+    // l'ancien AppShell (composant enfant explicite), ce layout lit directement AuthSession et
+    // réagit à ses changements. Il doit l'amorcer lui-même (sans effet si déjà fait, voir
+    // AuthSession.InitializeAsync) : tant que ce layout affiche "Chargement…", il conditionne
+    // @Body, donc la page protégée (AuthenticatedPageBase) qui l'amorcerait sinon ne montera jamais.
+    protected override async Task OnInitializedAsync()
+    {
+        AuthSession.Changed += OnAuthSessionChanged;
+        NavigationManager.LocationChanged += OnLocationChanged;
+        UpdateTabState();
+
+        // Posé au chargement, pas seulement au changement (Préférences) : un thème sombre déjà
+        // enregistré doit s'appliquer dès l'arrivée sur l'app, pas seulement après un nouveau choix.
+        var theme = ThemePreferenceStore.Load();
+        ThemePreferenceStore.ApplyToDocument(theme);
+
+        await AuthSession.InitializeAsync();
+        await HandleAuthStateAsync(AuthSession.Current);
+    }
+
+    private void OnAuthSessionChanged(AuthSessionState state) => _ = InvokeAsync(() => HandleAuthStateAsync(state));
+
+    // Une seule Équipe en v1 (spec §1) : résolue une fois, pas de filtre à proposer (spec §7.1).
+    private async Task HandleAuthStateAsync(AuthSessionState state)
+    {
+        if (state is AuthSessionState.Anonymous)
+        {
+            // Deep link non authentifié (spec #74) : ce layout conditionne @Body, donc la
+            // redirection de la page protégée (AuthenticatedPageBase) ne s'exécuterait jamais.
+            LoginRedirect.ToLogin(NavigationManager);
+            return;
+        }
+
+        if (state is not AuthSessionState.Authenticated authenticated)
+        {
+            return;
+        }
+
+        _displayName = authenticated.DisplayName ?? authenticated.Email;
+        if (_teamId is null)
+        {
+            _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
+            if (_teamId is { } teamId)
+            {
+                _isCoachOrAdmin = await TrainingService.IsCoachOrAdminAsync(teamId, authenticated.UserId);
+            }
+        }
+
+        StateHasChanged();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            UpdateTabState();
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        UpdateTabState();
+        StateHasChanged();
+    }
+
+    private void UpdateTabState()
+    {
+        var uri = NavigationManager.Uri;
+        _isTrainingTab = uri.EndsWith("/entrainements") || uri.EndsWith("/entrainements/");
+        _isMatchTab = uri.EndsWith("/matchs") || uri.EndsWith("/matchs/");
+    }
+
+    private void ToggleSettingsMenu() => _settingsMenuOpen = !_settingsMenuOpen;
+
+    private void NavigateToPreferences()
+    {
+        _settingsMenuOpen = false;
+        NavigationManager.NavigateTo("/preferences");
+    }
+
+    private void NavigateToProfile()
+    {
+        _settingsMenuOpen = false;
+        NavigationManager.NavigateTo("/profil");
+    }
+
+    private void NavigateToCancellation()
+    {
+        _settingsMenuOpen = false;
+        NavigationManager.NavigateTo("/annulation-entrainement");
+    }
+
+    private void NavigateToInviter()
+    {
+        _settingsMenuOpen = false;
+        NavigationManager.NavigateTo("/inviter");
+    }
+
+    private async Task SignOutAsync()
+    {
+        await AuthSession.SignOutAsync();
+        NavigationManager.NavigateTo("/", replace: true);
+    }
+
+    public void Dispose()
+    {
+        AuthSession.Changed -= OnAuthSessionChanged;
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+}

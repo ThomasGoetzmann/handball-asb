@@ -18,9 +18,10 @@ public sealed class HeaderNavigationTests(TrainingScreenFixture fixture)
         var page = await fixture.LoginAsync(PlayerEmail);
         try
         {
-            // Navigate to a different URL first (simulate user navigating within the app)
-            // This would happen if the app had multiple routes, but since all content is on "/",
-            // we'll just verify the header is clickable and is a link
+            // Navigate to profil first to have a different URL
+            await page.Locator("button.gear-button").ClickAsync();
+            await page.Locator(".settings-menu button:has-text('Profil')").ClickAsync();
+            await page.WaitForURLAsync("**/profil");
 
             // Act
             var brandLink = page.Locator(".brand-inline");
@@ -30,8 +31,8 @@ public sealed class HeaderNavigationTests(TrainingScreenFixture fixture)
             // Assert - verify it's an anchor tag (by checking it responds to click)
             await brandLink.ClickAsync();
 
-            // After clicking, we should still be on the home page (since we started there)
-            // Verify the app shell is still visible
+            // After clicking, we should be redirected to /entrainements (via Home.razor redirect)
+            await page.WaitForURLAsync("**/entrainements");
             await Assertions.Expect(page.Locator(".app-shell")).ToBeVisibleAsync();
         }
         finally

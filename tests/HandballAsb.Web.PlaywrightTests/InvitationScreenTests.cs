@@ -132,6 +132,7 @@ public sealed class InvitationScreenTests(TrainingScreenFixture fixture)
     {
         await page.Locator("button.gear-button").ClickAsync();
         await page.Locator(".settings-menu button:has-text('Inviter')").ClickAsync();
+        await page.WaitForURLAsync("**/inviter");
 
         await page.Locator(".invitation-form input[type=email]").FillAsync(email);
         await page.Locator(".invitation-form input[type=text]").FillAsync("Nouvelle Recrue");
