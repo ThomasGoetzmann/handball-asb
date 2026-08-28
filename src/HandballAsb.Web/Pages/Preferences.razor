@@ -1,14 +1,12 @@
 @page "/preferences"
 @layout AppLayout
+@inherits AuthenticatedPageBase
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Theme
-@using HandballAsb.Web.Auth
 @inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
 @inject ThemePreferenceStore ThemePreferenceStore
-@inject AuthSession AuthSession
-@inject NavigationManager NavigationManager
 
-@if (AuthSession.Current is not AuthSessionState.Authenticated)
+@if (Authenticated is null)
 {
     <p>Chargement…</p>
 }

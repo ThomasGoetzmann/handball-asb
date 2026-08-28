@@ -1,16 +1,14 @@
 @page "/matchs"
 @layout AppLayout
+@inherits AuthenticatedPageBase
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Components.Matches
 @using HandballAsb.Web.Trainings
-@using HandballAsb.Web.Auth
 @inject MatchService MatchService
 @inject TrainingService TrainingService
-@inject AuthSession AuthSession
-@inject NavigationManager NavigationManager
 @inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
 
-@if (AuthSession.Current is not AuthSessionState.Authenticated authenticated)
+@if (Authenticated is null)
 {
     <p>Chargement…</p>
 }
@@ -74,18 +72,15 @@ else
     private bool _isPlayer;
     private MatchDisplayHorizon _horizon;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
-        if (AuthSession.Current is AuthSessionState.Authenticated authenticated)
+        _userId = authenticated.UserId;
+        _horizon = MatchHorizonPreferenceStore.Load();
+        _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
+        if (_teamId is { } teamId)
         {
-            _userId = authenticated.UserId;
-            _horizon = MatchHorizonPreferenceStore.Load();
-            _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
-            if (_teamId is { } teamId)
-            {
-                _isPlayer = await TrainingService.IsActivePlayerAsync(teamId, authenticated.UserId);
-                await ReloadAsync();
-            }
+            _isPlayer = await TrainingService.IsActivePlayerAsync(teamId, authenticated.UserId);
+            await ReloadAsync();
         }
     }
 

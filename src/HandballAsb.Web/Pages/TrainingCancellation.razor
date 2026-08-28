@@ -1,12 +1,10 @@
 @page "/annulation-entrainement"
 @layout AppLayout
+@inherits AuthenticatedPageBase
 @using HandballAsb.Web.Trainings
-@using HandballAsb.Web.Auth
 @inject TrainingService TrainingService
-@inject AuthSession AuthSession
-@inject NavigationManager NavigationManager
 
-@if (AuthSession.Current is not AuthSessionState.Authenticated authenticated)
+@if (Authenticated is null)
 {
     <p>Chargement…</p>
 }
@@ -53,12 +51,9 @@ else
     private DateTime _endDate = DateTime.Today;
     private string? _reason;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
-        if (AuthSession.Current is AuthSessionState.Authenticated authenticated)
-        {
-            _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
-        }
+        _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
     }
 
     private void OnStartDateChanged()
@@ -71,7 +66,7 @@ else
 
     private async Task SubmitAsync()
     {
-        if (AuthSession.Current is not AuthSessionState.Authenticated authenticated || _teamId is not { } teamId)
+        if (Authenticated is not { } authenticated || _teamId is not { } teamId)
         {
             return;
         }

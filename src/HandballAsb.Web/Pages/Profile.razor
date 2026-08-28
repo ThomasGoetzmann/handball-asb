@@ -1,12 +1,10 @@
 @page "/profil"
 @layout AppLayout
+@inherits AuthenticatedPageBase
 @using HandballAsb.Web.Profile
-@using HandballAsb.Web.Auth
 @inject ProfileService ProfileService
-@inject AuthSession AuthSession
-@inject NavigationManager NavigationManager
 
-@if (AuthSession.Current is not AuthSessionState.Authenticated authenticated)
+@if (Authenticated is not { } authenticated)
 {
     <p>Chargement…</p>
 }
@@ -95,23 +93,20 @@ else
     private bool _saving;
     private string? _error;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
-        if (AuthSession.Current is AuthSessionState.Authenticated authenticated)
-        {
-            var userTask = ProfileService.LoadOwnUserAsync(authenticated.UserId);
-            var membershipsTask = ProfileService.LoadActiveMembershipsAsync(authenticated.UserId);
-            await Task.WhenAll(userTask, membershipsTask);
+        var userTask = ProfileService.LoadOwnUserAsync(authenticated.UserId);
+        var membershipsTask = ProfileService.LoadActiveMembershipsAsync(authenticated.UserId);
+        await Task.WhenAll(userTask, membershipsTask);
 
-            _displayName = userTask.Result.DisplayName;
-            _isAdmin = userTask.Result.IsAdmin;
-            _memberships = membershipsTask.Result;
-        }
+        _displayName = userTask.Result.DisplayName;
+        _isAdmin = userTask.Result.IsAdmin;
+        _memberships = membershipsTask.Result;
     }
 
     private async Task SaveDisplayNameAsync()
     {
-        if (AuthSession.Current is not AuthSessionState.Authenticated authenticated)
+        if (Authenticated is not { } authenticated)
         {
             return;
         }

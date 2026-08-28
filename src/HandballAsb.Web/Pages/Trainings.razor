@@ -1,13 +1,11 @@
 @page "/entrainements"
 @layout AppLayout
+@inherits AuthenticatedPageBase
 @using HandballAsb.Web.Components.Trainings
 @using HandballAsb.Web.Trainings
-@using HandballAsb.Web.Auth
 @inject TrainingService TrainingService
-@inject AuthSession AuthSession
-@inject NavigationManager NavigationManager
 
-@if (AuthSession.Current is not AuthSessionState.Authenticated authenticated)
+@if (Authenticated is null)
 {
     <p>Chargement…</p>
 }
@@ -56,18 +54,15 @@ else
     private bool _isCoachOrAdmin;
     private bool _isPlayer;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
-        if (AuthSession.Current is AuthSessionState.Authenticated authenticated)
+        _userId = authenticated.UserId;
+        _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
+        if (_teamId is { } teamId)
         {
-            _userId = authenticated.UserId;
-            _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
-            if (_teamId is { } teamId)
-            {
-                _isCoachOrAdmin = await TrainingService.IsCoachOrAdminAsync(teamId, authenticated.UserId);
-                _isPlayer = await TrainingService.IsActivePlayerAsync(teamId, authenticated.UserId);
-                await ReloadAsync();
-            }
+            _isCoachOrAdmin = await TrainingService.IsCoachOrAdminAsync(teamId, authenticated.UserId);
+            _isPlayer = await TrainingService.IsActivePlayerAsync(teamId, authenticated.UserId);
+            await ReloadAsync();
         }
     }
 

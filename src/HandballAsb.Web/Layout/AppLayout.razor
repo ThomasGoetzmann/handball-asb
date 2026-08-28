@@ -1,7 +1,9 @@
 @inherits LayoutComponentBase
+@implements IDisposable
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Theme
 @using HandballAsb.Web.Trainings
+@inject AuthSession AuthSession
 @inject NavigationManager NavigationManager
 @inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
 @inject ThemePreferenceStore ThemePreferenceStore
@@ -36,12 +38,16 @@
                     </div>
                 }
             </span>
-            <button type="button" class="signout-button" @onclick="() => OnSignOut.InvokeAsync()" title="Se déconnecter"><i class="bi bi-box-arrow-right"></i></button>
+            <button type="button" class="signout-button" @onclick="SignOutAsync" title="Se déconnecter"><i class="bi bi-box-arrow-right"></i></button>
         </span>
     </div>
     <div class="header-divider"></div>
 
-    @if (_teamId is null)
+    @if (AuthSession.Current is not AuthSessionState.Authenticated)
+    {
+        <p>Chargement…</p>
+    }
+    else if (_teamId is null)
     {
         <p class="empty">Aucune Équipe trouvée.</p>
     }
@@ -57,39 +63,62 @@
 </div>
 
 @code {
-    [Parameter, EditorRequired]
-    public Guid UserId { get; set; }
-
-    [Parameter, EditorRequired]
-    public string DisplayName { get; set; } = string.Empty;
-
-    [Parameter, EditorRequired]
-    public string Email { get; set; } = string.Empty;
-
-    [Parameter]
-    public EventCallback OnSignOut { get; set; }
-
     private Guid? _teamId;
     private bool _isCoachOrAdmin;
-    private bool _isPlayer;
     private bool _settingsMenuOpen;
     private string _displayName = string.Empty;
     private bool _isTrainingTab;
     private bool _isMatchTab;
 
+    // Un @layout Blazor ne reçoit pas de paramètres de la page qu'il habille : contrairement à
+    // l'ancien AppShell (composant enfant explicite), ce layout lit directement AuthSession et
+    // réagit à ses changements. Il doit l'amorcer lui-même (sans effet si déjà fait, voir
+    // AuthSession.InitializeAsync) : tant que ce layout affiche "Chargement…", il conditionne
+    // @Body, donc la page protégée (AuthenticatedPageBase) qui l'amorcerait sinon ne montera jamais.
     protected override async Task OnInitializedAsync()
     {
-        _displayName = DisplayName;
-        var matchHorizon = MatchHorizonPreferenceStore.Load();
-        var theme = ThemePreferenceStore.Load();
-        ThemePreferenceStore.ApplyToDocument(theme);
-        _teamId = await TrainingService.ResolveCurrentTeamIdAsync(UserId);
-        if (_teamId is { } teamId)
-        {
-            _ = LoadRolesAsync(teamId);
-        }
+        AuthSession.Changed += OnAuthSessionChanged;
         NavigationManager.LocationChanged += OnLocationChanged;
         UpdateTabState();
+
+        // Posé au chargement, pas seulement au changement (Préférences) : un thème sombre déjà
+        // enregistré doit s'appliquer dès l'arrivée sur l'app, pas seulement après un nouveau choix.
+        var theme = ThemePreferenceStore.Load();
+        ThemePreferenceStore.ApplyToDocument(theme);
+
+        await AuthSession.InitializeAsync();
+        await HandleAuthStateAsync(AuthSession.Current);
+    }
+
+    private void OnAuthSessionChanged(AuthSessionState state) => _ = InvokeAsync(() => HandleAuthStateAsync(state));
+
+    // Une seule Équipe en v1 (spec §1) : résolue une fois, pas de filtre à proposer (spec §7.1).
+    private async Task HandleAuthStateAsync(AuthSessionState state)
+    {
+        if (state is AuthSessionState.Anonymous)
+        {
+            // Deep link non authentifié (spec #74) : ce layout conditionne @Body, donc la
+            // redirection de la page protégée (AuthenticatedPageBase) ne s'exécuterait jamais.
+            LoginRedirect.ToLogin(NavigationManager);
+            return;
+        }
+
+        if (state is not AuthSessionState.Authenticated authenticated)
+        {
+            return;
+        }
+
+        _displayName = authenticated.DisplayName ?? authenticated.Email;
+        if (_teamId is null)
+        {
+            _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
+            if (_teamId is { } teamId)
+            {
+                _isCoachOrAdmin = await TrainingService.IsCoachOrAdminAsync(teamId, authenticated.UserId);
+            }
+        }
+
+        StateHasChanged();
     }
 
     protected override void OnAfterRender(bool firstRender)
@@ -111,17 +140,6 @@
         var uri = NavigationManager.Uri;
         _isTrainingTab = uri.EndsWith("/entrainements") || uri.EndsWith("/entrainements/");
         _isMatchTab = uri.EndsWith("/matchs") || uri.EndsWith("/matchs/");
-    }
-
-    private async Task LoadRolesAsync(Guid teamId)
-    {
-        var isCoachOrAdminTask = TrainingService.IsCoachOrAdminAsync(teamId, UserId);
-        var isPlayerTask = TrainingService.IsActivePlayerAsync(teamId, UserId);
-        await Task.WhenAll(isCoachOrAdminTask, isPlayerTask);
-
-        _isCoachOrAdmin = isCoachOrAdminTask.Result;
-        _isPlayer = isPlayerTask.Result;
-        StateHasChanged();
     }
 
     private void ToggleSettingsMenu() => _settingsMenuOpen = !_settingsMenuOpen;
@@ -150,8 +168,15 @@
         NavigationManager.NavigateTo("/inviter");
     }
 
+    private async Task SignOutAsync()
+    {
+        await AuthSession.SignOutAsync();
+        NavigationManager.NavigateTo("/", replace: true);
+    }
+
     public void Dispose()
     {
+        AuthSession.Changed -= OnAuthSessionChanged;
         NavigationManager.LocationChanged -= OnLocationChanged;
     }
 }

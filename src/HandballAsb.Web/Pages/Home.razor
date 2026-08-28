@@ -7,35 +7,31 @@
 
 <PageTitle>handball-asb</PageTitle>
 
-@if (AuthSession.Current is AuthSessionState.Loading)
-{
-    <p>Chargement…</p>
-}
+<p>Chargement…</p>
 
 @code {
     protected override async Task OnInitializedAsync()
     {
         AuthSession.Changed += OnAuthSessionChanged;
         await AuthSession.InitializeAsync();
+        Redirect(AuthSession.Current);
     }
 
-    protected override void OnAfterRender(bool firstRender)
+    private void OnAuthSessionChanged(AuthSessionState state) => _ = InvokeAsync(() => Redirect(state));
+
+    // Redirection côté client selon l'authentification, dès qu'elle est résolue
+    // (jamais au premier rendu : la résolution est asynchrone, voir issue de routage #74).
+    private void Redirect(AuthSessionState state)
     {
-        if (firstRender)
+        if (state is AuthSessionState.Authenticated)
         {
-            // Redirection côté client selon l'authentification
-            if (AuthSession.Current is AuthSessionState.Authenticated)
-            {
-                NavigationManager.NavigateTo("/entrainements", replace: true);
-            }
-            else
-            {
-                NavigationManager.NavigateTo("/login", replace: true);
-            }
+            NavigationManager.NavigateTo("/entrainements", replace: true);
+        }
+        else if (state is AuthSessionState.Anonymous)
+        {
+            NavigationManager.NavigateTo("/login", replace: true);
         }
     }
-
-    private void OnAuthSessionChanged(AuthSessionState state) => _ = InvokeAsync(StateHasChanged);
 
     public void Dispose() => AuthSession.Changed -= OnAuthSessionChanged;
 }

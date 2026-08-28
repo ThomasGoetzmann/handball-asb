@@ -190,20 +190,26 @@ body {
     background: var(--surface);
 }
 
-.tab-bar button {
+/* Onglets sous forme de vrais liens (routes #74), pas de <button> : display/text-align
+   reproduisent le centrage qu'un <button> a par défaut. */
+.tab-bar a {
     flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     padding: 12px 0;
     border: none;
     box-sizing: border-box;
     background: var(--surface);
     font-size: 14px;
+    text-decoration: none;
     cursor: pointer;
     color: var(--ink);
 }
 
 /* Liseré en --accent sur les trois côtés hors bas : l'onglet actif se détache du reste de la
    tab-bar plutôt que de n'avoir qu'un simple filet du dessus. */
-.tab-bar button.active {
+.tab-bar a.active {
     font-weight: 700;
     border: 2px solid var(--accent);
     border-bottom: none;
@@ -211,12 +217,12 @@ body {
 }
 
 /* Icône d'onglet : --ink au repos, --accent une fois l'onglet actif (en plus du liseré ci-dessus). */
-.tab-bar button i {
+.tab-bar a i {
     color: var(--ink);
     margin-right: 6px;
 }
 
-.tab-bar button.active i {
+.tab-bar a.active i {
     color: var(--accent);
 }
 

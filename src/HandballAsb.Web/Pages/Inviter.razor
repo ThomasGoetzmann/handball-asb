@@ -1,6 +1,6 @@
 @page "/inviter"
 @layout AppLayout
-@using HandballAsb.Web.Auth
+@inherits AuthenticatedPageBase
 @using HandballAsb.Web.Invitations
 @using HandballAsb.Web.Models
 @using HandballAsb.Web.Trainings
@@ -8,10 +8,8 @@
 @inject InvitationLinkClient InvitationLinkClient
 @inject BrowserInterop BrowserInterop
 @inject TrainingService TrainingService
-@inject AuthSession AuthSession
-@inject NavigationManager NavigationManager
 
-@if (AuthSession.Current is not AuthSessionState.Authenticated authenticated)
+@if (Authenticated is null)
 {
     <p>Chargement…</p>
 }
@@ -129,17 +127,14 @@ else
     private readonly Dictionary<Guid, string> _actionLinkByInvitationId = [];
     private Guid? _copiedInvitationId;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
-        if (AuthSession.Current is AuthSessionState.Authenticated authenticated)
+        _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
+        if (_teamId is { } teamId)
         {
-            _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
-            if (_teamId is { } teamId)
-            {
-                _teams = await InvitationService.LoadTeamsAsync();
-                _pairs.Add(new TeamRolePair { TeamId = teamId });
-                await ReloadPendingAsync();
-            }
+            _teams = await InvitationService.LoadTeamsAsync();
+            _pairs.Add(new TeamRolePair { TeamId = teamId });
+            await ReloadPendingAsync();
         }
     }
 

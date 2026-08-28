@@ -8,32 +8,50 @@
 
 <PageTitle>handball-asb - Connexion</PageTitle>
 
-@if (AuthSession.Current is AuthSessionState.Loading)
+@if (AuthSession.Current is AuthSessionState.Loading or AuthSessionState.Authenticated)
 {
     <p>Chargement…</p>
 }
-else if (AuthSession.Current is not AuthSessionState.Authenticated)
+else
 {
     <LoginForm />
 }
 
 @code {
+    // Chemin visé par un lien profond non authentifié (spec #74) — voir AuthenticatedPageBase.
+    [SupplyParameterFromQuery]
+    [Parameter]
+    public string? ReturnUrl { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         AuthSession.Changed += OnAuthSessionChanged;
         await AuthSession.InitializeAsync();
+        RedirectIfAuthenticated(AuthSession.Current);
     }
 
-    protected override void OnAfterRender(bool firstRender)
+    private void OnAuthSessionChanged(AuthSessionState state)
     {
-        if (firstRender && AuthSession.Current is AuthSessionState.Authenticated)
+        _ = InvokeAsync(() =>
         {
-            // Redirection côté client vers /entrainements si authentifié
-            NavigationManager.NavigateTo("/entrainements", replace: true);
+            RedirectIfAuthenticated(state);
+            StateHasChanged();
+        });
+    }
+
+    private void RedirectIfAuthenticated(AuthSessionState state)
+    {
+        if (state is AuthSessionState.Authenticated)
+        {
+            NavigationManager.NavigateTo(SafeReturnUrl(), replace: true);
         }
     }
 
-    private void OnAuthSessionChanged(AuthSessionState state) => _ = InvokeAsync(StateHasChanged);
+    // N'accepte qu'un chemin interne, pour éviter une redirection ouverte vers un autre site.
+    private string SafeReturnUrl() =>
+        ReturnUrl is { Length: > 0 } url && url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal)
+            ? url
+            : "/entrainements";
 
     public void Dispose() => AuthSession.Changed -= OnAuthSessionChanged;
 }
