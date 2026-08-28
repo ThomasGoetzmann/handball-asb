@@ -17,6 +17,14 @@ public sealed class MatchService
     private readonly Supabase.Client _client;
     private readonly ILogger<MatchService> _logger;
 
+    // MatchService est Scoped, donc une seule instance pour toute la session (pas de scope par
+    // requête en Blazor WebAssembly) : ce cache survit à la navigation entre Match et Entraînement,
+    // et évite de tout recharger à chaque fois. Invalidé par les méthodes qui écrivent ci-dessous,
+    // et par sa propre expiration (CacheTtl) : sinon la Réponse d'un coéquipier resterait invisible
+    // tant qu'on ne déclenche pas soi-même une écriture.
+    private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
+    private (Guid TeamId, Guid UserId, MatchDisplayHorizon Horizon, DateTime CachedAt, IReadOnlyList<MatchCardViewModel> Cards)? _upcomingCache;
+
     public MatchService(Supabase.Client client, ILogger<MatchService> logger)
     {
         _client = client;
@@ -26,6 +34,12 @@ public sealed class MatchService
     public async Task<IReadOnlyList<MatchCardViewModel>> LoadUpcomingAsync(
         Guid teamId, Guid currentUserId, MatchDisplayHorizon horizon)
     {
+        if (_upcomingCache is { } cached
+            && IsCacheHit(cached.TeamId, cached.UserId, cached.Horizon, cached.CachedAt, teamId, currentUserId, horizon, DateTime.UtcNow))
+        {
+            return cached.Cards;
+        }
+
         var matches = OrderForDisplay(FilterByHorizon(
             (await _client.From<MatchRow>().Where(m => m.TeamId == teamId).Get()).Models
                 .Select(FixTimestamps)
@@ -96,6 +110,7 @@ public sealed class MatchService
                 responsesByUserId.GetValueOrDefault(currentUserId)));
         }
 
+        _upcomingCache = (teamId, currentUserId, horizon, DateTime.UtcNow, cards);
         return cards;
     }
 
@@ -147,11 +162,16 @@ public sealed class MatchService
             existing.Value = value;
             await _client.From<ResponseRow>().Where(r => r.Id == existing.Id).Update(existing);
         }
+
+        _upcomingCache = null;
     }
 
     /// <summary>Annule sa propre Réponse — supprime la ligne (spec CONTEXT.md, pas de statut "annulé").</summary>
-    public Task CancelResponseAsync(Guid matchId, Guid currentUserId) =>
-        _client.From<ResponseRow>().Where(r => r.UserId == currentUserId && r.MatchId == matchId).Delete();
+    public async Task CancelResponseAsync(Guid matchId, Guid currentUserId)
+    {
+        await _client.From<ResponseRow>().Where(r => r.UserId == currentUserId && r.MatchId == matchId).Delete();
+        _upcomingCache = null;
+    }
 
     // Duplique volontairement TrainingService.IsActivePlayerAsync (même requête, même règle) :
     // les deux écrans n'ont pas d'autre dépendance commune, et l'AppShell calcule déjà IsPlayer
@@ -161,6 +181,15 @@ public sealed class MatchService
         var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == userId && m.TeamId == teamId).Get();
         return memberships.Models.Any(m => m.Role == "player" && m.EndDate is null);
     }
+
+    /// <summary>
+    /// Le cache de <see cref="LoadUpcomingAsync"/> couvre-t-il la même Équipe/Utilisateur/Horizon, et
+    /// n'a-t-il pas dépassé <see cref="CacheTtl"/> ? Pure — testée directement en unitaire.
+    /// </summary>
+    internal static bool IsCacheHit(
+        Guid cachedTeamId, Guid cachedUserId, MatchDisplayHorizon cachedHorizon, DateTime cachedAt,
+        Guid teamId, Guid currentUserId, MatchDisplayHorizon horizon, DateTime now) =>
+        cachedTeamId == teamId && cachedUserId == currentUserId && cachedHorizon == horizon && now - cachedAt < CacheTtl;
 
     /// <summary>
     /// Corrige StartsAt d'un Match fraîchement lu depuis Supabase, quand elle est renseignée —
