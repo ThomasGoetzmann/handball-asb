@@ -116,6 +116,23 @@ body {
     display: flex;
     align-items: center;
     gap: 6px;
+    text-decoration: none;
+    cursor: pointer;
+    border-radius: var(--radius);
+    padding: 4px 6px;
+    margin-left: -6px;
+    transition: background-color 150ms ease-in-out;
+}
+
+.brand-inline:hover,
+.brand-inline:focus {
+    background-color: var(--surface);
+    outline: none;
+}
+
+.brand-inline:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
 
 .brand-title {
