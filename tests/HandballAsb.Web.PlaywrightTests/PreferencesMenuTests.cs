@@ -82,6 +82,7 @@ public sealed class PreferencesMenuTests(TrainingScreenFixture fixture)
     {
         await page.Locator("button.gear-button").ClickAsync();
         await page.Locator(".settings-menu button:has-text('Préférences')").ClickAsync();
+        await page.WaitForURLAsync("**/preferences");
         await Assertions.Expect(page.Locator(".preferences-panel")).ToBeVisibleAsync();
     }
 

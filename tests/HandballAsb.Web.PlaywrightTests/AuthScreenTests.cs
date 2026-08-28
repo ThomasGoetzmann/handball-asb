@@ -19,6 +19,7 @@ public sealed class AuthScreenTests(TrainingScreenFixture fixture)
         try
         {
             await page.GotoAsync(TrainingScreenFixture.BaseUrl);
+            await page.WaitForURLAsync("**/login");
 
             // Act
             await page.FillAsync("input[type=email]", unknownEmail);

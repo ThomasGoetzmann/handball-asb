@@ -1,0 +1,148 @@
+@page "/matchs"
+@layout AppLayout
+@inherits AuthenticatedPageBase
+@using HandballAsb.Web.Matches
+@using HandballAsb.Web.Components.Matches
+@using HandballAsb.Web.Trainings
+@inject MatchService MatchService
+@inject TrainingService TrainingService
+@inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
+
+@if (Authenticated is null)
+{
+    <p>Chargement…</p>
+}
+else
+{
+    @if (_loading)
+    {
+        <p>Chargement…</p>
+    }
+    else if (_error is not null)
+    {
+        <p class="error">@_error</p>
+    }
+    else
+    {
+        @if (_actionError is not null)
+        {
+            <p class="error">@_actionError</p>
+        }
+
+        @if (_datedMatches.Count == 0 && _undatedMatches.Count == 0)
+        {
+            <p class="empty">Aucun Match à venir.</p>
+        }
+        else
+        {
+            @if (_datedMatches.Count > 0)
+            {
+                <div class="card-list">
+                    @foreach (var match in _datedMatches)
+                    {
+                        <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer"
+                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" />
+                    }
+                </div>
+            }
+
+            @if (_undatedMatches.Count > 0)
+            {
+                <h3 class="section-heading">Date à confirmer</h3>
+                <div class="card-list">
+                    @foreach (var match in _undatedMatches)
+                    {
+                        <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer"
+                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" />
+                    }
+                </div>
+            }
+        }
+    }
+}
+
+@code {
+    private bool _loading = true;
+    private string? _error;
+    private string? _actionError;
+    private IReadOnlyList<MatchCardViewModel> _datedMatches = Array.Empty<MatchCardViewModel>();
+    private IReadOnlyList<MatchCardViewModel> _undatedMatches = Array.Empty<MatchCardViewModel>();
+    private Guid? _teamId;
+    private Guid? _userId;
+    private bool _isPlayer;
+    private MatchDisplayHorizon _horizon;
+
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
+    {
+        _userId = authenticated.UserId;
+        _horizon = MatchHorizonPreferenceStore.Load();
+        _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
+        if (_teamId is { } teamId)
+        {
+            _isPlayer = await TrainingService.IsActivePlayerAsync(teamId, authenticated.UserId);
+            await ReloadAsync();
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_teamId is not { } teamId || _userId is not { } userId)
+        {
+            return;
+        }
+
+        _loading = true;
+        _error = null;
+        try
+        {
+            var matches = await MatchService.LoadUpcomingAsync(teamId, userId, _horizon);
+            _datedMatches = matches.Where(m => m.StartsAt is not null).ToList();
+            _undatedMatches = matches.Where(m => m.StartsAt is null).ToList();
+        }
+        catch (Exception)
+        {
+            _error = "Impossible de charger les Matchs.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task RespondAsync((MatchCardViewModel Match, string Value) payload)
+    {
+        if (_teamId is not { } teamId || _userId is not { } userId)
+        {
+            return;
+        }
+
+        _actionError = null;
+        try
+        {
+            await MatchService.RespondAsync(teamId, payload.Match.MatchId, userId, payload.Value);
+            await ReloadAsync();
+        }
+        catch (NotAPlayerException ex)
+        {
+            var valueLabel = payload.Value == "present" ? "Présent" : "Absent";
+            _actionError =
+                $"Impossible de se marquer {valueLabel}. Ton utilisateur n'est pas configuré " +
+                $"en tant que 'Joueur' pour l'équipe {ex.TeamName}.";
+        }
+        catch (Exception)
+        {
+            _actionError = "Impossible d'enregistrer la réponse.";
+        }
+    }
+
+    private async Task CancelResponseAsync(MatchCardViewModel match)
+    {
+        if (_userId is not { } userId)
+        {
+            return;
+        }
+
+        await MatchService.CancelResponseAsync(match.MatchId, userId);
+        await ReloadAsync();
+    }
+}

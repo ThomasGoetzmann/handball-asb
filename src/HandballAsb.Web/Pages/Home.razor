@@ -1,35 +1,37 @@
 @page "/"
-@using HandballAsb.Web.Components
+@layout LoginLayout
 @using HandballAsb.Web.Auth
 @inject AuthSession AuthSession
+@inject NavigationManager NavigationManager
 @implements IDisposable
 
 <PageTitle>handball-asb</PageTitle>
 
-@if (AuthSession.Current is AuthSessionState.Loading)
-{
-    <p>Chargement…</p>
-}
-else if (AuthSession.Current is AuthSessionState.Authenticated authenticated)
-{
-    <AppShell UserId="authenticated.UserId" DisplayName="@(authenticated.DisplayName ?? authenticated.Email)"
-              Email="@authenticated.Email" OnSignOut="SignOutAsync" />
-}
-else
-{
-    <LoginForm />
-}
+<p>Chargement…</p>
 
 @code {
     protected override async Task OnInitializedAsync()
     {
         AuthSession.Changed += OnAuthSessionChanged;
         await AuthSession.InitializeAsync();
+        Redirect(AuthSession.Current);
     }
 
-    private void OnAuthSessionChanged(AuthSessionState state) => _ = InvokeAsync(StateHasChanged);
+    private void OnAuthSessionChanged(AuthSessionState state) => _ = InvokeAsync(() => Redirect(state));
 
-    private Task SignOutAsync() => AuthSession.SignOutAsync();
+    // Redirection côté client selon l'authentification, dès qu'elle est résolue
+    // (jamais au premier rendu : la résolution est asynchrone, voir issue de routage #74).
+    private void Redirect(AuthSessionState state)
+    {
+        if (state is AuthSessionState.Authenticated)
+        {
+            NavigationManager.NavigateTo("/entrainements", replace: true);
+        }
+        else if (state is AuthSessionState.Anonymous)
+        {
+            NavigationManager.NavigateTo("/login", replace: true);
+        }
+    }
 
     public void Dispose() => AuthSession.Changed -= OnAuthSessionChanged;
 }

@@ -21,6 +21,14 @@ public sealed class TrainingService
     private readonly Supabase.Client _client;
     private readonly ILogger<TrainingService> _logger;
 
+    // TrainingService est Scoped, donc une seule instance pour toute la session (pas de scope par
+    // requête en Blazor WebAssembly) : ce cache survit à la navigation entre Entraînement et Match,
+    // et évite de tout recharger à chaque fois. Invalidé par les méthodes qui écrivent ci-dessous,
+    // et par sa propre expiration (CacheTtl) : sinon la Réponse d'un coéquipier resterait invisible
+    // tant qu'on ne déclenche pas soi-même une écriture.
+    private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
+    private (Guid TeamId, Guid UserId, DateTime CachedAt, IReadOnlyList<TrainingCardViewModel> Cards)? _upcomingCache;
+
     public TrainingService(Supabase.Client client, ILogger<TrainingService> logger)
     {
         _client = client;
@@ -46,6 +54,12 @@ public sealed class TrainingService
 
     public async Task<IReadOnlyList<TrainingCardViewModel>> LoadUpcomingAsync(Guid teamId, Guid currentUserId)
     {
+        if (_upcomingCache is { } cached
+            && IsCacheHit(cached.TeamId, cached.UserId, cached.CachedAt, teamId, currentUserId, DateTime.UtcNow))
+        {
+            return cached.Cards;
+        }
+
         var nowParis = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ParisTimeZone);
         var horizonEndDate = nowParis.Date.AddDays(HorizonDays);
 
@@ -117,6 +131,7 @@ public sealed class TrainingService
                 responsesByUserId.GetValueOrDefault(currentUserId)));
         }
 
+        _upcomingCache = (teamId, currentUserId, DateTime.UtcNow, cards);
         return cards;
     }
 
@@ -154,11 +169,16 @@ public sealed class TrainingService
             existing.Value = value;
             await _client.From<ResponseRow>().Where(r => r.Id == existing.Id).Update(existing);
         }
+
+        _upcomingCache = null;
     }
 
     /// <summary>Annule sa propre Réponse — supprime la ligne (spec CONTEXT.md, pas de statut "annulé").</summary>
-    public Task CancelResponseAsync(Guid trainingId, Guid currentUserId) =>
-        _client.From<ResponseRow>().Where(r => r.UserId == currentUserId && r.TrainingId == trainingId).Delete();
+    public async Task CancelResponseAsync(Guid trainingId, Guid currentUserId)
+    {
+        await _client.From<ResponseRow>().Where(r => r.UserId == currentUserId && r.TrainingId == trainingId).Delete();
+        _upcomingCache = null;
+    }
 
     /// <summary>
     /// L'Utilisateur courant peut-il créer une annulation sur cette Équipe (spec §3.3 : Entraîneur/Admin) ?
@@ -232,6 +252,8 @@ public sealed class TrainingService
                 await MaterializeAsync(teamId, startsAtUtc, endsAtUtc, cancelled: true);
             }
         }
+
+        _upcomingCache = null;
     }
 
     /// <summary>
@@ -247,6 +269,8 @@ public sealed class TrainingService
 
         training.Cancelled = false;
         await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Update(training);
+
+        _upcomingCache = null;
     }
 
     private async Task<TrainingRow> MaterializeAsync(Guid teamId, DateTime startsAt, DateTime endsAt, bool cancelled = false)
@@ -280,6 +304,14 @@ public sealed class TrainingService
             return FixTimestamps(existing);
         }
     }
+
+    /// <summary>
+    /// Le cache de <see cref="LoadUpcomingAsync"/> couvre-t-il la même Équipe/Utilisateur, et n'a-t-il
+    /// pas dépassé <see cref="CacheTtl"/> ? Pure — testée directement en unitaire.
+    /// </summary>
+    internal static bool IsCacheHit(
+        Guid cachedTeamId, Guid cachedUserId, DateTime cachedAt, Guid teamId, Guid currentUserId, DateTime now) =>
+        cachedTeamId == teamId && cachedUserId == currentUserId && now - cachedAt < CacheTtl;
 
     /// <summary>
     /// Corrige StartsAt/EndsAt d'un Entraînement fraîchement lu depuis Supabase —

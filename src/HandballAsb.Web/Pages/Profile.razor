@@ -1,0 +1,138 @@
+@page "/profil"
+@layout AppLayout
+@inherits AuthenticatedPageBase
+@using HandballAsb.Web.Profile
+@inject ProfileService ProfileService
+
+@if (Authenticated is not { } authenticated)
+{
+    <p>Chargement…</p>
+}
+else
+{
+    <div class="panel-header">
+        <a href="/" class="back">← Retour</a>
+        <b>Profil</b>
+        <span></span>
+    </div>
+
+    <div class="profile-panel">
+        @if (_error is not null)
+        {
+            <p class="error">@_error</p>
+        }
+
+        <label>
+            Nom d'affichage
+            <input type="text" @bind="_displayName" @bind:event="oninput" required maxlength="50" />
+        </label>
+        <button type="button" disabled="@_saving" @onclick="SaveDisplayNameAsync">Enregistrer</button>
+
+        <label class="profile-readonly">
+            Email
+            <span>@authenticated.Email</span>
+        </label>
+
+        @if (_isAdmin)
+        {
+            <span class="admin-badge">Admin</span>
+        }
+
+        <span class="settings-section-title">Adhésions actives</span>
+        @if (_memberships.Count == 0)
+        {
+            <p class="empty">Aucune Adhésion active.</p>
+        }
+        else
+        {
+            <table class="memberships-table">
+                <thead>
+                    <tr>
+                        <th>Équipe</th>
+                        <th>Joueur</th>
+                        <th>Entraîneur</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var membership in _memberships)
+                    {
+                        <tr>
+                            <td>@membership.TeamName</td>
+                            <td>
+                                @if (membership.IsPlayer)
+                                {
+                                    <i class="bi bi-check-lg role-held"></i>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-x-lg role-missing"></i>
+                                }
+                            </td>
+                            <td>
+                                @if (membership.IsCoach)
+                                {
+                                    <i class="bi bi-check-lg role-held"></i>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-x-lg role-missing"></i>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+}
+
+@code {
+    private string _displayName = string.Empty;
+    private bool _isAdmin;
+    private IReadOnlyList<ProfileMembershipRow> _memberships = [];
+    private bool _saving;
+    private string? _error;
+
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
+    {
+        var userTask = ProfileService.LoadOwnUserAsync(authenticated.UserId);
+        var membershipsTask = ProfileService.LoadActiveMembershipsAsync(authenticated.UserId);
+        await Task.WhenAll(userTask, membershipsTask);
+
+        _displayName = userTask.Result.DisplayName;
+        _isAdmin = userTask.Result.IsAdmin;
+        _memberships = membershipsTask.Result;
+    }
+
+    private async Task SaveDisplayNameAsync()
+    {
+        if (Authenticated is not { } authenticated)
+        {
+            return;
+        }
+
+        _error = null;
+        _saving = true;
+        try
+        {
+            await ProfileService.UpdateDisplayNameAsync(authenticated.UserId, _displayName);
+            _displayName = _displayName.Trim();
+        }
+        catch (ArgumentException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (DisplayNameAlreadyTakenException)
+        {
+            _error = "Ce nom d'affichage est déjà pris.";
+        }
+        catch (Exception)
+        {
+            _error = "Impossible d'enregistrer le nom d'affichage.";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

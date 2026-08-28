@@ -1,0 +1,81 @@
+@page "/preferences"
+@layout AppLayout
+@inherits AuthenticatedPageBase
+@using HandballAsb.Web.Matches
+@using HandballAsb.Web.Theme
+@inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
+@inject ThemePreferenceStore ThemePreferenceStore
+
+@if (Authenticated is null)
+{
+    <p>Chargement…</p>
+}
+else
+{
+    <div class="panel-header">
+        <a href="/" class="back">← Retour</a>
+        <b>Préférences</b>
+        <span></span>
+    </div>
+
+    <div class="preferences-panel">
+        <span class="settings-section-title">Horizon des Matchs</span>
+        <div class="preferences-options">
+            @foreach (var horizon in HorizonOptions)
+            {
+                <button type="button" class="@(_currentHorizon == horizon.Value ? "active" : "")"
+                        @onclick="() => SetHorizon(horizon.Value)">
+                    @(_currentHorizon == horizon.Value ? "✓ " : "")@horizon.Label
+                </button>
+            }
+        </div>
+
+        <span class="settings-section-title">Thème</span>
+        <div class="preferences-options">
+            @foreach (var theme in ThemeOptions)
+            {
+                <button type="button" class="@(_currentTheme == theme.Value ? "active" : "")"
+                        @onclick="() => SetTheme(theme.Value)">
+                    @(_currentTheme == theme.Value ? "✓ " : "")@theme.Label
+                </button>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private MatchDisplayHorizon _currentHorizon;
+    private ThemePreference _currentTheme;
+
+    private static readonly (MatchDisplayHorizon Value, string Label)[] HorizonOptions =
+    [
+        (MatchDisplayHorizon.OneMonth, "1 mois"),
+        (MatchDisplayHorizon.ThreeMonths, "3 mois"),
+        (MatchDisplayHorizon.WholeSeason, "Toute la saison"),
+    ];
+
+    private static readonly (ThemePreference Value, string Label)[] ThemeOptions =
+    [
+        (ThemePreference.Light, "Clair"),
+        (ThemePreference.Dark, "Sombre"),
+    ];
+
+    protected override void OnInitialized()
+    {
+        _currentHorizon = MatchHorizonPreferenceStore.Load();
+        _currentTheme = ThemePreferenceStore.Load();
+    }
+
+    private void SetHorizon(MatchDisplayHorizon horizon)
+    {
+        _currentHorizon = horizon;
+        MatchHorizonPreferenceStore.Save(horizon);
+    }
+
+    private void SetTheme(ThemePreference theme)
+    {
+        _currentTheme = theme;
+        ThemePreferenceStore.Save(theme);
+        ThemePreferenceStore.ApplyToDocument(theme);
+    }
+}

@@ -1,0 +1,160 @@
+@page "/entrainements"
+@layout AppLayout
+@inherits AuthenticatedPageBase
+@using HandballAsb.Web.Components.Trainings
+@using HandballAsb.Web.Trainings
+@inject TrainingService TrainingService
+
+@if (Authenticated is null)
+{
+    <p>Chargement…</p>
+}
+else
+{
+    @if (_loading)
+    {
+        <p>Chargement…</p>
+    }
+    else if (_error is not null)
+    {
+        <p class="error">@_error</p>
+    }
+    else
+    {
+        @if (_actionError is not null)
+        {
+            <p class="error">@_actionError</p>
+        }
+
+        @if (_occurrences.Count == 0)
+        {
+            <p class="empty">Aucun Entraînement à venir.</p>
+        }
+        else
+        {
+            <div class="card-list">
+                @foreach (var occurrence in _occurrences)
+                {
+                    <TrainingCard @key="occurrence.StartsAt" Occurrence="occurrence" IsCoachOrAdmin="_isCoachOrAdmin" IsPlayer="_isPlayer"
+                                  OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
+                                  OnQuickCancel="QuickCancelAsync" OnRestore="RestoreAsync" />
+                }
+            </div>
+        }
+    }
+}
+
+@code {
+    private bool _loading = true;
+    private string? _error;
+    private string? _actionError;
+    private IReadOnlyList<TrainingCardViewModel> _occurrences = Array.Empty<TrainingCardViewModel>();
+    private Guid? _teamId;
+    private Guid? _userId;
+    private bool _isCoachOrAdmin;
+    private bool _isPlayer;
+
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
+    {
+        _userId = authenticated.UserId;
+        _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
+        if (_teamId is { } teamId)
+        {
+            _isCoachOrAdmin = await TrainingService.IsCoachOrAdminAsync(teamId, authenticated.UserId);
+            _isPlayer = await TrainingService.IsActivePlayerAsync(teamId, authenticated.UserId);
+            await ReloadAsync();
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_teamId is not { } teamId || _userId is not { } userId)
+        {
+            return;
+        }
+
+        _loading = true;
+        _error = null;
+        try
+        {
+            _occurrences = await TrainingService.LoadUpcomingAsync(teamId, userId);
+        }
+        catch (Exception)
+        {
+            _error = "Impossible de charger les Entraînements.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task RespondAsync((TrainingCardViewModel Occurrence, string Value) payload)
+    {
+        if (_teamId is not { } teamId || _userId is not { } userId)
+        {
+            return;
+        }
+
+        _actionError = null;
+        try
+        {
+            await TrainingService.RespondAsync(teamId, payload.Occurrence, userId, payload.Value);
+            await ReloadAsync();
+        }
+        catch (NotAPlayerException ex)
+        {
+            var valueLabel = payload.Value == "present" ? "Présent" : "Absent";
+            _actionError =
+                $"Impossible de se marquer {valueLabel}. Ton utilisateur n'est pas configuré " +
+                $"en tant que 'Joueur' pour l'équipe {ex.TeamName}.";
+        }
+        catch (Exception)
+        {
+            _actionError = "Impossible d'enregistrer la réponse.";
+        }
+    }
+
+    private async Task CancelResponseAsync(TrainingCardViewModel occurrence)
+    {
+        if (occurrence.TrainingId is { } trainingId && _userId is { } userId)
+        {
+            await TrainingService.CancelResponseAsync(trainingId, userId);
+            await ReloadAsync();
+        }
+    }
+
+    private async Task QuickCancelAsync(TrainingCardViewModel occurrence)
+    {
+        if (_teamId is not { } teamId || _userId is not { } userId)
+        {
+            return;
+        }
+
+        _actionError = null;
+        try
+        {
+            var dateParis = TimeZoneInfo.ConvertTimeFromUtc(occurrence.StartsAt, TrainingService.ParisTimeZone).Date;
+            await TrainingService.CreateCancellationAsync(teamId, dateParis, dateParis, null, userId);
+            await ReloadAsync();
+        }
+        catch (Exception)
+        {
+            _actionError = "Impossible d'annuler cet Entraînement.";
+        }
+    }
+
+    private async Task RestoreAsync(Guid trainingId)
+    {
+        _actionError = null;
+        try
+        {
+            await TrainingService.RestoreTrainingAsync(trainingId);
+            await ReloadAsync();
+        }
+        catch (Exception)
+        {
+            _actionError = "Impossible de rétablir cet Entraînement.";
+        }
+    }
+}
