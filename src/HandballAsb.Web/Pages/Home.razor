@@ -1,6 +1,5 @@
 @page "/"
 @layout LoginLayout
-@using HandballAsb.Web.Components
 @using HandballAsb.Web.Auth
 @inject AuthSession AuthSession
 @inject NavigationManager NavigationManager
@@ -12,10 +11,6 @@
 {
     <p>Chargement…</p>
 }
-else if (AuthSession.Current is not AuthSessionState.Authenticated)
-{
-    <LoginForm />
-}
 
 @code {
     protected override async Task OnInitializedAsync()
@@ -26,16 +21,21 @@ else if (AuthSession.Current is not AuthSessionState.Authenticated)
 
     protected override void OnAfterRender(bool firstRender)
     {
-        if (firstRender && AuthSession.Current is AuthSessionState.Authenticated)
+        if (firstRender)
         {
-            // Redirection côté client vers /matchs ou /entrainements selon la préférence (#70)
-            NavigationManager.NavigateTo("/matchs", replace: true);
+            // Redirection côté client selon l'authentification
+            if (AuthSession.Current is AuthSessionState.Authenticated)
+            {
+                NavigationManager.NavigateTo("/entrainements", replace: true);
+            }
+            else
+            {
+                NavigationManager.NavigateTo("/login", replace: true);
+            }
         }
     }
 
     private void OnAuthSessionChanged(AuthSessionState state) => _ = InvokeAsync(StateHasChanged);
-
-    private Task SignOutAsync() => AuthSession.SignOutAsync();
 
     public void Dispose() => AuthSession.Changed -= OnAuthSessionChanged;
 }

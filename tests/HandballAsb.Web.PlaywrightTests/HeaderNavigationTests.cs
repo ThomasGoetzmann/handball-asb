@@ -31,8 +31,8 @@ public sealed class HeaderNavigationTests(TrainingScreenFixture fixture)
             // Assert - verify it's an anchor tag (by checking it responds to click)
             await brandLink.ClickAsync();
 
-            // After clicking, we should be redirected to /matchs (via Home.razor redirect)
-            await page.WaitForURLAsync("**/matchs");
+            // After clicking, we should be redirected to /entrainements (via Home.razor redirect)
+            await page.WaitForURLAsync("**/entrainements");
             await Assertions.Expect(page.Locator(".app-shell")).ToBeVisibleAsync();
         }
         finally
