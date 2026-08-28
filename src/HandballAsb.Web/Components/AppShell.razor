@@ -14,11 +14,11 @@
     <div class="topline">
         @* Marque du club : losange noir/blanc "A.S.B" (vrai logo), asset SVG — voir issue #62.
            Couleurs fixes (noir/blanc) dans le fichier, indépendantes du thème clair/sombre de
-           l'app. *@
-        <span class="brand-inline">
+           l'app. Clickable et ramène à l'accueil (issue #67). *@
+        <a class="brand-inline" href="/" title="Retour à l'accueil">
             <img class="logo-mark" src="img/logo-asb.svg" alt="A.S.B" />
             <span class="brand-title">ASB Handball</span>
-        </span>
+        </a>
         <span class="topline-right">
             <span class="user-name"><i class="bi bi-person-circle"></i>@_displayName</span>
             @* Icône ⚙ toujours présente (spec §7.1) : Préférences et Profil pour tout rôle,
