@@ -3,7 +3,7 @@ using Microsoft.Playwright;
 namespace HandballAsb.Web.PlaywrightTests;
 
 /// <summary>
-/// UI Profil (⚙ → Profil, issues #56/#60) : nom d'affichage self-service, email en lecture seule et
+/// UI Profil (bloc icône+nom de l'en-tête → Profil, issues #56/#60/#79) : nom d'affichage self-service, email en lecture seule et
 /// tableau des Adhésions actives. Contre le vrai projet Supabase — comptes fixtures
 /// `joueur@yopmail.com`/`entraineur@yopmail.com`, déjà en base (voir TrainingScreenFixture).
 /// </summary>
@@ -14,21 +14,23 @@ public sealed class ProfileScreenTests(TrainingScreenFixture fixture)
     private const string CoachEmail = "entraineur@yopmail.com";
 
     [Fact]
-    public async Task SettingsGear_ShowsProfileEntryForEveryRole()
+    public async Task UserNameLink_NavigatesToProfile_ForEveryRole()
     {
-        // Arrange / Act
-        var page = await fixture.LoginAsync(PlayerEmail);
+        // Arrange / Act — le bloc icône+nom (issue #79) remplace l'ancienne entrée "Profil" du
+        // sous-menu ⚙ : jamais réservé Entraîneur/Admin, contrairement à Annuler des
+        // Entraînements/Équipe.
+        var playerPage = await fixture.LoginAsync(PlayerEmail);
+        var coachPage = await fixture.LoginAsync(CoachEmail);
         try
         {
-            await page.Locator("button.gear-button").ClickAsync();
-
-            // Assert : Profil (comme Préférences) n'est jamais réservé Entraîneur/Admin,
-            // contrairement à Annuler des Entraînements/Inviter.
-            await Assertions.Expect(page.Locator(".settings-menu button:has-text('Profil')")).ToBeVisibleAsync();
+            // Assert
+            await Assertions.Expect(playerPage.Locator(".user-name")).ToHaveAttributeAsync("href", "/profil");
+            await Assertions.Expect(coachPage.Locator(".user-name")).ToHaveAttributeAsync("href", "/profil");
         }
         finally
         {
-            await page.Context.CloseAsync();
+            await playerPage.Context.CloseAsync();
+            await coachPage.Context.CloseAsync();
         }
     }
 
@@ -109,8 +111,7 @@ public sealed class ProfileScreenTests(TrainingScreenFixture fixture)
                 // Navigue vers le profil si pas déjà sur la page
                 if (!page.Url.EndsWith("/profil"))
                 {
-                    await page.Locator("button.gear-button").ClickAsync();
-                    await page.Locator(".settings-menu button:has-text('Profil')").ClickAsync();
+                    await page.Locator(".user-name").ClickAsync();
                     await page.WaitForURLAsync("**/profil");
                 }
 
@@ -175,8 +176,9 @@ public sealed class ProfileScreenTests(TrainingScreenFixture fixture)
 
     private static async Task OpenProfilePanelAsync(IPage page)
     {
-        await page.Locator("button.gear-button").ClickAsync();
-        await page.Locator(".settings-menu button:has-text('Profil')").ClickAsync();
+        // Le bloc icône+nom de l'en-tête navigue directement (issue #79) — plus d'entrée "Profil"
+        // dans le sous-menu ⚙.
+        await page.Locator(".user-name").ClickAsync();
         await page.WaitForURLAsync("**/profil");
 
         // Le panneau s'affiche avant la fin du chargement (nom d'affichage/Adhésions, tous deux
