@@ -29,7 +29,7 @@ Un attribut d'une Adhésion : soit Joueur, soit Entraîneur. Ce n'est jamais un 
 Un flag global sur l'Utilisateur, indépendant de toute Adhésion. Un Admin peut être "pur" (issu du comité, sans Adhésion à aucune Équipe) ou cumuler le flag avec des Adhésions Joueur/Entraîneur. Un Utilisateur qui est à la fois Admin et Joueur/Entraîneur bascule entre une vue admin et une vue équipe, mais reste un seul et même Utilisateur.
 
 **Blocage** _(technique : colonne `user.blocked`, doublée côté Auth par `banned_until` sur `auth.users`)_:
-Un flag global sur l'Utilisateur, posé ou retiré uniquement par un Admin (jamais par un Entraîneur), qui coupe entièrement sa capacité à se connecter à l'application. Indépendant des Adhésions : un Utilisateur bloqué garde ses Adhésions existantes intactes, elles reprennent effet dès le déblocage. À ne pas confondre avec le retrait d'une Adhésion, qui masque du contenu sans empêcher la connexion.
+Un flag global sur l'Utilisateur, posé ou retiré uniquement par un Admin (jamais par un Entraîneur), qui coupe entièrement sa capacité à se connecter à l'application. Indépendant des Adhésions : un Utilisateur bloqué garde ses Adhésions existantes intactes, elles reprennent effet dès le déblocage. À ne pas confondre avec le retrait d'une Adhésion, qui masque du contenu sans empêcher la connexion. Un Utilisateur bloqué disparaît de l'écran Gestion d'équipes vu par un Entraîneur (rien à y faire sans les droits Admin) ; l'Admin continue de tous les voir, pour pouvoir les débloquer.
 _Avoid_: Désactivation, ban
 
 **Rdv** _(technique : pas de table dédiée — concept générique recouvrant une ligne `training` ou `match` datée, càd `starts_at` non nul)_:

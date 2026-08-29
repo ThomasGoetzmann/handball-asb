@@ -1,0 +1,153 @@
+using HandballAsb.Web.Models;
+
+namespace HandballAsb.Web.Members;
+
+/// <summary>
+/// Écran Gestion d'équipes (issue #75, remplace l'Invitation) : création directe d'Utilisateur (Edge Function
+/// create-user), matrice Équipe × Rôle en écriture directe sur `membership`, Blocage (Edge Function
+/// set-user-blocked). Visible Entraîneur/Admin ; le Blocage reste réservé à l'Admin (CONTEXT.md).
+/// </summary>
+public sealed class MembersService
+{
+    private readonly Supabase.Client _client;
+
+    public MembersService(Supabase.Client client)
+    {
+        _client = client;
+    }
+
+    /// <summary>Toutes les Équipes existantes, pour construire les colonnes de la matrice.</summary>
+    public async Task<IReadOnlyList<TeamRow>> LoadTeamsAsync()
+    {
+        var teams = await _client.From<TeamRow>().Get();
+        return teams.Models;
+    }
+
+    /// <summary>Tous les `user`, pour une ligne par Utilisateur (spec #75).</summary>
+    public async Task<IReadOnlyList<UserRow>> LoadAllUsersAsync()
+    {
+        var users = await _client.From<UserRow>().Get();
+        return users.Models;
+    }
+
+    /// <summary>
+    /// Toutes les Adhésions, actives et retirées (contrairement à <c>ProfileService.LoadActiveMembershipsAsync</c>) :
+    /// une Adhésion retirée doit être réouverte plutôt que dupliquée (contrainte unique
+    /// user_id/team_id/role, spec #75) — voir <see cref="ResolveRoleAssignment"/>.
+    /// </summary>
+    public async Task<IReadOnlyList<MembershipRow>> LoadAllMembershipsAsync()
+    {
+        var memberships = await _client.From<MembershipRow>().Get();
+        return memberships.Models;
+    }
+
+    /// <summary>Charge et assemble la matrice Utilisateur × Équipe × Rôle (<see cref="BuildMemberRows"/>) pour l'écran Gestion d'équipes.</summary>
+    public async Task<IReadOnlyList<MemberRow>> LoadMemberRowsAsync(IReadOnlyList<TeamRow> teams)
+    {
+        var users = await LoadAllUsersAsync();
+        var memberships = await LoadAllMembershipsAsync();
+        return BuildMemberRows(users, memberships, teams);
+    }
+
+    /// <summary>
+    /// Construit la matrice Utilisateur × Équipe × Rôle de l'écran Gestion d'équipes (spec #75) : une ligne par
+    /// `user`, une paire de colonnes (Joueur/Entraîneur) par Équipe existante — cochée seulement pour
+    /// une Adhésion active (end_date null). Pure — testée directement en unitaire.
+    /// </summary>
+    internal static List<MemberRow> BuildMemberRows(
+        IReadOnlyList<UserRow> users, IReadOnlyList<MembershipRow> memberships, IReadOnlyList<TeamRow> teams)
+    {
+        var orderedTeams = teams.OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
+
+        return users
+            .OrderBy(u => u.DisplayName, StringComparer.Ordinal)
+            .Select(user =>
+            {
+                var activeRolesByTeam = memberships
+                    .Where(m => m.UserId == user.Id && m.EndDate is null)
+                    .ToLookup(m => m.TeamId, m => m.Role);
+
+                var teamRoles = orderedTeams
+                    .Select(team => new MemberTeamRoleCell(
+                        team.Id,
+                        team.Name,
+                        activeRolesByTeam[team.Id].Contains("player"),
+                        activeRolesByTeam[team.Id].Contains("coach")))
+                    .ToList();
+
+                return new MemberRow(user.Id, user.DisplayName, user.IsAdmin, user.Blocked, teamRoles);
+            })
+            .ToList();
+    }
+
+    /// <summary>
+    /// Filtre la matrice pour l'affichage de l'écran Gestion d'équipes : un Entraîneur ne voit pas les
+    /// Utilisateurs Bloqués (compte désactivé, rien à y faire sans les droits Admin) — un garde-fou
+    /// utile si un Utilisateur fixture de test survit par erreur (voir MembersScreenTests). L'Admin
+    /// continue de tous les voir, pour pouvoir les débloquer. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static IReadOnlyList<MemberRow> FilterForViewer(IReadOnlyList<MemberRow> members, bool viewerIsAdmin) =>
+        viewerIsAdmin ? members : members.Where(m => !m.Blocked).ToList();
+
+    /// <summary>
+    /// Détermine l'action à effectuer sur `membership` quand une case de la matrice Gestion d'équipes est
+    /// cochée/décochée (spec #75) : jamais de nouvelle ligne pour un triplet user_id/team_id/role
+    /// déjà existant (contrainte unique), une Adhésion retirée est réouverte plutôt que dupliquée.
+    /// Pure — testée directement en unitaire.
+    /// </summary>
+    internal static RoleAssignmentDecision ResolveRoleAssignment(
+        IReadOnlyList<MembershipRow> existingMembershipsForUser, Guid teamId, string role, bool isChecked)
+    {
+        var existing = existingMembershipsForUser.FirstOrDefault(m => m.TeamId == teamId && m.Role == role);
+
+        if (isChecked)
+        {
+            if (existing is null)
+            {
+                return new RoleAssignmentDecision(RoleAssignmentAction.Insert, null);
+            }
+
+            return existing.EndDate is null
+                ? new RoleAssignmentDecision(RoleAssignmentAction.NoOp, existing.Id)
+                : new RoleAssignmentDecision(RoleAssignmentAction.Reopen, existing.Id);
+        }
+
+        if (existing is null || existing.EndDate is not null)
+        {
+            return new RoleAssignmentDecision(RoleAssignmentAction.NoOp, existing?.Id);
+        }
+
+        return new RoleAssignmentDecision(RoleAssignmentAction.Remove, existing.Id);
+    }
+
+    /// <summary>
+    /// Coche/décoche un Rôle pour un Utilisateur sur une Équipe (case à cocher de la matrice
+    /// Gestion d'équipes, spec #75) : insère, réouvre (end_date = null) ou retire (end_date = aujourd'hui)
+    /// selon <see cref="ResolveRoleAssignment"/> — jamais de nouvelle ligne pour un même triplet
+    /// user_id/team_id/role (contrainte unique).
+    /// </summary>
+    public async Task SetRoleAsync(Guid userId, Guid teamId, string role, bool isChecked)
+    {
+        var existingMemberships = (await _client.From<MembershipRow>().Where(m => m.UserId == userId).Get()).Models;
+        var decision = ResolveRoleAssignment(existingMemberships, teamId, role, isChecked);
+
+        switch (decision.Action)
+        {
+            case RoleAssignmentAction.Insert:
+                await _client.From<MembershipRow>().Insert(
+                    new MembershipRow { UserId = userId, TeamId = teamId, Role = role });
+                break;
+
+            case RoleAssignmentAction.Reopen:
+            case RoleAssignmentAction.Remove:
+                var membership = existingMemberships.Single(m => m.Id == decision.MembershipId);
+                membership.EndDate = decision.Action == RoleAssignmentAction.Remove ? DateTime.UtcNow.Date : null;
+                await _client.From<MembershipRow>().Where(m => m.Id == membership.Id).Update(membership);
+                break;
+
+            case RoleAssignmentAction.NoOp:
+            default:
+                break;
+        }
+    }
+}
