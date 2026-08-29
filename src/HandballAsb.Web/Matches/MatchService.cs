@@ -133,10 +133,15 @@ public sealed class MatchService
         return responses.Models;
     }
 
+    // Lieu par défaut d'un Match manuel laissé vide (issue #85) — même adresse que les Matchs à
+    // domicile déjà seedés (migration seed_matches).
+    private const string DefaultLocation = "Complexe sportif, Rue des Sports, 67660 Betschdorf";
+
     /// <summary>
     /// Construit la ligne `match` d'un Rdv manuel (Entraîneur/Admin, issue #27, source=manual).
-    /// StartsAt/IsHome/Location restent nuls tant que le Match n'est pas encore daté (CONTEXT.md,
-    /// cas majoritaire en début de saison). Pure — testée directement en unitaire.
+    /// StartsAt/IsHome restent nuls tant que le Match n'est pas encore daté (CONTEXT.md, cas
+    /// majoritaire en début de saison) ; Location retombe sur <see cref="DefaultLocation"/> si
+    /// laissé vide. Pure — testée directement en unitaire.
     /// </summary>
     internal static MatchRow BuildManualMatch(
         Guid teamId, Guid competitionId, string opponent, bool? isHome, DateTime? startsAt, string? location)
@@ -148,28 +153,26 @@ public sealed class MatchService
             Opponent = ValidateOpponent(opponent),
             IsHome = isHome,
             StartsAt = startsAt,
-            Location = location,
+            Location = NormalizeLocation(location),
             Source = "manual",
         };
     }
 
     /// <summary>
-    /// Modifie les informations d'un Match manuel déjà créé (Entraîneur/Admin, issue #27) —
-    /// réservé aux lignes source=manual, un Match scrapé se corrige via le re-scrape, pas ici.
-    /// Pure — testée directement en unitaire.
+    /// Modifie les informations d'un Match déjà créé (Entraîneur/Admin) — disponible pour tout
+    /// Match, manuel ou scrapé (issue #85 : "Modifier" toujours visible), en le faisant basculer en
+    /// source=manual : une fois corrigée, la ligne n'est plus jamais écrasée par un re-scrape (spec
+    /// §3.2). Pure — testée directement en unitaire.
     /// </summary>
     internal static MatchRow ApplyManualUpdate(
-        MatchRow match, string opponent, bool? isHome, DateTime? startsAt, string? location)
+        MatchRow match, Guid competitionId, string opponent, bool? isHome, DateTime? startsAt, string? location)
     {
-        if (match.Source != "manual")
-        {
-            throw new InvalidOperationException("Seul un Match manuel peut être modifié ici.");
-        }
-
+        match.CompetitionId = competitionId;
         match.Opponent = ValidateOpponent(opponent);
         match.IsHome = isHome;
         match.StartsAt = startsAt;
-        match.Location = location;
+        match.Location = NormalizeLocation(location);
+        match.Source = "manual";
         return match;
     }
 
@@ -183,6 +186,9 @@ public sealed class MatchService
 
         return trimmed;
     }
+
+    private static string NormalizeLocation(string? location) =>
+        string.IsNullOrWhiteSpace(location) ? DefaultLocation : location.Trim();
 
     /// <summary>
     /// Crée un Rdv manuel (Entraîneur/Admin, issue #27, source=manual) — RLS (<c>match_insert_coach</c>)
@@ -203,16 +209,17 @@ public sealed class MatchService
     }
 
     /// <summary>
-    /// Modifie les informations d'un Match manuel déjà créé (Entraîneur/Admin, issue #27) — RLS
-    /// (<c>match_update_coach</c>) revalide déjà le Rôle côté serveur.
+    /// Modifie les informations d'un Match déjà créé, manuel ou non (Entraîneur/Admin, issue
+    /// #27/#85) — RLS (<c>match_update_coach</c>) revalide déjà le Rôle côté serveur, sans
+    /// distinction de source.
     /// </summary>
     public async Task UpdateManualAsync(
-        Guid matchId, string opponent, bool? isHome, DateTime? startsAt, string? location)
+        Guid matchId, Guid competitionId, string opponent, bool? isHome, DateTime? startsAt, string? location)
     {
         var match = await _client.From<MatchRow>().Where(m => m.Id == matchId).Single()
             ?? throw new InvalidOperationException($"Match {matchId} introuvable.");
 
-        var updated = ApplyManualUpdate(FixTimestamps(match), opponent, isHome, startsAt, location);
+        var updated = ApplyManualUpdate(FixTimestamps(match), competitionId, opponent, isHome, startsAt, location);
         await _client.From<MatchRow>().Where(m => m.Id == matchId).Update(updated);
         _upcomingCache = null;
     }

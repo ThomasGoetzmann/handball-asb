@@ -35,8 +35,9 @@
     }
 
     @* Menu secondaire (Entraîneur/Admin), même pattern que TrainingCard (issue #71). "Modifier"
-       réservé aux Matchs manuels (issue #27) — un Match scrapé se corrige via le re-scrape ;
-       "Annuler" reste ouvert quel que soit le source, même règle que l'Entraînement. *@
+       toujours visible, quel que soit le source (issue #85) — la correction fait basculer la
+       ligne en source=manual (voir MatchService.ApplyManualUpdate). "Supprimer" reste réservé aux
+       Matchs manuels ; "Annuler" reste ouvert quel que soit le source. *@
     @if (!Match.Cancelled && IsCoachOrAdmin)
     {
         <div class="card-menu">
@@ -59,12 +60,9 @@
                 else
                 {
                     <div class="menu-dropdown">
-                        @if (Match.Source == "manual")
-                        {
-                            <button type="button" class="menu-item" @onclick="EditAsync">
-                                <i class="bi bi-pencil"></i> Modifier ce Match
-                            </button>
-                        }
+                        <button type="button" class="menu-item" @onclick="EditAsync">
+                            <i class="bi bi-pencil"></i> Modifier ce Match
+                        </button>
                         <button type="button" class="menu-item icon-x" disabled="@_sending" @onclick="CancelViaMenuAsync">
                             <i class="bi bi-x-lg"></i> Annuler ce Match
                         </button>

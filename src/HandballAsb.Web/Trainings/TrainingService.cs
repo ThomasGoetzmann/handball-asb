@@ -192,8 +192,9 @@ public sealed class TrainingService
     }
 
     /// <summary>
-    /// Modifie les horaires d'un Entraînement manuel déjà créé (Entraîneur/Admin, issue #27) — RLS
-    /// (<c>training_update_coach</c>) revalide déjà le Rôle côté serveur.
+    /// Modifie les horaires d'un Entraînement déjà créé, manuel ou non (Entraîneur/Admin, issue
+    /// #27/#85) — RLS (<c>training_update_coach</c>) revalide déjà le Rôle côté serveur, sans
+    /// distinction de source.
     /// </summary>
     public async Task UpdateManualAsync(Guid trainingId, DateTime startsAt, DateTime endsAt)
     {
@@ -344,22 +345,18 @@ public sealed class TrainingService
     }
 
     /// <summary>
-    /// Modifie les horaires d'un Entraînement manuel déjà créé (Entraîneur/Admin, issue #27) —
-    /// réservé aux lignes source=manual, une correction d'Entraînement auto-généré passe par
-    /// <see cref="CreateCancellationAsync"/>/<see cref="RestoreTrainingAsync"/>, pas par ici.
-    /// Pure — testée directement en unitaire.
+    /// Modifie les horaires d'un Entraînement déjà créé (Entraîneur/Admin) — disponible pour tout
+    /// Entraînement, manuel ou auto-généré (issue #85 : "Modifier" toujours visible), en le faisant
+    /// basculer en source=manual : une fois corrigée, la ligne n'est plus jamais écrasée par une
+    /// régénération automatique (spec §3.2). Pure — testée directement en unitaire.
     /// </summary>
     internal static TrainingRow ApplyManualUpdate(TrainingRow training, DateTime startsAt, DateTime endsAt)
     {
-        if (training.Source != "manual")
-        {
-            throw new InvalidOperationException("Seul un Entraînement manuel peut être modifié ici.");
-        }
-
         ValidateManualTimes(startsAt, endsAt);
 
         training.StartsAt = startsAt;
         training.EndsAt = endsAt;
+        training.Source = "manual";
         return training;
     }
 

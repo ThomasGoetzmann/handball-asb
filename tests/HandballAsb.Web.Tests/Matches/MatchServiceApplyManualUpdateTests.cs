@@ -26,13 +26,15 @@ public class MatchServiceApplyManualUpdateTests
     {
         // Arrange
         var match = Manual();
+        var newCompetitionId = Guid.NewGuid();
         var newStartsAt = new DateTime(2026, 11, 15, 15, 0, 0, DateTimeKind.Utc);
 
         // Act
-        var updated = MatchService.ApplyManualUpdate(match, "ASL Schweighouse", false, newStartsAt, "Salle des sports");
+        var updated = MatchService.ApplyManualUpdate(match, newCompetitionId, "ASL Schweighouse", false, newStartsAt, "Salle des sports");
 
         // Assert
         Assert.Multiple(
+            () => Assert.Equal(newCompetitionId, updated.CompetitionId),
             () => Assert.Equal("ASL Schweighouse", updated.Opponent),
             () => Assert.False(updated.IsHome),
             () => Assert.Equal(newStartsAt, updated.StartsAt),
@@ -40,15 +42,20 @@ public class MatchServiceApplyManualUpdateTests
     }
 
     [Fact]
-    public void MatchScrapeLeveInvalidOperationException()
+    public void MatchScrapeBasculeEnSourceManuelleApresModification()
     {
-        // Arrange
+        // Arrange : "Modifier" est désormais disponible pour tout Match, pas seulement les manuels
+        // (issue #85) — la correction protège la ligne d'un futur re-scrape en la faisant basculer
+        // en source=manual.
         var match = Manual();
         match.Source = "ffhb_scraping";
 
-        // Act / Assert
-        Assert.Throws<InvalidOperationException>(
-            () => MatchService.ApplyManualUpdate(match, match.Opponent!, match.IsHome, match.StartsAt, match.Location));
+        // Act
+        var updated = MatchService.ApplyManualUpdate(
+            match, match.CompetitionId, match.Opponent!, match.IsHome, match.StartsAt, match.Location);
+
+        // Assert
+        Assert.Equal("manual", updated.Source);
     }
 
     [Fact]
@@ -58,6 +65,21 @@ public class MatchServiceApplyManualUpdateTests
         var match = Manual();
 
         // Act / Assert
-        Assert.Throws<ArgumentException>(() => MatchService.ApplyManualUpdate(match, "   ", match.IsHome, match.StartsAt, match.Location));
+        Assert.Throws<ArgumentException>(
+            () => MatchService.ApplyManualUpdate(match, match.CompetitionId, "   ", match.IsHome, match.StartsAt, match.Location));
+    }
+
+    [Fact]
+    public void LieuVideApresTrimRetombeSurLaSalleDeBetschdorf()
+    {
+        // Arrange : lieu laissé vide (issue #85) — même règle qu'à la création, voir
+        // MatchServiceBuildManualMatchTests.
+        var match = Manual();
+
+        // Act
+        var updated = MatchService.ApplyManualUpdate(match, match.CompetitionId, match.Opponent!, match.IsHome, match.StartsAt, "   ");
+
+        // Assert
+        Assert.Equal("Complexe sportif, Rue des Sports, 67660 Betschdorf", updated.Location);
     }
 }

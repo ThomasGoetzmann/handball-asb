@@ -58,8 +58,10 @@
     }
 
     @* Menu secondaire (Entraîneur/Admin), à l'écart du chevron pour éviter les clics accidentels
-       (issue #71). "Modifier" réservé aux Entraînements manuels (issue #27) — un Entraînement
-       auto-généré se corrige via l'Annulation, pas ici. *@
+       (issue #71). "Modifier" toujours visible, même sur une occurrence encore virtuelle (issue
+       #85) — la correction matérialise/fait basculer la ligne en source=manual (voir
+       TrainingService.ApplyManualUpdate/BuildManualTraining). "Supprimer" reste réservé aux
+       Entraînements manuels. *@
     @if (!Occurrence.Cancelled && IsCoachOrAdmin)
     {
         <div class="card-menu">
@@ -82,12 +84,9 @@
                 else
                 {
                     <div class="menu-dropdown">
-                        @if (Occurrence.Source == "manual" && Occurrence.TrainingId is { } editTrainingId)
-                        {
-                            <button type="button" class="menu-item" @onclick="() => EditAsync(editTrainingId)">
-                                <i class="bi bi-pencil"></i> Modifier cet Entraînement
-                            </button>
-                        }
+                        <button type="button" class="menu-item" @onclick="EditAsync">
+                            <i class="bi bi-pencil"></i> Modifier cet Entraînement
+                        </button>
                         <button type="button" class="menu-item icon-x" disabled="@_sending" @onclick="CancelViaMenuAsync">
                             <i class="bi bi-x-lg"></i> Annuler cet Entraînement
                         </button>
@@ -158,7 +157,7 @@
     public EventCallback<Guid> OnRestore { get; set; }
 
     [Parameter]
-    public EventCallback<Guid> OnEdit { get; set; }
+    public EventCallback<TrainingCardViewModel> OnEdit { get; set; }
 
     [Parameter]
     public EventCallback<Guid> OnDelete { get; set; }
@@ -208,10 +207,10 @@
         await QuickCancelAsync();
     }
 
-    private async Task EditAsync(Guid trainingId)
+    private async Task EditAsync()
     {
         _menuOpen = false;
-        await OnEdit.InvokeAsync(trainingId);
+        await OnEdit.InvokeAsync(Occurrence);
     }
 
     private void CloseMenu()
