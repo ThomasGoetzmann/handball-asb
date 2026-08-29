@@ -5,10 +5,6 @@
     @if (!Occurrence.Cancelled)
     {
         <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>
-        @if (IsCoachOrAdmin)
-        {
-            <button type="button" class="quick-cancel icon-x" disabled="@_sending" @onclick="QuickCancelAsync" title="Annuler cet Entraînement"><i class="bi bi-x-lg"></i></button>
-        }
     }
     <div class="when-date"><i class="bi bi-calendar3"></i>@FormatDate()</div>
     <div class="when-time"><i class="bi bi-clock"></i>@FormatTime()</div>
@@ -58,6 +54,27 @@
             <span class="present-text">@Occurrence.PresentNames.Count présent@(Plural(Occurrence.PresentNames.Count))</span>,
             <span class="absent-text">@Occurrence.AbsentNames.Count absent@(Plural(Occurrence.AbsentNames.Count))</span>,
             <span class="unknown-text">@Occurrence.UnknownNames.Count sans réponse</span>
+        </div>
+    }
+
+    @* Menu secondaire (Entraîneur/Admin), à l'écart du chevron pour éviter les clics accidentels
+       (issue #71). Un seul item pour l'instant, mais pensé pour en accueillir d'autres — ex. un
+       futur envoi de rappel aux Joueurs. *@
+    @if (!Occurrence.Cancelled && IsCoachOrAdmin)
+    {
+        <div class="card-menu">
+            <button type="button" class="menu-trigger" @onclick="() => _menuOpen = !_menuOpen" title="Actions">
+                <i class="bi bi-three-dots"></i>
+            </button>
+            @if (_menuOpen)
+            {
+                <div class="menu-backdrop" @onclick="() => _menuOpen = false"></div>
+                <div class="menu-dropdown">
+                    <button type="button" class="menu-item danger icon-x" disabled="@_sending" @onclick="CancelViaMenuAsync">
+                        <i class="bi bi-x-lg"></i> Annuler cet Entraînement
+                    </button>
+                </div>
+            }
         </div>
     }
 
@@ -118,6 +135,7 @@
     private bool _expanded;
     private bool _editing;
     private bool _sending;
+    private bool _menuOpen;
 
     private void ToggleExpanded() => _expanded = !_expanded;
 
@@ -150,6 +168,12 @@
         {
             _sending = false;
         }
+    }
+
+    private async Task CancelViaMenuAsync()
+    {
+        _menuOpen = false;
+        await QuickCancelAsync();
     }
 
     private async Task RestoreAsync(Guid trainingId)
