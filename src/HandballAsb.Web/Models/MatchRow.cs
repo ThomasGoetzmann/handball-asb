@@ -39,4 +39,9 @@ public class MatchRow : BaseModel
     // "ffhb_scraping" (à venir, #23) ou "manual" (seed ou Rdv manuel, #27).
     [Column("source")]
     public string Source { get; set; } = string.Empty;
+
+    // Annulation (#27) : jamais supprimé, les Réponses déjà données restent conservées —
+    // même règle que TrainingRow.Cancelled.
+    [Column("cancelled")]
+    public bool Cancelled { get; set; }
 }

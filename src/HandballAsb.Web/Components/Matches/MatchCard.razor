@@ -2,8 +2,8 @@
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Trainings
 
-<div class="card">
-    @if (Match.StartsAt is not null)
+<div class="card @(Match.Cancelled ? "muted" : "")">
+    @if (Match.StartsAt is not null && !Match.Cancelled)
     {
         <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>
     }
@@ -29,9 +29,61 @@
         </div>
     }
 
+    @if (Match.Cancelled)
+    {
+        <div class="cancelled-badge">Annulé</div>
+    }
+
+    @* Menu secondaire (Entraîneur/Admin), même pattern que TrainingCard (issue #71). "Modifier"
+       réservé aux Matchs manuels (issue #27) — un Match scrapé se corrige via le re-scrape ;
+       "Annuler" reste ouvert quel que soit le source, même règle que l'Entraînement. *@
+    @if (!Match.Cancelled && IsCoachOrAdmin)
+    {
+        <div class="card-menu">
+            <button type="button" class="menu-trigger" @onclick="() => _menuOpen = !_menuOpen" title="Actions">
+                <i class="bi bi-three-dots"></i>
+            </button>
+            @if (_menuOpen)
+            {
+                <div class="menu-backdrop" @onclick="CloseMenu"></div>
+                @if (_confirmingDelete)
+                {
+                    <div class="menu-dropdown menu-confirm">
+                        <p>Supprimer définitivement ce Match ?</p>
+                        <div class="menu-confirm-actions">
+                            <button type="button" disabled="@_sending" @onclick="DeleteAsync">Confirmer</button>
+                            <button type="button" @onclick="() => _confirmingDelete = false">Annuler</button>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="menu-dropdown">
+                        @if (Match.Source == "manual")
+                        {
+                            <button type="button" class="menu-item" @onclick="EditAsync">
+                                <i class="bi bi-pencil"></i> Modifier ce Match
+                            </button>
+                        }
+                        <button type="button" class="menu-item icon-x" disabled="@_sending" @onclick="CancelViaMenuAsync">
+                            <i class="bi bi-x-lg"></i> Annuler ce Match
+                        </button>
+                        @if (Match.Source == "manual")
+                        {
+                            <button type="button" class="menu-item danger" @onclick="() => _confirmingDelete = true">
+                                <i class="bi bi-trash"></i> Supprimer ce Match
+                            </button>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    }
+
     @* Pas encore un Rdv tant que la date n'est pas fixée : ne sollicite pas de Réponses
-       (CONTEXT.md) — ni breakdown, ni boutons Présent/Absent. *@
-    @if (Match.StartsAt is not null)
+       (CONTEXT.md) — ni breakdown, ni boutons Présent/Absent. Un Match annulé non plus
+       (même règle que l'Entraînement). *@
+    @if (Match.StartsAt is not null && !Match.Cancelled)
     {
         @if (_expanded)
         {
@@ -96,6 +148,12 @@
             }
         }
     }
+    else if (IsCoachOrAdmin && Match.Cancelled)
+    {
+        <div class="restore-row">
+            <button type="button" class="restore" disabled="@_sending" @onclick="RestoreAsync">Rétablir le Match</button>
+        </div>
+    }
 </div>
 
 @code {
@@ -106,14 +164,31 @@
     public bool IsPlayer { get; set; }
 
     [Parameter]
+    public bool IsCoachOrAdmin { get; set; }
+
+    [Parameter]
     public EventCallback<(MatchCardViewModel Match, string Value)> OnRespond { get; set; }
 
     [Parameter]
     public EventCallback<MatchCardViewModel> OnCancelResponse { get; set; }
 
+    [Parameter]
+    public EventCallback<Guid> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnCancel { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnRestore { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnDelete { get; set; }
+
     private bool _expanded;
     private bool _editing;
     private bool _sending;
+    private bool _menuOpen;
+    private bool _confirmingDelete;
 
     private void ToggleExpanded() => _expanded = !_expanded;
 
@@ -134,6 +209,60 @@
     }
 
     private Task CancelResponseAsync() => OnCancelResponse.InvokeAsync(Match);
+
+    private Task EditAsync()
+    {
+        _menuOpen = false;
+        return OnEdit.InvokeAsync(Match.MatchId);
+    }
+
+    private async Task CancelViaMenuAsync()
+    {
+        _menuOpen = false;
+        _sending = true;
+        try
+        {
+            await OnCancel.InvokeAsync(Match.MatchId);
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+
+    private async Task RestoreAsync()
+    {
+        _sending = true;
+        try
+        {
+            await OnRestore.InvokeAsync(Match.MatchId);
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+
+    private void CloseMenu()
+    {
+        _menuOpen = false;
+        _confirmingDelete = false;
+    }
+
+    private async Task DeleteAsync()
+    {
+        _menuOpen = false;
+        _confirmingDelete = false;
+        _sending = true;
+        try
+        {
+            await OnDelete.InvokeAsync(Match.MatchId);
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
 
     // Affichage toujours en heure de Paris (spec §3.2), indépendamment du fuseau du navigateur.
     // "Date à confirmer" tant que starts_at n'est pas encore fixé (pas encore un Rdv, CONTEXT.md).

@@ -104,6 +104,8 @@ public sealed class MatchService
                 match.Opponent,
                 match.IsHome,
                 match.Location,
+                match.Source,
+                match.Cancelled,
                 present,
                 absent,
                 unknown,
@@ -130,6 +132,97 @@ public sealed class MatchService
             .Get();
         return responses.Models;
     }
+
+    /// <summary>
+    /// Construit la ligne `match` d'un Rdv manuel (Entraîneur/Admin, issue #27, source=manual).
+    /// StartsAt/IsHome/Location restent nuls tant que le Match n'est pas encore daté (CONTEXT.md,
+    /// cas majoritaire en début de saison). Pure — testée directement en unitaire.
+    /// </summary>
+    internal static MatchRow BuildManualMatch(
+        Guid teamId, Guid competitionId, string opponent, bool? isHome, DateTime? startsAt, string? location)
+    {
+        return new MatchRow
+        {
+            TeamId = teamId,
+            CompetitionId = competitionId,
+            Opponent = ValidateOpponent(opponent),
+            IsHome = isHome,
+            StartsAt = startsAt,
+            Location = location,
+            Source = "manual",
+        };
+    }
+
+    /// <summary>
+    /// Modifie les informations d'un Match manuel déjà créé (Entraîneur/Admin, issue #27) —
+    /// réservé aux lignes source=manual, un Match scrapé se corrige via le re-scrape, pas ici.
+    /// Pure — testée directement en unitaire.
+    /// </summary>
+    internal static MatchRow ApplyManualUpdate(
+        MatchRow match, string opponent, bool? isHome, DateTime? startsAt, string? location)
+    {
+        if (match.Source != "manual")
+        {
+            throw new InvalidOperationException("Seul un Match manuel peut être modifié ici.");
+        }
+
+        match.Opponent = ValidateOpponent(opponent);
+        match.IsHome = isHome;
+        match.StartsAt = startsAt;
+        match.Location = location;
+        return match;
+    }
+
+    private static string ValidateOpponent(string opponent)
+    {
+        var trimmed = opponent.Trim();
+        if (trimmed.Length == 0)
+        {
+            throw new ArgumentException("Le nom de l'adversaire ne peut pas être vide.", nameof(opponent));
+        }
+
+        return trimmed;
+    }
+
+    /// <summary>
+    /// Crée un Rdv manuel (Entraîneur/Admin, issue #27, source=manual) — RLS (<c>match_insert_coach</c>)
+    /// revalide déjà le Rôle côté serveur.
+    /// </summary>
+    public async Task CreateManualAsync(
+        Guid teamId, Guid competitionId, string opponent, bool? isHome, DateTime? startsAt, string? location)
+    {
+        await _client.From<MatchRow>().Insert(BuildManualMatch(teamId, competitionId, opponent, isHome, startsAt, location));
+        _upcomingCache = null;
+    }
+
+    /// <summary>Ligne `match` par id, pour préremplir le formulaire de modification (issue #27).</summary>
+    public async Task<MatchRow?> LoadMatchAsync(Guid matchId)
+    {
+        var match = await _client.From<MatchRow>().Where(m => m.Id == matchId).Single();
+        return match is null ? null : FixTimestamps(match);
+    }
+
+    /// <summary>
+    /// Modifie les informations d'un Match manuel déjà créé (Entraîneur/Admin, issue #27) — RLS
+    /// (<c>match_update_coach</c>) revalide déjà le Rôle côté serveur.
+    /// </summary>
+    public async Task UpdateManualAsync(
+        Guid matchId, string opponent, bool? isHome, DateTime? startsAt, string? location)
+    {
+        var match = await _client.From<MatchRow>().Where(m => m.Id == matchId).Single()
+            ?? throw new InvalidOperationException($"Match {matchId} introuvable.");
+
+        var updated = ApplyManualUpdate(FixTimestamps(match), opponent, isHome, startsAt, location);
+        await _client.From<MatchRow>().Where(m => m.Id == matchId).Update(updated);
+        _upcomingCache = null;
+    }
+
+    /// <summary>
+    /// Compétitions de l'Équipe (spec §3.1), pour le sélecteur du formulaire de création manuelle
+    /// de Match (issue #27).
+    /// </summary>
+    public async Task<IReadOnlyList<CompetitionRow>> LoadCompetitionsAsync(Guid teamId) =>
+        (await _client.From<CompetitionRow>().Where(c => c.TeamId == teamId).Get()).Models;
 
     /// <summary>
     /// Répond Présent/Absent pour l'Utilisateur courant (self uniquement, comme #20).
@@ -163,6 +256,53 @@ public sealed class MatchService
             await _client.From<ResponseRow>().Where(r => r.Id == existing.Id).Update(existing);
         }
 
+        _upcomingCache = null;
+    }
+
+    /// <summary>
+    /// Annule un Match, quel que soit son <c>source</c> (Entraîneur/Admin, issue #27) — pose
+    /// cancelled=true sans jamais supprimer la ligne, les Réponses déjà données restent
+    /// conservées. Contrairement à l'Entraînement, un Match est toujours une ligne réelle : pas de
+    /// plage ni d'occurrence virtuelle à gérer, juste ce basculement direct.
+    /// </summary>
+    public async Task CancelAsync(Guid matchId)
+    {
+        var match = await _client.From<MatchRow>().Where(m => m.Id == matchId).Single()
+            ?? throw new InvalidOperationException($"Match {matchId} introuvable.");
+
+        match.Cancelled = true;
+        await _client.From<MatchRow>().Where(m => m.Id == matchId).Update(match);
+        _upcomingCache = null;
+    }
+
+    /// <summary>Rétablit un Match annulé (retour arrière depuis la carte, Entraîneur/Admin).</summary>
+    public async Task RestoreAsync(Guid matchId)
+    {
+        var match = await _client.From<MatchRow>().Where(m => m.Id == matchId).Single()
+            ?? throw new InvalidOperationException($"Match {matchId} introuvable.");
+
+        match.Cancelled = false;
+        await _client.From<MatchRow>().Where(m => m.Id == matchId).Update(match);
+        _upcomingCache = null;
+    }
+
+    /// <summary>
+    /// Supprime réellement un Match manuel (Entraîneur/Admin, issue #27) — contrairement à
+    /// l'Annulation (cancelled=true), retire complètement la ligne ; réservé aux lignes
+    /// source=manual, RLS (<c>match_delete_coach_manual</c>) revalide déjà Rôle et source côté
+    /// serveur. Les Réponses déjà données disparaissent avec (ON DELETE CASCADE, même migration).
+    /// </summary>
+    public async Task DeleteManualAsync(Guid matchId)
+    {
+        var match = await _client.From<MatchRow>().Where(m => m.Id == matchId).Single()
+            ?? throw new InvalidOperationException($"Match {matchId} introuvable.");
+
+        if (match.Source != "manual")
+        {
+            throw new InvalidOperationException("Seul un Match manuel peut être supprimé.");
+        }
+
+        await _client.From<MatchRow>().Where(m => m.Id == matchId).Delete();
         _upcomingCache = null;
     }
 
