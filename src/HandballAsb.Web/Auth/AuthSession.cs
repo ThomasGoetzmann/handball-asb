@@ -1,3 +1,4 @@
+using HandballAsb.Web.Models;
 using Supabase.Gotrue;
 using Supabase.Gotrue.Interfaces;
 
@@ -6,22 +7,20 @@ namespace HandballAsb.Web.Auth;
 /// <summary>
 /// Session Supabase courante (spec §5.2), sous une seule interface :
 /// amorçage (session persistée + lien magique), écoute des changements, déconnexion.
-/// Cache l'ordre imposé par le SDK Gotrue (voir <see cref="InitializeAsync"/>), la lecture/le nettoyage
-/// de l'URL du lien magique, et la réclamation d'Invitation (<see cref="SessionClaimService"/>).
+/// Cache l'ordre imposé par le SDK Gotrue (voir <see cref="InitializeAsync"/>) et la lecture/le
+/// nettoyage de l'URL du lien magique.
 /// </summary>
 public sealed class AuthSession : IDisposable
 {
     private readonly Supabase.Client _client;
     private readonly BrowserInterop _browserInterop;
-    private readonly SessionClaimService _claimService;
     private IGotrueClient<User, Session>.AuthEventHandler? _authListener;
     private bool _initialized;
 
-    public AuthSession(Supabase.Client client, BrowserInterop browserInterop, SessionClaimService claimService)
+    public AuthSession(Supabase.Client client, BrowserInterop browserInterop)
     {
         _client = client;
         _browserInterop = browserInterop;
-        _claimService = claimService;
     }
 
     public AuthSessionState Current { get; private set; } = new AuthSessionState.Loading();
@@ -98,10 +97,13 @@ public sealed class AuthSession : IDisposable
             return new AuthSessionState.Anonymous();
         }
 
-        // Exécuté à chaque connexion, pas seulement la première (spec §5.2).
-        var displayName = await _claimService.ClaimAsync(session);
+        var id = Guid.Parse(userId);
 
-        return new AuthSessionState.Authenticated(Guid.Parse(userId), email, displayName);
+        // Créé directement par un Entraîneur/Admin (issue #75) : la ligne `public.user` existe
+        // déjà, aucun claim/insert à faire ici (contrairement à l'ancien flux Invitation).
+        var user = await _client.From<UserRow>().Where(u => u.Id == id).Single();
+
+        return new AuthSessionState.Authenticated(id, email, user?.DisplayName);
     }
 
     public void Dispose()

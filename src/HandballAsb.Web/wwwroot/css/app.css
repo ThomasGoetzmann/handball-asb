@@ -574,62 +574,50 @@ body {
     cursor: pointer;
 }
 
-/* Invitation (#26) : un couple Équipe/Rôle par ligne dans le formulaire de création. */
-.team-role-row {
-    display: flex;
-    gap: 6px;
+/* Gestion d'équipes (issue #75, remplace l'Invitation) : formulaire de création (même structure que
+   .cancellation-form) + matrice Utilisateur × Équipe × Rôle. */
+.members-create-form {
+    margin-bottom: 14px;
 }
 
-.team-role-row select {
-    flex: 1;
-    padding: 8px;
-    font-size: 14px;
+.members-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.members-table th,
+.members-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+    text-align: center;
+}
+
+.members-table th:first-child,
+.members-table td:first-child {
+    text-align: left;
+}
+
+.blocked-badge {
+    align-self: flex-start;
+    padding: 3px 10px;
     border-radius: var(--radius);
-    border: 1px solid var(--line);
+    border: 1px solid var(--absent-text);
+    color: var(--absent-text);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    margin-left: 6px;
 }
 
-.team-role-row .remove-pair {
+.block-toggle {
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--bg);
     color: var(--ink);
     cursor: pointer;
-}
-
-.invitation-form .add-pair {
-    background: none;
-    border: none;
-    color: var(--muted);
-    text-decoration: underline;
-    cursor: pointer;
-    text-align: left;
-    padding: 0;
-}
-
-.invitation-list {
-    margin-top: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.invitation-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    padding: 8px 10px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    font-size: 13px;
-}
-
-.invitation-row span {
-    flex: 1;
-}
-
-.invitation-row button.revoke {
-    color: var(--absent-text);
+    padding: 6px 10px;
+    font-size: 12px;
 }
 
 /* Profil (issue #60) : nom d'affichage self-service, même structure de formulaire que

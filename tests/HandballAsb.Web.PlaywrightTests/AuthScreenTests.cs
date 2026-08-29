@@ -11,7 +11,7 @@ namespace HandballAsb.Web.PlaywrightTests;
 public sealed class AuthScreenTests(TrainingScreenFixture fixture)
 {
     [Fact]
-    public async Task Connect_WithUnknownEmail_ShowsInvitationMessage()
+    public async Task Connect_WithUnknownEmail_ShowsAccountCreationMessage()
     {
         // Arrange
         var page = await fixture.Browser.NewPageAsync();
@@ -27,7 +27,7 @@ public sealed class AuthScreenTests(TrainingScreenFixture fixture)
 
             // Assert
             await Assertions.Expect(page.Locator(".error"))
-                .ToHaveTextAsync("Cet email n'est pas encore enregistré. Demande une invitation à ton entraîneur ou à l'admin.");
+                .ToHaveTextAsync("Cet email n'est pas encore enregistré. Demande à ton entraîneur ou à l'admin de créer ton compte.");
         }
         finally
         {
