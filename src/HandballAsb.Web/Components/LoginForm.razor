@@ -16,7 +16,7 @@
 </div>
 
 @code {
-    private const string UnknownEmailError = "Cet email n'est pas encore enregistré. Demande une invitation à ton entraîneur ou à l'admin.";
+    private const string UnknownEmailError = "Cet email n'est pas encore enregistré. Demande à ton entraîneur ou à l'admin de créer ton compte.";
     private const string GenericError = "Une erreur est survenue. Réessaie.";
 
     private string _email = string.Empty;
@@ -40,7 +40,7 @@
             if (result.HashedToken is null)
             {
                 // unknown_email distingue un email réellement inconnu (le seul cas où demander
-                // une Invitation est la bonne réponse) d'un échec technique de génération.
+                // la création du compte est la bonne réponse) d'un échec technique de génération.
                 _error = result.UnknownEmail ? UnknownEmailError : GenericError;
                 return;
             }

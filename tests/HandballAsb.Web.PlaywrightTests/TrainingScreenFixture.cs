@@ -136,6 +136,25 @@ public sealed class TrainingScreenFixture : IAsyncLifetime
         response.EnsureSuccessStatusCode();
     }
 
+    /// <summary>
+    /// Nettoyage direct de l'Edge Function `delete-user` (jamais appelée depuis l'UI) : supprime
+    /// définitivement un Utilisateur fixture créé par un test Playwright (ex. MembersScreenTests), pour
+    /// que les tests ne laissent plus de "Recrue …" trainer en base après chaque run.
+    /// </summary>
+    public async Task DeleteUserAsync(IPage page, Guid userId)
+    {
+        var accessToken = await GetAccessTokenAsync(page);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_supabase.Url}/functions/v1/delete-user")
+        {
+            Content = JsonContent.Create(new { userId }),
+        };
+        request.Headers.Add("Authorization", $"Bearer {accessToken}");
+        request.Headers.Add("apikey", _supabase.AnonKey);
+
+        using var response = await Http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+    }
+
     // Session persistée par BrowserSessionPersistence (voir HandballAsb.Web.Auth) — même forme JSON
     // (snake_case) que l'API Gotrue, malgré la sérialisation via Newtonsoft.Json côté app.
     private static async Task<string> GetAccessTokenAsync(IPage page)

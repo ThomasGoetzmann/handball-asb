@@ -1,7 +1,7 @@
 using HandballAsb.Web;
 using HandballAsb.Web.Auth;
-using HandballAsb.Web.Invitations;
 using HandballAsb.Web.Matches;
+using HandballAsb.Web.Members;
 using HandballAsb.Web.Profile;
 using HandballAsb.Web.Theme;
 using HandballAsb.Web.Trainings;
@@ -38,13 +38,13 @@ builder.Services.AddScoped(sp =>
 });
 
 builder.Services.AddScoped<BrowserInterop>();
-builder.Services.AddScoped<SessionClaimService>();
 builder.Services.AddScoped<AuthSession>();
 builder.Services.AddScoped<LoginLinkClient>();
 builder.Services.AddScoped<TrainingService>();
 builder.Services.AddScoped<MatchService>();
-builder.Services.AddScoped<InvitationService>();
-builder.Services.AddScoped<InvitationLinkClient>();
+builder.Services.AddScoped<MembersService>();
+builder.Services.AddScoped<CreateUserClient>();
+builder.Services.AddScoped<SetUserBlockedClient>();
 builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped(sp =>
 {
