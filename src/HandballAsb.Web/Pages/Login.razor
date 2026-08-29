@@ -48,10 +48,12 @@ else
     }
 
     // N'accepte qu'un chemin interne, pour éviter une redirection ouverte vers un autre site.
+    // Par défaut (pas de lien profond) : "/" plutôt qu'une route en dur, pour repasser par
+    // Home.razor et sa préférence de page d'accueil (issue #77).
     private string SafeReturnUrl() =>
         ReturnUrl is { Length: > 0 } url && url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal)
             ? url
-            : "/entrainements";
+            : "/";
 
     public void Dispose() => AuthSession.Changed -= OnAuthSessionChanged;
 }
