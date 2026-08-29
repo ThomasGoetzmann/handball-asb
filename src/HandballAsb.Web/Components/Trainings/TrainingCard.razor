@@ -88,10 +88,11 @@ else
     }
 
     @* Menu secondaire (Entraîneur/Admin), à l'écart du chevron pour éviter les clics accidentels
-       (issue #71). "Modifier"/"Supprimer" (PROTOTYPE #85, visibles seulement si une variante est
-       active) s'ajoutent à côté de l'annulation ; pensé pour en accueillir d'autres encore — ex.
-       un futur envoi de rappel aux Joueurs. Supprimer ne devrait s'appliquer, dans le vrai code,
-       qu'à un Rdv manuel (source=manual) — non distingué ici, question ouverte (voir issue #85). *@
+       (issue #71). "Modifier" (PROTOTYPE #85, visible seulement si une variante est active)
+       s'ajoute à côté de l'annulation ; "Supprimer" en plus, mais uniquement pour un Rdv manuel
+       (IsManual) — l'annulation reste en couleur par défaut (pas "danger"), seule la suppression,
+       irréversible, est en rouge. Pensé pour accueillir d'autres actions encore — ex. un futur
+       envoi de rappel aux Joueurs — voir issue #85. *@
     @if (!Occurrence.Cancelled && IsCoachOrAdmin)
     {
         <div class="card-menu">
@@ -107,11 +108,14 @@ else
                         <button type="button" class="menu-item" @onclick="EditViaMenuAsync">
                             <i class="bi bi-pencil-fill"></i> Modifier cet Entraînement
                         </button>
-                        <button type="button" class="menu-item danger" @onclick="DeleteViaMenuAsync">
-                            <i class="bi bi-trash-fill"></i> Supprimer cet Entraînement
-                        </button>
+                        @if (IsManual)
+                        {
+                            <button type="button" class="menu-item danger" @onclick="DeleteViaMenuAsync">
+                                <i class="bi bi-trash-fill"></i> Supprimer cet Entraînement
+                            </button>
+                        }
                     }
-                    <button type="button" class="menu-item danger icon-x" disabled="@_sending" @onclick="CancelViaMenuAsync">
+                    <button type="button" class="menu-item icon-x" disabled="@_sending" @onclick="CancelViaMenuAsync">
                         <i class="bi bi-x-lg"></i> Annuler cet Entraînement
                     </button>
                 </div>
@@ -166,6 +170,11 @@ else
     // manuelle d'un Rdv, ou null hors prototype (comportement actuel strictement inchangé).
     [Parameter]
     public string? Variant { get; set; }
+
+    // PROTOTYPE #85 : reflète `source = 'manual'` (vs `auto_slot`) — seul un Rdv manuel peut être
+    // supprimé, jamais un Entraînement issu d'un Créneau récurrent (voir issue #85).
+    [Parameter]
+    public bool IsManual { get; set; }
 
     // PROTOTYPE #85 : vrai uniquement pour la variante C (inline), quand cette carte précise est
     // en cours de modification — voir issue #85.

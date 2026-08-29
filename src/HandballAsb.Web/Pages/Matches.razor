@@ -93,7 +93,7 @@ else
                     @foreach (var match in _datedMatches)
                     {
                         <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
-                                   Variant="@CardVariant" InlineEditing="@(match.MatchId == _inlineEditingKey)"
+                                   Variant="@CardVariant" IsManual="@IsManual(match)" InlineEditing="@(match.MatchId == _inlineEditingKey)"
                                    OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
                                    OnEditRequested="EditRequestedAsync" OnDeleteRequested="DeleteRequestedAsync"
                                    OnInlineSave="InlineSaveAsync" OnInlineCancelEdit="() => _inlineEditingKey = null" />
@@ -108,7 +108,7 @@ else
                     @foreach (var match in _undatedMatches)
                     {
                         <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
-                                   Variant="@CardVariant" InlineEditing="@(match.MatchId == _inlineEditingKey)"
+                                   Variant="@CardVariant" IsManual="@IsManual(match)" InlineEditing="@(match.MatchId == _inlineEditingKey)"
                                    OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
                                    OnEditRequested="EditRequestedAsync" OnDeleteRequested="DeleteRequestedAsync"
                                    OnInlineSave="InlineSaveAsync" OnInlineCancelEdit="() => _inlineEditingKey = null" />
@@ -212,6 +212,14 @@ else
 
     // PROTOTYPE #85 : confirmation de suppression, commune aux 3 variantes — voir issue #85.
     private MatchCardViewModel? _deleteRequest;
+
+    // PROTOTYPE #85 : reflète `source = 'manual'` — ids créés via ce prototype (AddMatch), faute
+    // de pouvoir lire le vrai `source` depuis MatchCardViewModel aujourd'hui. Un Match chargé
+    // depuis le vrai backend (seed/scraping ou manuel déjà existant) n'apparaît donc jamais ici —
+    // limite du prototype, sans conséquence pour juger la règle elle-même.
+    private readonly HashSet<Guid> _manualMatchIds = [];
+
+    private bool IsManual(MatchCardViewModel match) => _manualMatchIds.Contains(match.MatchId);
 
     private bool _loading = true;
     private string? _error;
@@ -432,8 +440,10 @@ else
     private List<MatchCardViewModel> AddMatch(string opponent, DateTime date, TimeOnly time, string competition, string location)
     {
         var startsAt = ResolveStartsAt(date, time);
+        var matchId = Guid.NewGuid();
+        _manualMatchIds.Add(matchId);
         var created = new MatchCardViewModel(
-            MatchId: Guid.NewGuid(),
+            MatchId: matchId,
             StartsAt: startsAt,
             CompetitionLabel: competition,
             Opponent: opponent,

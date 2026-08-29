@@ -81,7 +81,7 @@ else
                 @foreach (var occurrence in _occurrences)
                 {
                     <TrainingCard @key="occurrence.StartsAt" Occurrence="occurrence" IsCoachOrAdmin="_isCoachOrAdmin" IsPlayer="_isPlayer"
-                                  Variant="@CardVariant" InlineEditing="@(occurrence.StartsAt == _inlineEditingKey)"
+                                  Variant="@CardVariant" IsManual="@IsManual(occurrence)" InlineEditing="@(occurrence.StartsAt == _inlineEditingKey)"
                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
                                   OnQuickCancel="QuickCancelAsync" OnRestore="RestoreAsync"
                                   OnEditRequested="EditRequestedAsync" OnDeleteRequested="DeleteRequestedAsync"
@@ -181,6 +181,15 @@ else
 
     // PROTOTYPE #85 : confirmation de suppression, commune aux 3 variantes — voir issue #85.
     private TrainingCardViewModel? _deleteRequest;
+
+    // PROTOTYPE #85 : reflète `source = 'manual'` — ids créés via ce prototype (AddOccurrence),
+    // faute de pouvoir lire le vrai `source` depuis TrainingCardViewModel aujourd'hui. Un
+    // Entraînement chargé depuis le vrai backend (auto_slot ou manuel déjà existant) n'apparaît
+    // donc jamais ici — limite du prototype, sans conséquence pour juger la règle elle-même.
+    private readonly HashSet<Guid> _manualTrainingIds = [];
+
+    private bool IsManual(TrainingCardViewModel occurrence) =>
+        occurrence.TrainingId is { } id && _manualTrainingIds.Contains(id);
 
     private bool _loading = true;
     private string? _error;
@@ -398,8 +407,10 @@ else
 
     private List<TrainingCardViewModel> AddOccurrence(DateTime startsAt, DateTime endsAt)
     {
+        var trainingId = Guid.NewGuid();
+        _manualTrainingIds.Add(trainingId);
         var created = new TrainingCardViewModel(
-            TrainingId: Guid.NewGuid(),
+            TrainingId: trainingId,
             StartsAt: startsAt,
             EndsAt: endsAt,
             Cancelled: false,

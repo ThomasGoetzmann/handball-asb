@@ -71,9 +71,9 @@ else
     }
 
     @* PROTOTYPE #85 : menu secondaire (Entraîneur/Admin), même mécanisme que celui d'Entraînement
-       (issue #71). Visible seulement si une variante est active — voir issue #85. Supprimer ne
-       devrait s'appliquer, dans le vrai code, qu'à un Rdv manuel (source=manual) — non distingué
-       ici, question ouverte. *@
+       (issue #71). Visible seulement si une variante est active. "Supprimer", en rouge, réservé
+       à un Match manuel (IsManual, reflète source=manual vs ffhb_scraping) — jamais pour un Match
+       issu du scraping FFHB — voir issue #85. *@
     @if (IsCoachOrAdmin && Variant is not null)
     {
         <div class="card-menu">
@@ -87,9 +87,12 @@ else
                     <button type="button" class="menu-item" @onclick="EditViaMenuAsync">
                         <i class="bi bi-pencil-fill"></i> Modifier ce Match
                     </button>
-                    <button type="button" class="menu-item danger" @onclick="DeleteViaMenuAsync">
-                        <i class="bi bi-trash-fill"></i> Supprimer ce Match
-                    </button>
+                    @if (IsManual)
+                    {
+                        <button type="button" class="menu-item danger" @onclick="DeleteViaMenuAsync">
+                            <i class="bi bi-trash-fill"></i> Supprimer ce Match
+                        </button>
+                    }
                 </div>
             }
         </div>
@@ -179,6 +182,11 @@ else
     // PROTOTYPE #85 : variante de layout active ("a"/"b"/"c"), ou null hors prototype.
     [Parameter]
     public string? Variant { get; set; }
+
+    // PROTOTYPE #85 : reflète `source = 'manual'` (vs `ffhb_scraping`) — seul un Match manuel peut
+    // être supprimé (voir issue #85).
+    [Parameter]
+    public bool IsManual { get; set; }
 
     [Parameter]
     public bool InlineEditing { get; set; }
