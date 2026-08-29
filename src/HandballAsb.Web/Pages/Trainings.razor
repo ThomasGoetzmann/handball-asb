@@ -36,6 +36,7 @@ else
                 @foreach (var occurrence in _occurrences)
                 {
                     <TrainingCard @key="occurrence.StartsAt" Occurrence="occurrence" IsCoachOrAdmin="_isCoachOrAdmin" IsPlayer="_isPlayer"
+                                  Variant="@CurrentVariant"
                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
                                   OnQuickCancel="QuickCancelAsync" OnRestore="RestoreAsync" />
                 }
@@ -44,7 +45,46 @@ else
     }
 }
 
+@* PROTOTYPE #71 : bascule entre variantes de placement du bouton d'annulation — jamais affichée
+   sans ?variant= explicite dans l'URL, donc invisible en usage normal. À retirer avec le reste
+   du prototype une fois la variante retenue pliée dans le code réel — voir issue #71. *@
+@if (Variant is not null)
+{
+    <div class="prototype-switcher">
+        <button type="button" @onclick="() => GoToVariant(AdjacentVariant(-1))">‹</button>
+        <span>@CurrentVariant.ToUpperInvariant() — @VariantLabel(CurrentVariant)</span>
+        <button type="button" @onclick="() => GoToVariant(AdjacentVariant(1))">›</button>
+    </div>
+}
+
 @code {
+    // PROTOTYPE #71 : "current" (défaut, comportement existant), "a" / "b" / "c" — voir issue #71.
+    private static readonly string[] PrototypeVariants = ["current", "a", "b", "c"];
+
+    [SupplyParameterFromQuery(Name = "variant")]
+    [Parameter]
+    public string? Variant { get; set; }
+
+    private string CurrentVariant => Variant ?? "current";
+
+    private string AdjacentVariant(int offset)
+    {
+        var index = Array.IndexOf(PrototypeVariants, CurrentVariant);
+        var next = (index + offset + PrototypeVariants.Length) % PrototypeVariants.Length;
+        return PrototypeVariants[next];
+    }
+
+    private void GoToVariant(string variant) => NavigationManager.NavigateTo($"/entrainements?variant={variant}");
+
+    private static string VariantLabel(string variant) => variant switch
+    {
+        "current" => "Existant (x collé au chevron)",
+        "a" => "A — coin opposé (x en haut à gauche)",
+        "b" => "B — menu secondaire (⋯, 2 taps)",
+        "c" => "C — confirmation modale (position inchangée)",
+        _ => variant,
+    };
+
     private bool _loading = true;
     private string? _error;
     private string? _actionError;

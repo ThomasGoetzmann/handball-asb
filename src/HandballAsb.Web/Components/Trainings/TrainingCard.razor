@@ -2,12 +2,41 @@
 @using HandballAsb.Web.Trainings
 
 <div class="card @(Occurrence.Cancelled ? "muted" : "")">
+    @* PROTOTYPE #71 : Variant pilote le placement du bouton d'annulation rapide relatif au chevron.
+       "current" = comportement existant (x collé au chevron), inchangé par défaut. À retirer une
+       fois la variante retenue pliée dans le code réel — voir issue #71. *@
     @if (!Occurrence.Cancelled)
     {
-        <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>
-        @if (IsCoachOrAdmin)
+        @if (Variant == "a")
         {
-            <button type="button" class="quick-cancel icon-x" disabled="@_sending" @onclick="QuickCancelAsync" title="Annuler cet Entraînement"><i class="bi bi-x-lg"></i></button>
+            @* Variante A : coin opposé — x en haut à gauche, chevron inchangé en haut à droite. *@
+            @if (IsCoachOrAdmin)
+            {
+                <button type="button" class="quick-cancel-a icon-x" disabled="@_sending" @onclick="QuickCancelAsync" title="Annuler cet Entraînement"><i class="bi bi-x-lg"></i></button>
+            }
+            <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>
+        }
+        else if (Variant == "b")
+        {
+            @* Variante B : le x disparaît du haut de carte — action déplacée dans le menu "⋯" plus bas. *@
+            <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>
+        }
+        else if (Variant == "c")
+        {
+            @* Variante C : position inchangée, mais le tap ouvre une confirmation avant d'agir. *@
+            <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>
+            @if (IsCoachOrAdmin)
+            {
+                <button type="button" class="quick-cancel icon-x" disabled="@_sending" @onclick="() => _confirmingCancel = true" title="Annuler cet Entraînement"><i class="bi bi-x-lg"></i></button>
+            }
+        }
+        else
+        {
+            <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>
+            @if (IsCoachOrAdmin)
+            {
+                <button type="button" class="quick-cancel icon-x" disabled="@_sending" @onclick="QuickCancelAsync" title="Annuler cet Entraînement"><i class="bi bi-x-lg"></i></button>
+            }
         }
     }
     <div class="when-date"><i class="bi bi-calendar3"></i>@FormatDate()</div>
@@ -61,6 +90,24 @@
         </div>
     }
 
+    @* PROTOTYPE #71, variante B : action d'annulation déplacée derrière un menu "⋯", loin du chevron. *@
+    @if (Variant == "b" && !Occurrence.Cancelled && IsCoachOrAdmin)
+    {
+        <div class="card-menu">
+            <button type="button" class="menu-trigger" @onclick="() => _menuOpen = !_menuOpen" title="Actions">
+                <i class="bi bi-three-dots"></i>
+            </button>
+            @if (_menuOpen)
+            {
+                <div class="menu-dropdown">
+                    <button type="button" class="menu-item danger" disabled="@_sending" @onclick="QuickCancelViaMenuAsync">
+                        <i class="bi bi-x-lg"></i> Annuler cet Entraînement
+                    </button>
+                </div>
+            }
+        </div>
+    }
+
     @if (!Occurrence.Cancelled)
     {
         @if (IsPlayer)
@@ -91,11 +138,29 @@
             <button type="button" class="restore" disabled="@_sending" @onclick="() => RestoreAsync(trainingId)">Rétablir l'Entraînement</button>
         </div>
     }
+
+    @* PROTOTYPE #71, variante C : position du x inchangée, mais un tap ouvre une confirmation. *@
+    @if (Variant == "c" && _confirmingCancel)
+    {
+        <div class="confirm-overlay" @onclick="() => _confirmingCancel = false">
+            <div class="confirm-dialog" @onclick:stopPropagation="true">
+                <p>Confirmer l'annulation de cet Entraînement ?</p>
+                <div class="confirm-actions">
+                    <button type="button" class="btn-cancel-dismiss" @onclick="() => _confirmingCancel = false">Annuler</button>
+                    <button type="button" class="btn-cancel-confirm" disabled="@_sending" @onclick="ConfirmCancelAsync">Confirmer</button>
+                </div>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
     [Parameter, EditorRequired]
     public TrainingCardViewModel Occurrence { get; set; } = default!;
+
+    // PROTOTYPE #71 : "current" (défaut, comportement existant), "a" / "b" / "c" — voir issue #71.
+    [Parameter]
+    public string Variant { get; set; } = "current";
 
     [Parameter]
     public bool IsCoachOrAdmin { get; set; }
@@ -118,6 +183,10 @@
     private bool _expanded;
     private bool _editing;
     private bool _sending;
+
+    // PROTOTYPE #71 : état propre aux variantes B (menu "⋯") et C (confirmation).
+    private bool _menuOpen;
+    private bool _confirmingCancel;
 
     private void ToggleExpanded() => _expanded = !_expanded;
 
@@ -150,6 +219,20 @@
         {
             _sending = false;
         }
+    }
+
+    // PROTOTYPE #71, variante B : même action que QuickCancelAsync, déclenchée depuis le menu "⋯".
+    private async Task QuickCancelViaMenuAsync()
+    {
+        _menuOpen = false;
+        await QuickCancelAsync();
+    }
+
+    // PROTOTYPE #71, variante C : même action que QuickCancelAsync, déclenchée après confirmation.
+    private async Task ConfirmCancelAsync()
+    {
+        _confirmingCancel = false;
+        await QuickCancelAsync();
     }
 
     private async Task RestoreAsync(Guid trainingId)

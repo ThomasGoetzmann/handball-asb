@@ -747,6 +747,145 @@ body {
     margin-right: 6px;
 }
 
+/* PROTOTYPE #71 — à retirer une fois la variante retenue pliée dans le code réel (voir issue #71). */
+
+/* Variante A : x en haut à gauche (coin opposé au chevron, resté en haut à droite). */
+.card .quick-cancel-a {
+    float: left;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius);
+    width: 22px;
+    height: 22px;
+    text-align: center;
+    line-height: 20px;
+    cursor: pointer;
+    font-size: 12px;
+    background: var(--bg);
+    color: var(--ink);
+}
+
+/* Variante B : bouton "⋯" isolé, loin du chevron, ouvrant un menu avec l'action d'annulation. */
+.card-menu {
+    position: relative;
+    margin-top: 8px;
+}
+
+.card .menu-trigger {
+    border: 1px solid var(--muted);
+    border-radius: var(--radius);
+    width: 28px;
+    height: 28px;
+    text-align: center;
+    line-height: 26px;
+    cursor: pointer;
+    font-size: 14px;
+    background: var(--bg);
+    color: var(--ink);
+}
+
+.menu-dropdown {
+    position: absolute;
+    top: 32px;
+    left: 0;
+    background: var(--surface);
+    border: var(--card-border);
+    border-radius: var(--radius);
+    box-shadow: var(--card-shadow);
+    z-index: 10;
+    min-width: 220px;
+}
+
+.menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 12px;
+    border: none;
+    background: none;
+    text-align: left;
+    font-size: 14px;
+    cursor: pointer;
+    color: var(--ink);
+}
+
+.menu-item.danger {
+    color: var(--absent-text);
+}
+
+/* Variante C : x inchangé, mais ouvre une confirmation avant de déclencher l'annulation. */
+.confirm-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+}
+
+.confirm-dialog {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 16px;
+    max-width: 320px;
+    box-shadow: var(--card-shadow);
+}
+
+.confirm-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.confirm-actions button {
+    flex: 1;
+    padding: 8px 0;
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
+.btn-cancel-dismiss {
+    border: 1px solid var(--muted);
+    background: var(--bg);
+    color: var(--ink);
+}
+
+.btn-cancel-confirm {
+    border: 1px solid var(--absent-text);
+    background: var(--absent-text);
+    color: #fff;
+}
+
+/* Barre flottante de bascule entre variantes — prototype uniquement, jamais affichée sans ?variant=. */
+.prototype-switcher {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--ink);
+    color: var(--bg);
+    border-radius: var(--radius-pill);
+    padding: 8px 14px;
+    box-shadow: var(--card-shadow);
+    z-index: 100;
+    font-size: 13px;
+}
+
+.prototype-switcher button {
+    background: none;
+    border: none;
+    color: inherit;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+/* Fin PROTOTYPE #71. */
+
 .restore-row {
     margin-top: 8px;
 }
