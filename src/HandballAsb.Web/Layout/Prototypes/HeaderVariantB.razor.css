@@ -4,7 +4,7 @@
     align-items: center;
     gap: 5px;
     font-size: 13px;
-    color: var(--muted);
+    color: var(--ink);
     text-decoration: none;
 }
 
@@ -12,7 +12,6 @@
 .header-variant-b-user:focus .header-variant-b-user-name {
     text-decoration: underline;
     text-underline-offset: 3px;
-    color: var(--ink);
 }
 
 .header-variant-b-user:focus-visible {

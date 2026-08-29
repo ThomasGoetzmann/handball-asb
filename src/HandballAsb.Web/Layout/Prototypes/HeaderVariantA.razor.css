@@ -5,7 +5,7 @@
     align-items: center;
     gap: 4px;
     font-size: 13px;
-    color: var(--muted);
+    color: var(--ink);
     text-decoration: none;
     border-radius: var(--radius);
     padding: 4px 6px;
@@ -16,7 +16,6 @@
 .header-variant-a-user:hover,
 .header-variant-a-user:focus {
     background-color: var(--surface);
-    color: var(--ink);
     outline: none;
 }
 
@@ -32,7 +31,7 @@
 .header-variant-a-menu button {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
     white-space: nowrap;
 }
 
