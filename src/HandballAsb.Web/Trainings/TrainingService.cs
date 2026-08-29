@@ -125,6 +125,7 @@ public sealed class TrainingService
                 occurrence.StartsAt,
                 occurrence.EndsAt,
                 occurrence.Materialized?.Cancelled ?? false,
+                occurrence.Materialized?.Source,
                 present,
                 absent,
                 unknown,
@@ -170,6 +171,57 @@ public sealed class TrainingService
             await _client.From<ResponseRow>().Where(r => r.Id == existing.Id).Update(existing);
         }
 
+        _upcomingCache = null;
+    }
+
+    /// <summary>
+    /// Crée un Rdv manuel (Entraîneur/Admin, issue #27, source=manual) — RLS
+    /// (<c>training_insert_member_or_coach</c>) revalide déjà le Rôle côté serveur.
+    /// </summary>
+    public async Task CreateManualAsync(Guid teamId, DateTime startsAt, DateTime endsAt)
+    {
+        await _client.From<TrainingRow>().Insert(BuildManualTraining(teamId, startsAt, endsAt));
+        _upcomingCache = null;
+    }
+
+    /// <summary>Ligne `training` par id, pour préremplir le formulaire de modification (issue #27).</summary>
+    public async Task<TrainingRow?> LoadTrainingAsync(Guid trainingId)
+    {
+        var training = await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Single();
+        return training is null ? null : FixTimestamps(training);
+    }
+
+    /// <summary>
+    /// Modifie les horaires d'un Entraînement manuel déjà créé (Entraîneur/Admin, issue #27) — RLS
+    /// (<c>training_update_coach</c>) revalide déjà le Rôle côté serveur.
+    /// </summary>
+    public async Task UpdateManualAsync(Guid trainingId, DateTime startsAt, DateTime endsAt)
+    {
+        var training = await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Single()
+            ?? throw new InvalidOperationException($"Entraînement {trainingId} introuvable.");
+
+        var updated = ApplyManualUpdate(FixTimestamps(training), startsAt, endsAt);
+        await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Update(updated);
+        _upcomingCache = null;
+    }
+
+    /// <summary>
+    /// Supprime réellement un Entraînement manuel (Entraîneur/Admin, issue #27) — contrairement à
+    /// l'Annulation (cancelled=true), retire complètement la ligne ; réservé aux lignes
+    /// source=manual, RLS (<c>training_delete_coach_manual</c>) revalide déjà Rôle et source côté
+    /// serveur. Les Réponses déjà données disparaissent avec (ON DELETE CASCADE, même migration).
+    /// </summary>
+    public async Task DeleteManualAsync(Guid trainingId)
+    {
+        var training = await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Single()
+            ?? throw new InvalidOperationException($"Entraînement {trainingId} introuvable.");
+
+        if (training.Source != "manual")
+        {
+            throw new InvalidOperationException("Seul un Entraînement manuel peut être supprimé.");
+        }
+
+        await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Delete();
         _upcomingCache = null;
     }
 
@@ -273,6 +325,52 @@ public sealed class TrainingService
         _upcomingCache = null;
     }
 
+    /// <summary>
+    /// Construit la ligne `training` d'un Rdv manuel (Entraîneur/Admin, issue #27, source=manual).
+    /// Pure — testée directement en unitaire.
+    /// </summary>
+    internal static TrainingRow BuildManualTraining(Guid teamId, DateTime startsAt, DateTime endsAt)
+    {
+        ValidateManualTimes(startsAt, endsAt);
+
+        return new TrainingRow
+        {
+            TeamId = teamId,
+            StartsAt = startsAt,
+            EndsAt = endsAt,
+            Source = "manual",
+            Cancelled = false,
+        };
+    }
+
+    /// <summary>
+    /// Modifie les horaires d'un Entraînement manuel déjà créé (Entraîneur/Admin, issue #27) —
+    /// réservé aux lignes source=manual, une correction d'Entraînement auto-généré passe par
+    /// <see cref="CreateCancellationAsync"/>/<see cref="RestoreTrainingAsync"/>, pas par ici.
+    /// Pure — testée directement en unitaire.
+    /// </summary>
+    internal static TrainingRow ApplyManualUpdate(TrainingRow training, DateTime startsAt, DateTime endsAt)
+    {
+        if (training.Source != "manual")
+        {
+            throw new InvalidOperationException("Seul un Entraînement manuel peut être modifié ici.");
+        }
+
+        ValidateManualTimes(startsAt, endsAt);
+
+        training.StartsAt = startsAt;
+        training.EndsAt = endsAt;
+        return training;
+    }
+
+    private static void ValidateManualTimes(DateTime startsAt, DateTime endsAt)
+    {
+        if (endsAt <= startsAt)
+        {
+            throw new ArgumentException("L'heure de fin doit être postérieure à l'heure de début.", nameof(endsAt));
+        }
+    }
+
     private async Task<TrainingRow> MaterializeAsync(Guid teamId, DateTime startsAt, DateTime endsAt, bool cancelled = false)
     {
         try
@@ -373,6 +471,27 @@ public sealed class TrainingService
 
                 result.Add((startsAtUtc, endsAtUtc, null));
             }
+        }
+
+        // Un Rdv manuel (issue #27) ne correspond en général à aucun Créneau récurrent : sans ce
+        // second passage, la boucle ci-dessus (qui ne parcourt que les Créneaux) ne l'inclurait
+        // jamais dans le résultat, quel que soit le cache. Même règle d'exclusion "déjà commencé"
+        // que pour une occurrence virtuelle (spec CONTEXT.md : un Entraînement passé n'est plus affiché).
+        var includedStartsAt = result.Select(o => o.Item1).ToHashSet();
+        foreach (var training in trainings)
+        {
+            if (includedStartsAt.Contains(training.StartsAt))
+            {
+                continue;
+            }
+
+            var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(training.StartsAt, ParisTimeZone);
+            if (startsAtParis <= nowParis || startsAtParis.Date > horizonEndDateParis)
+            {
+                continue;
+            }
+
+            result.Add((training.StartsAt, training.EndsAt, training));
         }
 
         return result;
