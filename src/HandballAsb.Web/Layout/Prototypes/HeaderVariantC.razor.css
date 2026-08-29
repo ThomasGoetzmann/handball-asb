@@ -1,0 +1,45 @@
+/* PROTOTYPE (issue #79) — variante C. */
+.header-variant-c-user {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--ink);
+    text-decoration: none;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 3px 8px;
+    background: var(--surface);
+}
+
+.header-variant-c-user:hover,
+.header-variant-c-user:focus {
+    border-color: var(--accent);
+    outline: none;
+}
+
+.header-variant-c-user:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.header-variant-c-menu {
+    width: max-content;
+}
+
+.header-variant-c-menu button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+.header-variant-c-divider {
+    height: 1px;
+    background: var(--line);
+    margin: 2px 0;
+}
+
+.header-variant-c-signout {
+    color: var(--absent-text);
+}

@@ -1,0 +1,33 @@
+@* PROTOTYPE (issue #79) — variante A : bloc icône+nom en "pill" au survol, même traitement que
+   .brand-inline (issue #67). Sous-menu discret, icônes alignées, largeur ajustée au contenu le
+   plus long ("Annuler des Entraînements"). À jeter avec le reste du prototype une fois la
+   variante retenue capturée dans AppLayout.razor (voir skill prototype, UI.md §6). *@
+<a class="header-variant-a-user" href="/profil" title="Voir mon profil">
+    <i class="bi bi-person-circle"></i>@DisplayName
+</a>
+<span class="settings-gear">
+    <button type="button" class="gear-button" @onclick="OnToggleMenu" title="Préférences"><i class="bi bi-gear-fill"></i></button>
+    @if (MenuOpen)
+    {
+        <div class="settings-menu header-variant-a-menu">
+            @if (IsCoachOrAdmin)
+            {
+                <button type="button" @onclick="OnNavigateMembers"><i class="bi bi-people"></i>Équipe</button>
+                <button type="button" @onclick="OnNavigateCancellation"><i class="bi bi-calendar-x"></i>Annuler des Entraînements</button>
+            }
+            <button type="button" @onclick="OnNavigatePreferences"><i class="bi bi-sliders"></i>Préférences</button>
+            <button type="button" @onclick="OnSignOut"><i class="bi bi-box-arrow-right"></i>Se déconnecter</button>
+        </div>
+    }
+</span>
+
+@code {
+    [Parameter] public string DisplayName { get; set; } = string.Empty;
+    [Parameter] public bool IsCoachOrAdmin { get; set; }
+    [Parameter] public bool MenuOpen { get; set; }
+    [Parameter] public EventCallback OnToggleMenu { get; set; }
+    [Parameter] public EventCallback OnNavigatePreferences { get; set; }
+    [Parameter] public EventCallback OnNavigateCancellation { get; set; }
+    [Parameter] public EventCallback OnNavigateMembers { get; set; }
+    [Parameter] public EventCallback OnSignOut { get; set; }
+}

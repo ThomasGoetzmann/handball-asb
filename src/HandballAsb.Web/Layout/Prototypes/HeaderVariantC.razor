@@ -1,0 +1,37 @@
+@* PROTOTYPE (issue #79) — variante C : bloc icône+nom visible en permanence comme un bouton
+   secondaire (même langage visuel que .gear-button), sous-menu regroupé par section avec
+   séparateurs, "Se déconnecter" teinté (--absent-text) pour signaler une action de sortie.
+   À jeter avec le reste du prototype une fois la variante retenue capturée dans AppLayout.razor
+   (voir skill prototype, UI.md §6). *@
+<a class="header-variant-c-user" href="/profil" title="Voir mon profil">
+    <i class="bi bi-person-circle"></i>@DisplayName
+</a>
+<span class="settings-gear">
+    <button type="button" class="gear-button" @onclick="OnToggleMenu" title="Préférences"><i class="bi bi-gear-fill"></i></button>
+    @if (MenuOpen)
+    {
+        <div class="settings-menu header-variant-c-menu">
+            @if (IsCoachOrAdmin)
+            {
+                <span class="settings-section-title">Équipe</span>
+                <button type="button" @onclick="OnNavigateMembers"><i class="bi bi-people-fill"></i>Équipe</button>
+                <button type="button" @onclick="OnNavigateCancellation"><i class="bi bi-x-circle"></i>Annuler des Entraînements</button>
+                <div class="header-variant-c-divider"></div>
+            }
+            <button type="button" @onclick="OnNavigatePreferences"><i class="bi bi-gear"></i>Préférences</button>
+            <div class="header-variant-c-divider"></div>
+            <button type="button" class="header-variant-c-signout" @onclick="OnSignOut"><i class="bi bi-box-arrow-right"></i>Se déconnecter</button>
+        </div>
+    }
+</span>
+
+@code {
+    [Parameter] public string DisplayName { get; set; } = string.Empty;
+    [Parameter] public bool IsCoachOrAdmin { get; set; }
+    [Parameter] public bool MenuOpen { get; set; }
+    [Parameter] public EventCallback OnToggleMenu { get; set; }
+    [Parameter] public EventCallback OnNavigatePreferences { get; set; }
+    [Parameter] public EventCallback OnNavigateCancellation { get; set; }
+    [Parameter] public EventCallback OnNavigateMembers { get; set; }
+    [Parameter] public EventCallback OnSignOut { get; set; }
+}

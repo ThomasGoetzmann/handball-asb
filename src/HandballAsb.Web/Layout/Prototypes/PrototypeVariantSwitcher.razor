@@ -1,0 +1,68 @@
+@* PROTOTYPE (issue #79) — barre flottante de bascule entre variantes (skill prototype, UI.md
+   §4). Rendue uniquement en Debug par AppLayout.razor : ne doit jamais atteindre la prod.
+   À supprimer avec le reste du prototype une fois la variante retenue capturée. *@
+@inject NavigationManager NavigationManager
+
+<div class="prototype-variant-switcher" tabindex="0" @ref="_element" @onkeydown="OnKeyDown">
+    <button type="button" @onclick="Previous" aria-label="Variante précédente">‹</button>
+    <span class="prototype-variant-switcher-label">@Current<span class="prototype-variant-switcher-name"> — @CurrentName</span></span>
+    <button type="button" @onclick="Next" aria-label="Variante suivante">›</button>
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<(string Key, string Name)> Variants { get; set; } = Array.Empty<(string, string)>();
+    [Parameter] public string Current { get; set; } = string.Empty;
+
+    private ElementReference _element;
+
+    private string CurrentName => Variants.FirstOrDefault(v => v.Key == Current).Name ?? string.Empty;
+
+    // Focus posé une seule fois pour que les flèches marchent sans clic préalable sur la barre ;
+    // cliquer ensuite dans un champ de saisie ailleurs sur la page déplace le focus et désactive
+    // naturellement OnKeyDown, sans logique dédiée.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await _element.FocusAsync();
+        }
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "ArrowLeft")
+        {
+            Previous();
+        }
+        else if (e.Key == "ArrowRight")
+        {
+            Next();
+        }
+    }
+
+    private void Previous() => Move(-1);
+
+    private void Next() => Move(1);
+
+    private void Move(int delta)
+    {
+        var keys = Variants.Select(v => v.Key).ToList();
+        var index = keys.IndexOf(Current);
+        if (index < 0)
+        {
+            index = 0;
+        }
+
+        var nextIndex = ((index + delta) % keys.Count + keys.Count) % keys.Count;
+        NavigateToVariant(keys[nextIndex]);
+    }
+
+    private void NavigateToVariant(string key)
+    {
+        var uri = new Uri(NavigationManager.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        query["variant"] = key;
+        var newUri = uri.GetLeftPart(UriPartial.Path) + (query.Count > 0 ? "?" + query : string.Empty);
+        NavigationManager.NavigateTo(newUri);
+    }
+}

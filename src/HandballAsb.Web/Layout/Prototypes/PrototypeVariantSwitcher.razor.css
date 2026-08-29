@@ -1,0 +1,37 @@
+/* PROTOTYPE (issue #79) — barre de bascule, volontairement à haut contraste pour ne pas se
+   confondre avec le design évalué. */
+.prototype-variant-switcher {
+    position: fixed;
+    bottom: 78px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--ink);
+    color: var(--bg);
+    border-radius: var(--radius-pill);
+    padding: 6px 12px;
+    font-size: 13px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .35);
+    z-index: 50;
+}
+
+.prototype-variant-switcher:focus,
+.prototype-variant-switcher:focus-visible {
+    outline: 2px solid var(--accent);
+}
+
+.prototype-variant-switcher button {
+    border: none;
+    background: transparent;
+    color: var(--bg);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 4px;
+}
+
+.prototype-variant-switcher-name {
+    opacity: .75;
+}

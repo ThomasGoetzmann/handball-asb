@@ -1,5 +1,6 @@
 @inherits LayoutComponentBase
 @implements IDisposable
+@using HandballAsb.Web.Layout.Prototypes
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Theme
 @using HandballAsb.Web.Trainings
@@ -19,26 +20,28 @@
             <span class="brand-title">ASB Handball</span>
         </a>
         <span class="topline-right">
-            <span class="user-name"><i class="bi bi-person-circle"></i>@_displayName</span>
-            @* Icône ⚙ toujours présente (spec §7.1) : Préférences et Profil pour tout rôle,
-               + Annuler des Entraînements et Gestion d'équipes pour l'Entraîneur/Admin (issue #75,
-               remplace Inviter). Item "Administration" (spec §7.1, is_admin) hors scope de #28, pas encore construit. *@
-            <span class="settings-gear">
-                <button type="button" class="gear-button" @onclick="ToggleSettingsMenu" title="Préférences"><i class="bi bi-gear-fill"></i></button>
-                @if (_settingsMenuOpen)
-                {
-                    <div class="settings-menu">
-                        <button type="button" @onclick="() => NavigateToPreferences()">Préférences</button>
-                        <button type="button" @onclick="() => NavigateToProfile()">Profil</button>
-                        @if (_isCoachOrAdmin)
-                        {
-                            <button type="button" @onclick="() => NavigateToCancellation()">Annuler des Entraînements</button>
-                            <button type="button" @onclick="() => NavigateToMembers()">Gestion d'équipes</button>
-                        }
-                    </div>
-                }
-            </span>
-            <button type="button" class="signout-button" @onclick="SignOutAsync" title="Se déconnecter"><i class="bi bi-box-arrow-right"></i></button>
+            @* PROTOTYPE (issue #79) : icône+nom cliquable vers /profil + sous-menu réordonné/élargi
+               avec icônes, en 3 variantes visuelles (voir Layout/Prototypes/). Remplace l'ancien
+               bloc figé user-name/settings-gear/signout-button (issue #75). À plier une fois la
+               variante retenue : voir skill prototype, UI.md §6. *@
+            @if (_variant == "B")
+            {
+                <HeaderVariantB DisplayName="@_displayName" IsCoachOrAdmin="_isCoachOrAdmin" MenuOpen="_settingsMenuOpen"
+                    OnToggleMenu="ToggleSettingsMenu" OnNavigatePreferences="NavigateToPreferences"
+                    OnNavigateCancellation="NavigateToCancellation" OnNavigateMembers="NavigateToMembers" OnSignOut="SignOutAsync" />
+            }
+            else if (_variant == "C")
+            {
+                <HeaderVariantC DisplayName="@_displayName" IsCoachOrAdmin="_isCoachOrAdmin" MenuOpen="_settingsMenuOpen"
+                    OnToggleMenu="ToggleSettingsMenu" OnNavigatePreferences="NavigateToPreferences"
+                    OnNavigateCancellation="NavigateToCancellation" OnNavigateMembers="NavigateToMembers" OnSignOut="SignOutAsync" />
+            }
+            else
+            {
+                <HeaderVariantA DisplayName="@_displayName" IsCoachOrAdmin="_isCoachOrAdmin" MenuOpen="_settingsMenuOpen"
+                    OnToggleMenu="ToggleSettingsMenu" OnNavigatePreferences="NavigateToPreferences"
+                    OnNavigateCancellation="NavigateToCancellation" OnNavigateMembers="NavigateToMembers" OnSignOut="SignOutAsync" />
+            }
         </span>
     </div>
     <div class="header-divider"></div>
@@ -60,6 +63,12 @@
         <a href="/entrainements" class="@(_isTrainingTab ? "active" : "")"><i class="bi bi-stopwatch"></i>Entraînement</a>
         <a href="/matchs" class="@(_isMatchTab ? "active" : "")"><i class="bi bi-trophy"></i>Match</a>
     </div>
+
+    @* PROTOTYPE (issue #79) — visible seulement en Debug, jamais en Release/publié. *@
+    @if (ShowPrototypeSwitcher)
+    {
+        <PrototypeVariantSwitcher Variants="_variants" Current="_variant" />
+    }
 </div>
 
 @code {
@@ -69,6 +78,29 @@
     private string _displayName = string.Empty;
     private bool _isTrainingTab;
     private bool _isMatchTab;
+
+    // PROTOTYPE (issue #79) : variante d'en-tête active, pilotée par ?variant= (voir
+    // PrototypeVariantSwitcher). "A" par défaut si absent/invalide.
+    private string _variant = "A";
+
+    private static readonly List<(string Key, string Name)> _variants = new()
+    {
+        ("A", "Pill au survol"),
+        ("B", "Souligné + puces"),
+        ("C", "Bouton visible + groupes"),
+    };
+
+    private static bool ShowPrototypeSwitcher
+    {
+        get
+        {
+#if DEBUG
+            return true;
+#else
+            return false;
+#endif
+        }
+    }
 
     // Un @layout Blazor ne reçoit pas de paramètres de la page qu'il habille : contrairement à
     // l'ancien AppShell (composant enfant explicite), ce layout lit directement AuthSession et
@@ -80,6 +112,7 @@
         AuthSession.Changed += OnAuthSessionChanged;
         NavigationManager.LocationChanged += OnLocationChanged;
         UpdateTabState();
+        _variant = ReadVariantFromQuery();
 
         // Posé au chargement, pas seulement au changement (Préférences) : un thème sombre déjà
         // enregistré doit s'appliquer dès l'arrivée sur l'app, pas seulement après un nouveau choix.
@@ -132,7 +165,17 @@
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         UpdateTabState();
+        _variant = ReadVariantFromQuery();
         StateHasChanged();
+    }
+
+    // PROTOTYPE (issue #79) : AppLayout n'est pas une page routée, [SupplyParameterFromQuery]
+    // (voir Pages/Login.razor) ne s'applique donc pas ici — lecture manuelle de ?variant=.
+    private string ReadVariantFromQuery()
+    {
+        var query = new Uri(NavigationManager.Uri).Query;
+        var value = System.Web.HttpUtility.ParseQueryString(query).Get("variant");
+        return _variants.Exists(v => v.Key == value) ? value! : "A";
     }
 
     private void UpdateTabState()
@@ -148,12 +191,6 @@
     {
         _settingsMenuOpen = false;
         NavigationManager.NavigateTo("/preferences");
-    }
-
-    private void NavigateToProfile()
-    {
-        _settingsMenuOpen = false;
-        NavigationManager.NavigateTo("/profil");
     }
 
     private void NavigateToCancellation()

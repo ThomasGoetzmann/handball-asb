@@ -1,0 +1,33 @@
+@* PROTOTYPE (issue #79) — variante B : bloc icône+nom souligné au survol (pas de fond), icônes
+   du sous-menu dans des puces rondes pour se détacher davantage du texte, sous-menu large.
+   À jeter avec le reste du prototype une fois la variante retenue capturée dans AppLayout.razor
+   (voir skill prototype, UI.md §6). *@
+<a class="header-variant-b-user" href="/profil" title="Voir mon profil">
+    <i class="bi bi-person-circle"></i><span class="header-variant-b-user-name">@DisplayName</span>
+</a>
+<span class="settings-gear">
+    <button type="button" class="gear-button" @onclick="OnToggleMenu" title="Préférences"><i class="bi bi-gear-fill"></i></button>
+    @if (MenuOpen)
+    {
+        <div class="settings-menu header-variant-b-menu">
+            @if (IsCoachOrAdmin)
+            {
+                <button type="button" @onclick="OnNavigateMembers"><span class="header-variant-b-chip"><i class="bi bi-shield-check"></i></span>Équipe</button>
+                <button type="button" @onclick="OnNavigateCancellation"><span class="header-variant-b-chip"><i class="bi bi-calendar-minus"></i></span>Annuler des Entraînements</button>
+            }
+            <button type="button" @onclick="OnNavigatePreferences"><span class="header-variant-b-chip"><i class="bi bi-toggle2-on"></i></span>Préférences</button>
+            <button type="button" @onclick="OnSignOut"><span class="header-variant-b-chip"><i class="bi bi-box-arrow-right"></i></span>Se déconnecter</button>
+        </div>
+    }
+</span>
+
+@code {
+    [Parameter] public string DisplayName { get; set; } = string.Empty;
+    [Parameter] public bool IsCoachOrAdmin { get; set; }
+    [Parameter] public bool MenuOpen { get; set; }
+    [Parameter] public EventCallback OnToggleMenu { get; set; }
+    [Parameter] public EventCallback OnNavigatePreferences { get; set; }
+    [Parameter] public EventCallback OnNavigateCancellation { get; set; }
+    [Parameter] public EventCallback OnNavigateMembers { get; set; }
+    [Parameter] public EventCallback OnSignOut { get; set; }
+}
