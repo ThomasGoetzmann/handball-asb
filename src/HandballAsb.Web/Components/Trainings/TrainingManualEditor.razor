@@ -1,0 +1,127 @@
+@using HandballAsb.Web.Trainings
+@inject TrainingService TrainingService
+
+@* Modale de création/modification d'un Entraînement manuel (issue #27) — remplace la page dédiée
+   d'origine (retour utilisateur : la fenêtre doit rester au-dessus de la liste, pas une navigation
+   à part). @onclick:stopPropagation évite qu'un clic dans le panneau ne remonte au fond et ferme
+   la modale. *@
+<div class="modal-backdrop" @onclick="Close">
+    <div class="modal-panel" @onclick:stopPropagation="true">
+        <div class="panel-header">
+            <span></span>
+            <b>@(EditingId is null ? "Créer un Entraînement" : "Modifier l'Entraînement")</b>
+            <button type="button" class="back" @onclick="Close">✕</button>
+        </div>
+
+        <div class="manual-training-form">
+            @if (_error is not null)
+            {
+                <p class="error">@_error</p>
+            }
+
+            <label>
+                Date
+                <input type="date" class="date" @bind="_date" @bind:format="yyyy-MM-dd" />
+            </label>
+            <label>
+                Heure de début
+                <input type="time" class="start-time" @bind="_startTime" @bind:after="OnStartTimeChanged" />
+            </label>
+            <label>
+                Heure de fin
+                <input type="time" class="end-time" @bind="_endTime" />
+            </label>
+
+            <button type="button" class="submit" disabled="@_sending" @onclick="SubmitAsync">
+                @(EditingId is null ? "Créer l'Entraînement" : "Enregistrer les modifications")
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid TeamId { get; set; }
+
+    // Rempli en mode modification (menu secondaire de la carte, réservé aux Entraînements
+    // manuels) — absent en création.
+    [Parameter]
+    public Guid? EditingId { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    private bool _sending;
+    private string? _error;
+    private DateTime _date = DateTime.Today;
+    private TimeOnly _startTime = new(19, 0);
+    private TimeOnly _endTime = new(21, 0);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (EditingId is not { } trainingId)
+        {
+            return;
+        }
+
+        var training = await TrainingService.LoadTrainingAsync(trainingId);
+        if (training is null || training.Source != "manual")
+        {
+            _error = "Cet Entraînement n'est pas modifiable ici.";
+            return;
+        }
+
+        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(training.StartsAt, TrainingService.ParisTimeZone);
+        var endsAtParis = TimeZoneInfo.ConvertTimeFromUtc(training.EndsAt, TrainingService.ParisTimeZone);
+        _date = startsAtParis.Date;
+        _startTime = TimeOnly.FromDateTime(startsAtParis);
+        _endTime = TimeOnly.FromDateTime(endsAtParis);
+    }
+
+    // Heure de fin calée sur +2h à chaque changement de l'heure de début (retour utilisateur) —
+    // reste un champ normal ensuite, modifiable indépendamment après ce calage automatique.
+    private void OnStartTimeChanged() => _endTime = _startTime.AddHours(2);
+
+    private async Task SubmitAsync()
+    {
+        _sending = true;
+        _error = null;
+        try
+        {
+            var startsAt = ParisToUtc(_date + _startTime.ToTimeSpan());
+            var endsAt = ParisToUtc(_date + _endTime.ToTimeSpan());
+            if (EditingId is { } trainingId)
+            {
+                await TrainingService.UpdateManualAsync(trainingId, startsAt, endsAt);
+            }
+            else
+            {
+                await TrainingService.CreateManualAsync(TeamId, startsAt, endsAt);
+            }
+
+            await OnSaved.InvokeAsync();
+        }
+        catch (ArgumentException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception)
+        {
+            _error = EditingId is null ? "Impossible de créer l'Entraînement." : "Impossible de modifier l'Entraînement.";
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    // Saisie en heure de Paris comme partout ailleurs dans l'écran Entraînement (spec §3.2),
+    // même conversion que TrainingService.ComputeOccurrences.
+    private static DateTime ParisToUtc(DateTime parisLocal) =>
+        TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(parisLocal, DateTimeKind.Unspecified), TrainingService.ParisTimeZone);
+}

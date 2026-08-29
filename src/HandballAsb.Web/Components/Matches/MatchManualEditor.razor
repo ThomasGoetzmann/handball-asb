@@ -1,0 +1,165 @@
+@using HandballAsb.Web.Matches
+@using HandballAsb.Web.Models
+@using HandballAsb.Web.Trainings
+@inject MatchService MatchService
+
+@* Modale de création/modification d'un Match manuel (issue #27) — même remplacement de page
+   dédiée que TrainingManualEditor, voir son commentaire. *@
+<div class="modal-backdrop" @onclick="Close">
+    <div class="modal-panel" @onclick:stopPropagation="true">
+        <div class="panel-header">
+            <span></span>
+            <b>@(EditingId is null ? "Créer un Match" : "Modifier le Match")</b>
+            <button type="button" class="back" @onclick="Close">✕</button>
+        </div>
+
+        <div class="manual-training-form">
+            @if (_error is not null)
+            {
+                <p class="error">@_error</p>
+            }
+
+            <label>
+                Compétition
+                <select class="competition" @bind="_competitionId">
+                    @foreach (var competition in _competitions)
+                    {
+                        <option value="@competition.Id">@competition.Label</option>
+                    }
+                </select>
+            </label>
+            <label>
+                Adversaire
+                <input type="text" class="opponent" @bind="_opponent" />
+            </label>
+            <label>
+                Domicile/Extérieur
+                <select class="is-home" @bind="_isHomeSelection">
+                    <option value="true">Domicile</option>
+                    <option value="false">Extérieur</option>
+                </select>
+            </label>
+            <label class="checkbox-row">
+                <input type="checkbox" class="undated" @bind="_undated" />
+                Date à confirmer
+            </label>
+            @if (!_undated)
+            {
+                <label>
+                    Date
+                    <input type="date" class="date" @bind="_date" @bind:format="yyyy-MM-dd" />
+                </label>
+                <label>
+                    Heure
+                    <input type="time" class="time" @bind="_time" />
+                </label>
+            }
+            <label>
+                Lieu (facultatif)
+                <input type="text" class="location" @bind="_location" />
+            </label>
+
+            <button type="button" class="submit" disabled="@_sending" @onclick="SubmitAsync">
+                @(EditingId is null ? "Créer le Match" : "Enregistrer les modifications")
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid TeamId { get; set; }
+
+    // Rempli en mode modification (menu secondaire de la carte, réservé aux Matchs manuels) —
+    // absent en création.
+    [Parameter]
+    public Guid? EditingId { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    private bool _sending;
+    private string? _error;
+    private IReadOnlyList<CompetitionRow> _competitions = Array.Empty<CompetitionRow>();
+    private Guid _competitionId;
+    private string _opponent = string.Empty;
+    // Select lié à une string plutôt qu'à un bool directement : Blazor ne convertit pas
+    // correctement un <select> lié à un bool (retour utilisateur, la sélection ne "prenait" pas).
+    private string _isHomeSelection = "true";
+    private bool _undated;
+    private DateTime _date = DateTime.Today;
+    private TimeOnly _time = new(20, 0);
+    private string? _location;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _competitions = await MatchService.LoadCompetitionsAsync(TeamId);
+        _competitionId = _competitions.FirstOrDefault()?.Id ?? Guid.Empty;
+
+        if (EditingId is not { } matchId)
+        {
+            return;
+        }
+
+        var match = await MatchService.LoadMatchAsync(matchId);
+        if (match is null || match.Source != "manual")
+        {
+            _error = "Ce Match n'est pas modifiable ici.";
+            return;
+        }
+
+        _competitionId = match.CompetitionId;
+        _opponent = match.Opponent ?? string.Empty;
+        _isHomeSelection = (match.IsHome ?? true) ? "true" : "false";
+        _location = match.Location;
+        _undated = match.StartsAt is null;
+        if (match.StartsAt is { } startsAt)
+        {
+            var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone);
+            _date = startsAtParis.Date;
+            _time = TimeOnly.FromDateTime(startsAtParis);
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        _sending = true;
+        _error = null;
+        try
+        {
+            var isHome = _isHomeSelection == "true";
+            var startsAt = _undated ? (DateTime?)null : ParisToUtc(_date + _time.ToTimeSpan());
+            if (EditingId is { } matchId)
+            {
+                await MatchService.UpdateManualAsync(matchId, _opponent, isHome, startsAt, _location);
+            }
+            else
+            {
+                await MatchService.CreateManualAsync(TeamId, _competitionId, _opponent, isHome, startsAt, _location);
+            }
+
+            await OnSaved.InvokeAsync();
+        }
+        catch (ArgumentException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception)
+        {
+            _error = EditingId is null ? "Impossible de créer le Match." : "Impossible de modifier le Match.";
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    // Saisie en heure de Paris comme partout ailleurs dans l'écran Match (spec §3.2).
+    private static DateTime ParisToUtc(DateTime parisLocal) =>
+        TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(parisLocal, DateTimeKind.Unspecified), TrainingService.ParisTimeZone);
+}

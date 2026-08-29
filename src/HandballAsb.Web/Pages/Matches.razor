@@ -29,6 +29,15 @@ else
             <p class="error">@_actionError</p>
         }
 
+        @* Bouton en haut de liste (Entraîneur/Admin, issue #27) — remplace l'entrée du menu ⚙,
+           retour utilisateur : plus visible et à portée directe sur l'écran concerné. *@
+        @if (_isCoachOrAdmin)
+        {
+            <div class="list-actions">
+                <button type="button" @onclick="OpenCreate">+ Créer un Match</button>
+            </div>
+        }
+
         @if (_datedMatches.Count == 0 && _undatedMatches.Count == 0)
         {
             <p class="empty">Aucun Match à venir.</p>
@@ -40,8 +49,9 @@ else
                 <div class="card-list">
                     @foreach (var match in _datedMatches)
                     {
-                        <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer"
-                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" />
+                        <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
+                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
+                                   OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
                     }
                 </div>
             }
@@ -52,12 +62,18 @@ else
                 <div class="card-list">
                     @foreach (var match in _undatedMatches)
                     {
-                        <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer"
-                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" />
+                        <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
+                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
+                                   OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
                     }
                 </div>
             }
         }
+    }
+
+    @if (_showEditor && _teamId is { } editorTeamId)
+    {
+        <MatchManualEditor TeamId="editorTeamId" EditingId="_editingMatchId" OnClose="CloseEditor" OnSaved="SaveEditorAsync" />
     }
 }
 
@@ -70,7 +86,10 @@ else
     private Guid? _teamId;
     private Guid? _userId;
     private bool _isPlayer;
+    private bool _isCoachOrAdmin;
     private MatchDisplayHorizon _horizon;
+    private bool _showEditor;
+    private Guid? _editingMatchId;
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
@@ -80,6 +99,7 @@ else
         if (_teamId is { } teamId)
         {
             _isPlayer = await TrainingService.IsActivePlayerAsync(teamId, authenticated.UserId);
+            _isCoachOrAdmin = await TrainingService.IsCoachOrAdminAsync(teamId, authenticated.UserId);
             await ReloadAsync();
         }
     }
@@ -143,6 +163,68 @@ else
         }
 
         await MatchService.CancelResponseAsync(match.MatchId, userId);
+        await ReloadAsync();
+    }
+
+    private async Task CancelMatchAsync(Guid matchId)
+    {
+        _actionError = null;
+        try
+        {
+            await MatchService.CancelAsync(matchId);
+            await ReloadAsync();
+        }
+        catch (Exception)
+        {
+            _actionError = "Impossible d'annuler ce Match.";
+        }
+    }
+
+    private async Task RestoreMatchAsync(Guid matchId)
+    {
+        _actionError = null;
+        try
+        {
+            await MatchService.RestoreAsync(matchId);
+            await ReloadAsync();
+        }
+        catch (Exception)
+        {
+            _actionError = "Impossible de rétablir ce Match.";
+        }
+    }
+
+    private async Task DeleteAsync(Guid matchId)
+    {
+        _actionError = null;
+        try
+        {
+            await MatchService.DeleteManualAsync(matchId);
+            await ReloadAsync();
+        }
+        catch (Exception)
+        {
+            _actionError = "Impossible de supprimer ce Match.";
+        }
+    }
+
+    private void OpenCreate()
+    {
+        _editingMatchId = null;
+        _showEditor = true;
+    }
+
+    private void OpenEdit(Guid matchId)
+    {
+        _editingMatchId = matchId;
+        _showEditor = true;
+    }
+
+    private void CloseEditor() => _showEditor = false;
+
+    private async Task SaveEditorAsync()
+    {
+        _showEditor = false;
         await ReloadAsync();
     }
 }
