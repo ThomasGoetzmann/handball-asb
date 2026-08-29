@@ -559,13 +559,15 @@ body {
     margin-bottom: 14px;
 }
 
-.panel-header button.back {
+.panel-header button.back,
+.panel-header a.back {
     border: none;
     background: transparent;
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
     color: var(--accent);
+    text-decoration: none;
 }
 
 /* Annulation d'Entraînement (#21), réservée Entraîneur/Admin. */
