@@ -141,12 +141,30 @@ body {
     color: var(--ink);
 }
 
+/* Cliquable vers /profil (issue #79) : même traitement "pill" au survol/focus que .brand-inline
+   (issue #67), en noir (--ink) comme le reste de l'en-tête plutôt qu'en --muted. */
 .user-name {
     display: flex;
     align-items: center;
     gap: 4px;
     font-size: 13px;
-    color: var(--muted);
+    color: var(--ink);
+    text-decoration: none;
+    border-radius: var(--radius);
+    padding: 4px 6px;
+    margin-right: -6px;
+    transition: background-color 150ms ease-in-out;
+}
+
+.user-name:hover,
+.user-name:focus {
+    background-color: var(--surface);
+    outline: none;
+}
+
+.user-name:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
 
 /* Filet qui clôt l'en-tête (issue #55) : ligne noire pleine et épaisse, remplace l'ancien
@@ -424,8 +442,8 @@ body {
 }
 
 /* bi-x-lg n'a pas de variante pleine dans Bootstrap Icons (contrairement à bi-pencil-fill) :
-   même "faux gras" par double-trait que .signout-button, partagé par Annuler ma réponse
-   (.responded-row) et Annuler cet Entraînement (.quick-cancel). */
+   "faux gras" par double-trait, partagé par Annuler ma réponse (.responded-row) et Annuler cet
+   Entraînement (.quick-cancel). */
 .icon-x i {
     text-shadow: 0.5px 0 currentColor, -0.5px 0 currentColor;
 }
@@ -441,10 +459,7 @@ body {
     position: relative;
 }
 
-/* Préférences (⚙) et Se déconnecter (issue #55) : même fond/bordure/taille, pour se lire comme
-   une vraie paire plutôt qu'un bouton "chrome" isolé. */
-.gear-button,
-.signout-button {
+.gear-button {
     border: 1px solid var(--line);
     border-radius: var(--radius);
     width: 26px;
@@ -458,12 +473,8 @@ body {
     color: var(--ink);
 }
 
-/* bi-gear a un vrai équivalent plein (bi-gear-fill) mais bi-box-arrow-right n'en a pas dans
-   Bootstrap Icons : "faux gras" par double-trait, à confirmer visuellement une fois en place. */
-.signout-button i {
-    text-shadow: 0.5px 0 currentColor, -0.5px 0 currentColor;
-}
-
+/* Largeur ajustée au contenu (issue #79) plutôt qu'un min-width fixe : "Annuler des
+   Entraînements", l'entrée la plus longue, doit tenir sur une seule ligne. */
 .settings-menu {
     position: absolute;
     right: 0;
@@ -472,13 +483,15 @@ body {
     border: 1px solid var(--line);
     border-radius: var(--radius);
     box-shadow: 0 4px 12px rgba(0, 0, 0, .15);
-    min-width: 190px;
+    width: max-content;
     z-index: 20;
     overflow: hidden;
 }
 
-/* Boutons de choix : entrées du sous-menu ⚙ (Préférences/Profil, Annuler des Entraînements,
-   Inviter) et, même apparence, options horizon/thème listées dans PreferencesPanel (issue #60). */
+/* Boutons de choix : entrées du sous-menu ⚙ (Équipe, Annuler des Entraînements, Préférences,
+   Se déconnecter — issue #79) et, même apparence, options horizon/thème listées dans
+   PreferencesPanel (issue #60). Icône + libellé alignés uniquement dans .settings-menu :
+   .preferences-options n'a pas d'icônes, reste en texte seul. */
 .settings-menu button,
 .preferences-options button {
     display: block;
@@ -500,6 +513,22 @@ body {
 .settings-menu button.active,
 .preferences-options button.active {
     font-weight: 600;
+}
+
+/* Icône + libellé (issue #79) : surcharge le display:block partagé ci-dessus pour ces boutons
+   précisément, sans toucher .preferences-options (pas d'icône). Largeur en max-content côté
+   .settings-menu : pas de retour à la ligne à autoriser. */
+.settings-menu button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    white-space: nowrap;
+}
+
+.settings-menu button i {
+    width: 16px;
+    text-align: center;
+    color: var(--muted);
 }
 
 /* Horizon des Matchs (Préférences ⚙, spec §7.1) — premier item, en tête du menu. */

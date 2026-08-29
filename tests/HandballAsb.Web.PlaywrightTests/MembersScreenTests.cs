@@ -26,8 +26,8 @@ public sealed class MembersScreenTests(TrainingScreenFixture fixture)
             // Act
             await page.Locator("button.gear-button").ClickAsync();
 
-            // Assert
-            await Assertions.Expect(page.Locator(".settings-menu button:has-text(\"Gestion d'équipes\")")).ToBeVisibleAsync();
+            // Assert : "Gestion d'équipes" renommé "Équipe" (issue #79)
+            await Assertions.Expect(page.Locator(".settings-menu button:has-text('Équipe')")).ToBeVisibleAsync();
         }
         finally
         {
@@ -200,11 +200,11 @@ public sealed class MembersScreenTests(TrainingScreenFixture fixture)
         }
     }
 
-    /// <summary>Ouvre le panneau ⚙ → Gestion d'équipes, laisse la page sur <c>.members-table</c> chargée.</summary>
+    /// <summary>Ouvre le panneau ⚙ → Équipe (issue #79, ex "Gestion d'équipes"), laisse la page sur <c>.members-table</c> chargée.</summary>
     private static async Task OpenMembersPanelAsync(IPage page)
     {
         await page.Locator("button.gear-button").ClickAsync();
-        await page.Locator(".settings-menu button:has-text(\"Gestion d'équipes\")").ClickAsync();
+        await page.Locator(".settings-menu button:has-text('Équipe')").ClickAsync();
         await page.WaitForURLAsync("**/equipes");
         await page.WaitForSelectorAsync(".members-table");
     }
