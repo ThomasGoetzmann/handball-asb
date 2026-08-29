@@ -246,8 +246,10 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
             await coachPage.ReloadAsync();
             await coachPage.WaitForSelectorAsync(".card-list");
 
-            // Act : l'Entraîneur annule rapidement cette occurrence (croix sur la carte).
-            await GetCard(coachPage, 3).Locator("button.quick-cancel").ClickAsync();
+            // Act : l'Entraîneur annule cette occurrence via le menu secondaire de la carte (issue #71).
+            var card = GetCard(coachPage, 3);
+            await card.Locator("button.menu-trigger").ClickAsync();
+            await card.Locator("button.menu-item").ClickAsync();
 
             // Assert : carte grisée, repliée, sans boutons Présent/Absent — juste un bouton Rétablir.
             await AssertCancelledCardAsync(coachPage, cardIndex: 3, present: 1, absent: 0, unknown: 0);
