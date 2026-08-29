@@ -1,6 +1,31 @@
 @using System.Globalization
 @using HandballAsb.Web.Trainings
 
+@* PROTOTYPE #85 — variante C (inline) : la carte se transforme elle-même en formulaire de
+   modification, à la place de son affichage normal, tant que InlineEditing est vrai. Le reste du
+   fichier (affichage normal) est inchangé en dessous. À retirer avec le reste du prototype une
+   fois la variante retenue pliée dans le code réel — voir issue #85. *@
+@if (InlineEditing)
+{
+    <div class="card rdv-inline-form">
+        <div class="rdv-inline-form-title">Modifier l'Entraînement</div>
+        <label>
+            Date
+            <input type="date" @bind="_inlineDate" @bind:format="yyyy-MM-dd" />
+        </label>
+        <label>
+            Heure
+            <input type="time" @bind="_inlineTime" />
+        </label>
+        <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+        <div class="rdv-inline-form-actions">
+            <button type="button" class="btn-cancel-dismiss" @onclick="() => OnInlineCancelEdit.InvokeAsync()">Annuler</button>
+            <button type="button" class="btn-cancel-confirm" @onclick="SaveInlineAsync">Enregistrer</button>
+        </div>
+    </div>
+}
+else
+{
 <div class="card @(Occurrence.Cancelled ? "muted" : "")">
     @if (!Occurrence.Cancelled)
     {
@@ -58,8 +83,9 @@
     }
 
     @* Menu secondaire (Entraîneur/Admin), à l'écart du chevron pour éviter les clics accidentels
-       (issue #71). Un seul item pour l'instant, mais pensé pour en accueillir d'autres — ex. un
-       futur envoi de rappel aux Joueurs. *@
+       (issue #71). "Modifier" (PROTOTYPE #85, visible seulement si une variante est active) vient
+       s'ajouter à côté de l'annulation ; pensé pour en accueillir d'autres encore — ex. un futur
+       envoi de rappel aux Joueurs. *@
     @if (!Occurrence.Cancelled && IsCoachOrAdmin)
     {
         <div class="card-menu">
@@ -70,6 +96,12 @@
             {
                 <div class="menu-backdrop" @onclick="() => _menuOpen = false"></div>
                 <div class="menu-dropdown">
+                    @if (Variant is not null)
+                    {
+                        <button type="button" class="menu-item" @onclick="EditViaMenuAsync">
+                            <i class="bi bi-pencil-fill"></i> Modifier cet Entraînement
+                        </button>
+                    }
                     <button type="button" class="menu-item danger icon-x" disabled="@_sending" @onclick="CancelViaMenuAsync">
                         <i class="bi bi-x-lg"></i> Annuler cet Entraînement
                     </button>
@@ -109,8 +141,12 @@
         </div>
     }
 </div>
+}
 
 @code {
+    // PROTOTYPE #85 : même adresse fixe que les Matchs à domicile déjà seedés (voir issue #85).
+    private const string FixedLocation = "Complexe sportif, Rue des Sports, 67660 Betschdorf";
+
     [Parameter, EditorRequired]
     public TrainingCardViewModel Occurrence { get; set; } = default!;
 
@@ -119,6 +155,16 @@
 
     [Parameter]
     public bool IsPlayer { get; set; }
+
+    // PROTOTYPE #85 : variante de layout active ("a"/"b"/"c") pour la création/modification
+    // manuelle d'un Rdv, ou null hors prototype (comportement actuel strictement inchangé).
+    [Parameter]
+    public string? Variant { get; set; }
+
+    // PROTOTYPE #85 : vrai uniquement pour la variante C (inline), quand cette carte précise est
+    // en cours de modification — voir issue #85.
+    [Parameter]
+    public bool InlineEditing { get; set; }
 
     [Parameter]
     public EventCallback<(TrainingCardViewModel Occurrence, string Value)> OnRespond { get; set; }
@@ -132,10 +178,36 @@
     [Parameter]
     public EventCallback<Guid> OnRestore { get; set; }
 
+    // PROTOTYPE #85 : demande d'ouverture du formulaire de modification — la page parente décide
+    // de la présentation (route dédiée / modale / inline) selon la variante active.
+    [Parameter]
+    public EventCallback<TrainingCardViewModel> OnEditRequested { get; set; }
+
+    // PROTOTYPE #85 — variante C (inline) uniquement.
+    [Parameter]
+    public EventCallback<(TrainingCardViewModel Occurrence, DateTime Date, TimeOnly Time)> OnInlineSave { get; set; }
+
+    [Parameter]
+    public EventCallback OnInlineCancelEdit { get; set; }
+
     private bool _expanded;
     private bool _editing;
     private bool _sending;
     private bool _menuOpen;
+    private DateTime _inlineDate;
+    private TimeOnly _inlineTime = new(18, 0);
+
+    // PROTOTYPE #85 : pré-remplissage de l'édition inline (variante C) à partir du Rdv réel dès
+    // qu'elle s'ouvre pour cette carte — voir issue #85.
+    protected override void OnParametersSet()
+    {
+        if (InlineEditing)
+        {
+            var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(Occurrence.StartsAt, TrainingService.ParisTimeZone);
+            _inlineDate = startsAtParis.Date;
+            _inlineTime = TimeOnly.FromDateTime(startsAtParis);
+        }
+    }
 
     private void ToggleExpanded() => _expanded = !_expanded;
 
@@ -175,6 +247,16 @@
         _menuOpen = false;
         await QuickCancelAsync();
     }
+
+    // PROTOTYPE #85.
+    private Task EditViaMenuAsync()
+    {
+        _menuOpen = false;
+        return OnEditRequested.InvokeAsync(Occurrence);
+    }
+
+    // PROTOTYPE #85 — variante C (inline) uniquement.
+    private Task SaveInlineAsync() => OnInlineSave.InvokeAsync((Occurrence, _inlineDate, _inlineTime));
 
     private async Task RestoreAsync(Guid trainingId)
     {

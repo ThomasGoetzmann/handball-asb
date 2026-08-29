@@ -29,6 +29,55 @@ else
             <p class="error">@_actionError</p>
         }
 
+        @* PROTOTYPE #85 : point d'entrée de création, symétrique de celui d'Entraînement (Trainings.razor) — voir issue #85. *@
+        @if (_isCoachOrAdmin && CurrentVariant != "current")
+        {
+            @if (CurrentVariant == "a")
+            {
+                <a class="btn-create" href="/matchs/nouveau"><i class="bi bi-plus-lg"></i> Nouveau Match</a>
+            }
+            else if (CurrentVariant == "b")
+            {
+                <button type="button" class="btn-create" @onclick="OpenCreateModal"><i class="bi bi-plus-lg"></i> Nouveau Match</button>
+            }
+            else
+            {
+                <button type="button" class="btn-create" @onclick="ToggleInlineCreate"><i class="bi bi-plus-lg"></i> Nouveau Match</button>
+            }
+        }
+
+        @* PROTOTYPE #85 — variante C (inline) : ligne de création en tête de liste — voir issue #85. *@
+        @if (_creatingInline)
+        {
+            <div class="card rdv-inline-form">
+                <div class="rdv-inline-form-title">Nouveau Match</div>
+                <label>
+                    Adversaire
+                    <input type="text" @bind="_formOpponent" />
+                </label>
+                <label>
+                    Date
+                    <input type="date" @bind="_formDate" @bind:format="yyyy-MM-dd" />
+                </label>
+                <label>
+                    Heure
+                    <input type="time" @bind="_formTime" />
+                </label>
+                <label>
+                    Compétition
+                    <select @bind="_formCompetition">
+                        <option value="SM1">SM1</option>
+                        <option value="SM2">SM2</option>
+                    </select>
+                </label>
+                <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+                <div class="rdv-inline-form-actions">
+                    <button type="button" class="btn-cancel-dismiss" @onclick="() => _creatingInline = false">Annuler</button>
+                    <button type="button" class="btn-cancel-confirm" @onclick="CreateAsync">Créer</button>
+                </div>
+            </div>
+        }
+
         @if (_datedMatches.Count == 0 && _undatedMatches.Count == 0)
         {
             <p class="empty">Aucun Match à venir.</p>
@@ -40,8 +89,11 @@ else
                 <div class="card-list">
                     @foreach (var match in _datedMatches)
                     {
-                        <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer"
-                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" />
+                        <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
+                                   Variant="@CardVariant" InlineEditing="@(match.MatchId == _inlineEditingKey)"
+                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
+                                   OnEditRequested="EditRequestedAsync" OnInlineSave="InlineSaveAsync"
+                                   OnInlineCancelEdit="() => _inlineEditingKey = null" />
                     }
                 </div>
             }
@@ -52,8 +104,11 @@ else
                 <div class="card-list">
                     @foreach (var match in _undatedMatches)
                     {
-                        <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer"
-                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" />
+                        <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
+                                   Variant="@CardVariant" InlineEditing="@(match.MatchId == _inlineEditingKey)"
+                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
+                                   OnEditRequested="EditRequestedAsync" OnInlineSave="InlineSaveAsync"
+                                   OnInlineCancelEdit="() => _inlineEditingKey = null" />
                     }
                 </div>
             }
@@ -61,7 +116,75 @@ else
     }
 }
 
+@* PROTOTYPE #85 — variante B (modale) : voir issue #85. *@
+@if (ShowModal)
+{
+    <div class="rdv-modal-overlay" @onclick="CloseModal">
+        <div class="rdv-modal-dialog" @onclick:stopPropagation="true">
+            <h3>@(_editingMatchModal is null ? "Nouveau Match" : "Modifier le Match")</h3>
+            <label>
+                Adversaire
+                <input type="text" @bind="_formOpponent" />
+            </label>
+            <label>
+                Date
+                <input type="date" @bind="_formDate" @bind:format="yyyy-MM-dd" />
+            </label>
+            <label>
+                Heure
+                <input type="time" @bind="_formTime" />
+            </label>
+            <label>
+                Compétition
+                <select @bind="_formCompetition">
+                    <option value="SM1">SM1</option>
+                    <option value="SM2">SM2</option>
+                </select>
+            </label>
+            <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+            <div class="rdv-inline-form-actions">
+                <button type="button" class="btn-cancel-dismiss" @onclick="CloseModal">Annuler</button>
+                <button type="button" class="btn-cancel-confirm" @onclick="SaveModalAsync">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+}
+
+@* PROTOTYPE #85 : barre flottante de bascule entre variantes — voir issue #85. *@
+@if (Variant is not null)
+{
+    <div class="prototype-switcher">
+        <button type="button" @onclick="() => GoToVariant(AdjacentVariant(-1))">‹</button>
+        <span>@CurrentVariant.ToUpperInvariant() — @VariantLabel(CurrentVariant)</span>
+        <button type="button" @onclick="() => GoToVariant(AdjacentVariant(1))">›</button>
+    </div>
+}
+
 @code {
+    // PROTOTYPE #85 : même adresse fixe que les Matchs à domicile déjà seedés (voir issue #85).
+    private const string FixedLocation = "Complexe sportif, Rue des Sports, 67660 Betschdorf";
+
+    // PROTOTYPE #85 : "current" (défaut, comportement existant, aucune création possible),
+    // "a" / "b" / "c" — voir issue #85.
+    private static readonly string[] PrototypeVariants = ["current", "a", "b", "c"];
+
+    [SupplyParameterFromQuery(Name = "variant")]
+    [Parameter]
+    public string? Variant { get; set; }
+
+    private string CurrentVariant => Variant ?? "current";
+    private string? CardVariant => CurrentVariant == "current" ? null : CurrentVariant;
+
+    private bool _creatingInline;
+    private Guid? _inlineEditingKey;
+    private bool _creatingModal;
+    private MatchCardViewModel? _editingMatchModal;
+    private bool ShowModal => _creatingModal || _editingMatchModal is not null;
+    private string _formOpponent = "";
+    private DateTime _formDate = DateTime.Today;
+    private TimeOnly _formTime = new(16, 0);
+    private string _formCompetition = "SM1";
+
     private bool _loading = true;
     private string? _error;
     private string? _actionError;
@@ -70,6 +193,7 @@ else
     private Guid? _teamId;
     private Guid? _userId;
     private bool _isPlayer;
+    private bool _isCoachOrAdmin;
     private MatchDisplayHorizon _horizon;
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
@@ -80,6 +204,7 @@ else
         if (_teamId is { } teamId)
         {
             _isPlayer = await TrainingService.IsActivePlayerAsync(teamId, authenticated.UserId);
+            _isCoachOrAdmin = await TrainingService.IsCoachOrAdminAsync(teamId, authenticated.UserId);
             await ReloadAsync();
         }
     }
@@ -145,4 +270,159 @@ else
         await MatchService.CancelResponseAsync(match.MatchId, userId);
         await ReloadAsync();
     }
+
+    // PROTOTYPE #85 — point d'entrée + formulaire de création/modification manuelle, symétrique de
+    // Trainings.razor. Ne persiste rien : la liste affichée est mise à jour localement pour donner
+    // le sentiment du résultat, jamais écrite en base — voir issue #85.
+
+    private void OpenCreateModal()
+    {
+        _editingMatchModal = null;
+        ResetForm();
+        _creatingModal = true;
+    }
+
+    private void ToggleInlineCreate()
+    {
+        _creatingInline = !_creatingInline;
+        if (_creatingInline)
+        {
+            ResetForm();
+        }
+    }
+
+    private void ResetForm()
+    {
+        _formOpponent = "";
+        _formDate = DateTime.Today;
+        _formTime = new TimeOnly(16, 0);
+        _formCompetition = "SM1";
+    }
+
+    private void CloseModal()
+    {
+        _creatingModal = false;
+        _editingMatchModal = null;
+    }
+
+    private Task EditRequestedAsync(MatchCardViewModel match)
+    {
+        _formOpponent = match.Opponent ?? "";
+        _formCompetition = match.CompetitionLabel is "SM1" or "SM2" ? match.CompetitionLabel : "SM1";
+        var startsAtParis = match.StartsAt is { } startsAt
+            ? TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone)
+            : DateTime.Today;
+        _formDate = startsAtParis.Date;
+        _formTime = TimeOnly.FromDateTime(startsAtParis);
+
+        switch (CurrentVariant)
+        {
+            case "a":
+                NavigationManager.NavigateTo(
+                    $"/matchs/nouveau?editOpponent={Uri.EscapeDataString(_formOpponent)}&editDate={_formDate:yyyy-MM-dd}&editTime={_formTime:HH:mm}&editCompetition={_formCompetition}");
+                break;
+            case "b":
+                _editingMatchModal = match;
+                _creatingModal = false;
+                break;
+            case "c":
+                _inlineEditingKey = match.MatchId;
+                break;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private Task SaveModalAsync()
+    {
+        if (_editingMatchModal is { } editing)
+        {
+            _datedMatches = ReplaceMatch(editing, _formOpponent, _formDate, _formTime, _formCompetition);
+            RemoveFromUndatedIfPresent(editing);
+        }
+        else
+        {
+            _datedMatches = AddMatch(_formOpponent, _formDate, _formTime, _formCompetition);
+        }
+
+        CloseModal();
+        return Task.CompletedTask;
+    }
+
+    private Task InlineSaveAsync((MatchCardViewModel Match, string Opponent, DateTime Date, TimeOnly Time, string Competition) payload)
+    {
+        _datedMatches = ReplaceMatch(payload.Match, payload.Opponent, payload.Date, payload.Time, payload.Competition);
+        RemoveFromUndatedIfPresent(payload.Match);
+        _inlineEditingKey = null;
+        return Task.CompletedTask;
+    }
+
+    // PROTOTYPE #85 : un Match modifié peut venir de la section "Date à confirmer" (StartsAt
+    // encore nul) — il en sort une fois daté, pour ne pas rester affiché en double.
+    private void RemoveFromUndatedIfPresent(MatchCardViewModel edited)
+    {
+        if (_undatedMatches.Contains(edited))
+        {
+            _undatedMatches = _undatedMatches.Where(m => m != edited).ToList();
+        }
+    }
+
+    private Task CreateAsync()
+    {
+        _datedMatches = AddMatch(_formOpponent, _formDate, _formTime, _formCompetition);
+        _creatingInline = false;
+        return Task.CompletedTask;
+    }
+
+    private List<MatchCardViewModel> AddMatch(string opponent, DateTime date, TimeOnly time, string competition)
+    {
+        var startsAt = ResolveStartsAt(date, time);
+        var created = new MatchCardViewModel(
+            MatchId: Guid.NewGuid(),
+            StartsAt: startsAt,
+            CompetitionLabel: competition,
+            Opponent: opponent,
+            IsHome: true,
+            Location: FixedLocation,
+            PresentNames: Array.Empty<string>(),
+            AbsentNames: Array.Empty<string>(),
+            UnknownNames: Array.Empty<string>(),
+            MyResponse: null);
+        return _datedMatches.Append(created).OrderBy(m => m.StartsAt).ToList();
+    }
+
+    private List<MatchCardViewModel> ReplaceMatch(MatchCardViewModel edited, string opponent, DateTime date, TimeOnly time, string competition)
+    {
+        var updated = edited with
+        {
+            Opponent = opponent,
+            StartsAt = ResolveStartsAt(date, time),
+            CompetitionLabel = competition,
+        };
+        return _datedMatches.Where(m => m != edited).Append(updated).OrderBy(m => m.StartsAt).ToList();
+    }
+
+    private static DateTime ResolveStartsAt(DateTime date, TimeOnly time)
+    {
+        var startsAtParis = date.Date + time.ToTimeSpan();
+        return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(startsAtParis, DateTimeKind.Unspecified), TrainingService.ParisTimeZone);
+    }
+
+    private string AdjacentVariant(int offset)
+    {
+        var index = Array.IndexOf(PrototypeVariants, CurrentVariant);
+        var next = (index + offset + PrototypeVariants.Length) % PrototypeVariants.Length;
+        return PrototypeVariants[next];
+    }
+
+    private void GoToVariant(string variant) => NavigationManager.NavigateTo($"/matchs?variant={variant}");
+
+    private static string VariantLabel(string variant) => variant switch
+    {
+        "current" => "Existant (aucune création manuelle)",
+        "a" => "A — route dédiée (/matchs/nouveau)",
+        "b" => "B — modale par-dessus la liste",
+        "c" => "C — inline, dans la liste/la carte",
+        _ => variant,
+    };
 }

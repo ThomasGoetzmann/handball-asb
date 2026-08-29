@@ -1,0 +1,95 @@
+@* PROTOTYPE #85 — variante A (route dédiée) du formulaire de création/modification manuelle d'un
+   Match, uniquement atteignable depuis /matchs en variante "a". Non câblé à un vrai service de
+   persistance — voir issue #85 et l'en-tête équivalent de PrototypeTrainingForm.razor. À retirer
+   avec le reste du prototype une fois la variante retenue pliée dans le code réel. *@
+@page "/matchs/nouveau"
+@layout AppLayout
+@inherits AuthenticatedPageBase
+
+@if (Authenticated is not null)
+{
+    <div class="panel-header">
+        <a href="/matchs?variant=a" class="back">← Retour</a>
+        <b>@(_isEditing ? "Modifier le Match" : "Nouveau Match")</b>
+        <span></span>
+    </div>
+
+    <div class="rdv-form">
+        <label>
+            Adversaire
+            <input type="text" @bind="_opponent" />
+        </label>
+        <label>
+            Date
+            <input type="date" @bind="_date" @bind:format="yyyy-MM-dd" />
+        </label>
+        <label>
+            Heure
+            <input type="time" @bind="_time" />
+        </label>
+        @* Champ Compétition : ouvert dans le ticket #85 (match.competition_id NOT NULL, voir #13). *@
+        <label>
+            Compétition
+            <select @bind="_competition">
+                <option value="SM1">SM1</option>
+                <option value="SM2">SM2</option>
+            </select>
+        </label>
+        <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+
+        <button type="button" @onclick="Save">@(_isEditing ? "Enregistrer" : "Créer")</button>
+    </div>
+}
+
+@code {
+    // PROTOTYPE #85 : même adresse fixe que les Matchs à domicile déjà seedés (voir issue #85).
+    private const string FixedLocation = "Complexe sportif, Rue des Sports, 67660 Betschdorf";
+
+    [SupplyParameterFromQuery(Name = "editOpponent")]
+    [Parameter]
+    public string? EditOpponent { get; set; }
+
+    [SupplyParameterFromQuery(Name = "editDate")]
+    [Parameter]
+    public string? EditDate { get; set; }
+
+    [SupplyParameterFromQuery(Name = "editTime")]
+    [Parameter]
+    public string? EditTime { get; set; }
+
+    [SupplyParameterFromQuery(Name = "editCompetition")]
+    [Parameter]
+    public string? EditCompetition { get; set; }
+
+    private bool _isEditing => EditDate is not null;
+    private string _opponent = "";
+    private DateTime _date = DateTime.Today;
+    private TimeOnly _time = new(16, 0);
+    private string _competition = "SM1";
+
+    protected override void OnParametersSet()
+    {
+        if (EditOpponent is not null)
+        {
+            _opponent = EditOpponent;
+        }
+
+        if (EditDate is not null && DateTime.TryParse(EditDate, out var editDate))
+        {
+            _date = editDate;
+        }
+
+        if (EditTime is not null && TimeOnly.TryParse(EditTime, out var editTime))
+        {
+            _time = editTime;
+        }
+
+        if (EditCompetition is not null)
+        {
+            _competition = EditCompetition;
+        }
+    }
+
+    // PROTOTYPE #85 : ne persiste rien — seule la navigation retour compte ici (voir issue #85).
+    private void Save() => NavigationManager.NavigateTo("/matchs?variant=a");
+}

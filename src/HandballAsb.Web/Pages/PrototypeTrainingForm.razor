@@ -1,0 +1,66 @@
+@* PROTOTYPE #85 — variante A (route dédiée) du formulaire de création/modification manuelle d'un
+   Entraînement, uniquement atteignable depuis /entrainements en variante "a" ("+ Nouvel
+   Entraînement" ou "Modifier cet Entraînement" dans le menu "⋯"). Non câblé à un vrai service de
+   persistance : la question posée ici est la présentation (une vraie page à part entière plutôt
+   qu'une modale ou un inline), pas le câblage — voir issue #85. À retirer avec le reste du
+   prototype une fois la variante retenue pliée dans le code réel. *@
+@page "/entrainements/nouveau"
+@layout AppLayout
+@inherits AuthenticatedPageBase
+
+@if (Authenticated is not null)
+{
+    <div class="panel-header">
+        <a href="/entrainements?variant=a" class="back">← Retour</a>
+        <b>@(_isEditing ? "Modifier l'Entraînement" : "Nouvel Entraînement")</b>
+        <span></span>
+    </div>
+
+    <div class="rdv-form">
+        <label>
+            Date
+            <input type="date" @bind="_date" @bind:format="yyyy-MM-dd" />
+        </label>
+        <label>
+            Heure
+            <input type="time" @bind="_time" />
+        </label>
+        <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+
+        <button type="button" @onclick="Save">@(_isEditing ? "Enregistrer" : "Créer")</button>
+    </div>
+}
+
+@code {
+    // PROTOTYPE #85 : même adresse fixe que les Matchs à domicile déjà seedés (voir issue #85).
+    private const string FixedLocation = "Complexe sportif, Rue des Sports, 67660 Betschdorf";
+
+    [SupplyParameterFromQuery(Name = "editDate")]
+    [Parameter]
+    public string? EditDate { get; set; }
+
+    [SupplyParameterFromQuery(Name = "editTime")]
+    [Parameter]
+    public string? EditTime { get; set; }
+
+    private bool _isEditing => EditDate is not null;
+    private DateTime _date = DateTime.Today;
+    private TimeOnly _time = new(18, 0);
+
+    protected override void OnParametersSet()
+    {
+        if (EditDate is not null && DateTime.TryParse(EditDate, out var editDate))
+        {
+            _date = editDate;
+        }
+
+        if (EditTime is not null && TimeOnly.TryParse(EditTime, out var editTime))
+        {
+            _time = editTime;
+        }
+    }
+
+    // PROTOTYPE #85 : ne persiste rien (voir en-tête du fichier) — seule la navigation retour
+    // compte ici, pour juger la sensation d'une vraie page dédiée face aux variantes B/C.
+    private void Save() => NavigationManager.NavigateTo("/entrainements?variant=a");
+}

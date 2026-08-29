@@ -605,6 +605,181 @@ body {
     cursor: pointer;
 }
 
+/* PROTOTYPE #85 — création/modification manuelle d'un Entraînement ou d'un Match. À retirer avec
+   le reste du prototype une fois la variante retenue pliée dans le code réel (voir issue #85). */
+
+/* Variante A (route dédiée) : même structure que .cancellation-form, sur PrototypeTrainingForm.razor
+   et PrototypeMatchForm.razor. */
+.rdv-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+.rdv-form label,
+.rdv-inline-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.rdv-form input,
+.rdv-form select,
+.rdv-inline-form input,
+.rdv-inline-form select {
+    padding: 8px;
+    font-size: 14px;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+}
+
+.rdv-form > button {
+    padding: 8px 0;
+    border-radius: var(--radius);
+    border: 1px solid var(--ink);
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Lieu fixe (salle de Betschdorf), affiché en lecture seule dans les 3 variantes — le prototype ne
+   tranche pas s'il doit rester éditable en option (voir issue #85). */
+.rdv-fixed-location {
+    font-size: 13px;
+    color: var(--muted);
+    padding: 4px 0;
+}
+
+/* Variante B (modale) : par-dessus la liste réelle, sur Trainings.razor/Matches.razor. */
+.rdv-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+}
+
+.rdv-modal-dialog {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 16px;
+    width: min(90vw, 360px);
+    box-shadow: var(--card-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.rdv-modal-dialog label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.rdv-modal-dialog input,
+.rdv-modal-dialog select {
+    padding: 8px;
+    font-size: 14px;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+}
+
+/* Variante C (inline) : la carte (ou une ligne en tête de liste, pour la création) se transforme
+   en formulaire, sans modale ni navigation — TrainingCard.razor/MatchCard.razor et
+   Trainings.razor/Matches.razor. */
+.rdv-inline-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.rdv-inline-form-title {
+    font-weight: 700;
+}
+
+.rdv-inline-form-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.rdv-inline-form-actions button {
+    flex: 1;
+    padding: 8px 0;
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
+.btn-cancel-dismiss {
+    border: 1px solid var(--muted);
+    background: var(--bg);
+    color: var(--ink);
+}
+
+.btn-cancel-confirm {
+    border: 1px solid var(--ink);
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+}
+
+/* Point d'entrée de création ("+"), commun aux 3 variantes — seul son comportement au clic change
+   (lien vers une route dédiée en A, ouverture modale en B, ouverture inline en C). */
+.btn-create {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 14px;
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    background: none;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+/* Barre flottante de bascule entre variantes — jamais affichée sans ?variant= explicite dans l'URL. */
+.prototype-switcher {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--ink);
+    color: var(--bg);
+    border-radius: var(--radius-pill);
+    padding: 8px 14px;
+    box-shadow: var(--card-shadow);
+    z-index: 100;
+    font-size: 13px;
+}
+
+.prototype-switcher button {
+    background: none;
+    border: none;
+    color: inherit;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+/* Fin PROTOTYPE #85. */
+
 /* Gestion d'équipes (issue #75, remplace l'Invitation) : formulaire de création (même structure que
    .cancellation-form) + matrice Utilisateur × Équipe × Rôle. */
 .members-create-form {

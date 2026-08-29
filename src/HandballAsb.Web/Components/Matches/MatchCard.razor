@@ -2,6 +2,44 @@
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Trainings
 
+@* PROTOTYPE #85 — variante C (inline) : la carte se transforme elle-même en formulaire de
+   modification, à la place de son affichage normal, tant que InlineEditing est vrai. Le reste du
+   fichier (affichage normal) est inchangé en dessous. À retirer avec le reste du prototype une
+   fois la variante retenue pliée dans le code réel — voir issue #85. *@
+@if (InlineEditing)
+{
+    <div class="card rdv-inline-form">
+        <div class="rdv-inline-form-title">Modifier le Match</div>
+        <label>
+            Adversaire
+            <input type="text" @bind="_inlineOpponent" />
+        </label>
+        <label>
+            Date
+            <input type="date" @bind="_inlineDate" @bind:format="yyyy-MM-dd" />
+        </label>
+        <label>
+            Heure
+            <input type="time" @bind="_inlineTime" />
+        </label>
+        @* Champ Compétition : ouvert dans le ticket #85 (match.competition_id NOT NULL, voir #13)
+           — placeholder pour réagir dessus, pas une décision. *@
+        <label>
+            Compétition
+            <select @bind="_inlineCompetition">
+                <option value="SM1">SM1</option>
+                <option value="SM2">SM2</option>
+            </select>
+        </label>
+        <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+        <div class="rdv-inline-form-actions">
+            <button type="button" class="btn-cancel-dismiss" @onclick="() => OnInlineCancelEdit.InvokeAsync()">Annuler</button>
+            <button type="button" class="btn-cancel-confirm" @onclick="SaveInlineAsync">Enregistrer</button>
+        </div>
+    </div>
+}
+else
+{
 <div class="card">
     @if (Match.StartsAt is not null)
     {
@@ -26,6 +64,27 @@
     {
         <div class="where">
             <i class="bi bi-geo-alt-fill"></i> <a href="@MapsUrl(Match.Location)" target="_blank" rel="noopener">@Match.Location</a>
+        </div>
+    }
+
+    @* PROTOTYPE #85 : menu secondaire (Entraîneur/Admin), même mécanisme que celui d'Entraînement
+       (issue #71) — mais un seul item ici : Match n'a pas d'annulation rapide équivalente
+       (confirmé en #71). Visible seulement si une variante est active — voir issue #85. *@
+    @if (IsCoachOrAdmin && Variant is not null)
+    {
+        <div class="card-menu">
+            <button type="button" class="menu-trigger" @onclick="() => _menuOpen = !_menuOpen" title="Actions">
+                <i class="bi bi-three-dots"></i>
+            </button>
+            @if (_menuOpen)
+            {
+                <div class="menu-backdrop" @onclick="() => _menuOpen = false"></div>
+                <div class="menu-dropdown">
+                    <button type="button" class="menu-item" @onclick="EditViaMenuAsync">
+                        <i class="bi bi-pencil-fill"></i> Modifier ce Match
+                    </button>
+                </div>
+            }
         </div>
     }
 
@@ -97,13 +156,28 @@
         }
     }
 </div>
+}
 
 @code {
+    // PROTOTYPE #85 : même adresse fixe que les Matchs à domicile déjà seedés (voir issue #85).
+    private const string FixedLocation = "Complexe sportif, Rue des Sports, 67660 Betschdorf";
+
     [Parameter, EditorRequired]
     public MatchCardViewModel Match { get; set; } = default!;
 
     [Parameter]
     public bool IsPlayer { get; set; }
+
+    // PROTOTYPE #85 : Entraîneur/Admin — contrôle l'affichage du menu "⋯" (voir issue #85).
+    [Parameter]
+    public bool IsCoachOrAdmin { get; set; }
+
+    // PROTOTYPE #85 : variante de layout active ("a"/"b"/"c"), ou null hors prototype.
+    [Parameter]
+    public string? Variant { get; set; }
+
+    [Parameter]
+    public bool InlineEditing { get; set; }
 
     [Parameter]
     public EventCallback<(MatchCardViewModel Match, string Value)> OnRespond { get; set; }
@@ -111,9 +185,38 @@
     [Parameter]
     public EventCallback<MatchCardViewModel> OnCancelResponse { get; set; }
 
+    [Parameter]
+    public EventCallback<MatchCardViewModel> OnEditRequested { get; set; }
+
+    [Parameter]
+    public EventCallback<(MatchCardViewModel Match, string Opponent, DateTime Date, TimeOnly Time, string Competition)> OnInlineSave { get; set; }
+
+    [Parameter]
+    public EventCallback OnInlineCancelEdit { get; set; }
+
     private bool _expanded;
     private bool _editing;
     private bool _sending;
+    private bool _menuOpen;
+    private string _inlineOpponent = "";
+    private DateTime _inlineDate;
+    private TimeOnly _inlineTime = new(16, 0);
+    private string _inlineCompetition = "SM1";
+
+    // PROTOTYPE #85.
+    protected override void OnParametersSet()
+    {
+        if (InlineEditing)
+        {
+            _inlineOpponent = Match.Opponent ?? "";
+            _inlineCompetition = Match.CompetitionLabel is "SM1" or "SM2" ? Match.CompetitionLabel : "SM1";
+            var startsAtParis = Match.StartsAt is { } startsAt
+                ? TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone)
+                : DateTime.Today;
+            _inlineDate = startsAtParis.Date;
+            _inlineTime = TimeOnly.FromDateTime(startsAtParis);
+        }
+    }
 
     private void ToggleExpanded() => _expanded = !_expanded;
 
@@ -134,6 +237,17 @@
     }
 
     private Task CancelResponseAsync() => OnCancelResponse.InvokeAsync(Match);
+
+    // PROTOTYPE #85.
+    private Task EditViaMenuAsync()
+    {
+        _menuOpen = false;
+        return OnEditRequested.InvokeAsync(Match);
+    }
+
+    // PROTOTYPE #85 — variante C (inline) uniquement.
+    private Task SaveInlineAsync() =>
+        OnInlineSave.InvokeAsync((Match, _inlineOpponent, _inlineDate, _inlineTime, _inlineCompetition));
 
     // Affichage toujours en heure de Paris (spec §3.2), indépendamment du fuseau du navigateur.
     // "Date à confirmer" tant que starts_at n'est pas encore fixé (pas encore un Rdv, CONTEXT.md).

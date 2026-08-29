@@ -26,6 +26,46 @@ else
             <p class="error">@_actionError</p>
         }
 
+        @* PROTOTYPE #85 : point d'entrée de création, un seul par variante active, jamais affiché
+           hors prototype (?variant= absent ou "current") — voir issue #85. *@
+        @if (_isCoachOrAdmin && CurrentVariant != "current")
+        {
+            @if (CurrentVariant == "a")
+            {
+                <a class="btn-create" href="/entrainements/nouveau"><i class="bi bi-plus-lg"></i> Nouvel Entraînement</a>
+            }
+            else if (CurrentVariant == "b")
+            {
+                <button type="button" class="btn-create" @onclick="OpenCreateModal"><i class="bi bi-plus-lg"></i> Nouvel Entraînement</button>
+            }
+            else
+            {
+                <button type="button" class="btn-create" @onclick="ToggleInlineCreate"><i class="bi bi-plus-lg"></i> Nouvel Entraînement</button>
+            }
+        }
+
+        @* PROTOTYPE #85 — variante C (inline) : ligne de création en tête de liste, même structure
+           que l'édition inline d'une carte (TrainingCard.razor) — voir issue #85. *@
+        @if (_creatingInline)
+        {
+            <div class="card rdv-inline-form">
+                <div class="rdv-inline-form-title">Nouvel Entraînement</div>
+                <label>
+                    Date
+                    <input type="date" @bind="_formDate" @bind:format="yyyy-MM-dd" />
+                </label>
+                <label>
+                    Heure
+                    <input type="time" @bind="_formTime" />
+                </label>
+                <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+                <div class="rdv-inline-form-actions">
+                    <button type="button" class="btn-cancel-dismiss" @onclick="() => _creatingInline = false">Annuler</button>
+                    <button type="button" class="btn-cancel-confirm" @onclick="CreateAsync">Créer</button>
+                </div>
+            </div>
+        }
+
         @if (_occurrences.Count == 0)
         {
             <p class="empty">Aucun Entraînement à venir.</p>
@@ -36,15 +76,83 @@ else
                 @foreach (var occurrence in _occurrences)
                 {
                     <TrainingCard @key="occurrence.StartsAt" Occurrence="occurrence" IsCoachOrAdmin="_isCoachOrAdmin" IsPlayer="_isPlayer"
+                                  Variant="@CardVariant" InlineEditing="@(occurrence.StartsAt == _inlineEditingKey)"
                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
-                                  OnQuickCancel="QuickCancelAsync" OnRestore="RestoreAsync" />
+                                  OnQuickCancel="QuickCancelAsync" OnRestore="RestoreAsync"
+                                  OnEditRequested="EditRequestedAsync" OnInlineSave="InlineSaveAsync"
+                                  OnInlineCancelEdit="() => _inlineEditingKey = null" />
                 }
             </div>
         }
     }
 }
 
+@* PROTOTYPE #85 — variante B (modale) : formulaire de création/modification par-dessus la liste,
+   partagé entre "+" et "Modifier" — voir issue #85. *@
+@if (ShowModal)
+{
+    <div class="rdv-modal-overlay" @onclick="CloseModal">
+        <div class="rdv-modal-dialog" @onclick:stopPropagation="true">
+            <h3>@(_editingOccurrenceModal is null ? "Nouvel Entraînement" : "Modifier l'Entraînement")</h3>
+            <label>
+                Date
+                <input type="date" @bind="_formDate" @bind:format="yyyy-MM-dd" />
+            </label>
+            <label>
+                Heure
+                <input type="time" @bind="_formTime" />
+            </label>
+            <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+            <div class="rdv-inline-form-actions">
+                <button type="button" class="btn-cancel-dismiss" @onclick="CloseModal">Annuler</button>
+                <button type="button" class="btn-cancel-confirm" @onclick="SaveModalAsync">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+}
+
+@* PROTOTYPE #85 : barre flottante de bascule entre variantes — jamais affichée sans ?variant=
+   explicite dans l'URL, donc invisible en usage normal. À retirer avec le reste du prototype une
+   fois la variante retenue pliée dans le code réel — voir issue #85. *@
+@if (Variant is not null)
+{
+    <div class="prototype-switcher">
+        <button type="button" @onclick="() => GoToVariant(AdjacentVariant(-1))">‹</button>
+        <span>@CurrentVariant.ToUpperInvariant() — @VariantLabel(CurrentVariant)</span>
+        <button type="button" @onclick="() => GoToVariant(AdjacentVariant(1))">›</button>
+    </div>
+}
+
 @code {
+    // PROTOTYPE #85 : même adresse fixe que les Matchs à domicile déjà seedés (voir issue #85).
+    private const string FixedLocation = "Complexe sportif, Rue des Sports, 67660 Betschdorf";
+
+    // PROTOTYPE #85 : durée par défaut d'un nouvel Entraînement créé manuellement — arbitraire,
+    // le prototype ne tranche pas cette question (voir issue #85).
+    private static readonly TimeSpan DefaultTrainingDuration = TimeSpan.FromMinutes(90);
+
+    // PROTOTYPE #85 : "current" (défaut, comportement existant, aucune création possible),
+    // "a" / "b" / "c" — voir issue #85.
+    private static readonly string[] PrototypeVariants = ["current", "a", "b", "c"];
+
+    [SupplyParameterFromQuery(Name = "variant")]
+    [Parameter]
+    public string? Variant { get; set; }
+
+    private string CurrentVariant => Variant ?? "current";
+
+    // Variant tel que transmis à TrainingCard : null hors prototype, pour préserver exactement le
+    // comportement actuel (pas d'entrée "Modifier" dans le menu).
+    private string? CardVariant => CurrentVariant == "current" ? null : CurrentVariant;
+
+    private bool _creatingInline;
+    private DateTime? _inlineEditingKey;
+    private bool _creatingModal;
+    private TrainingCardViewModel? _editingOccurrenceModal;
+    private bool ShowModal => _creatingModal || _editingOccurrenceModal is not null;
+    private DateTime _formDate = DateTime.Today;
+    private TimeOnly _formTime = new(18, 0);
+
     private bool _loading = true;
     private string? _error;
     private string? _actionError;
@@ -143,6 +251,134 @@ else
             _actionError = "Impossible d'annuler cet Entraînement.";
         }
     }
+
+    // PROTOTYPE #85 — point d'entrée + formulaire de création/modification manuelle.
+    // Aucune des 3 variantes n'appelle un vrai service de persistance : la question posée par ce
+    // prototype est la présentation, pas le câblage — la liste affichée est mise à jour localement
+    // pour donner le sentiment du résultat, jamais écrite en base. Voir issue #85.
+
+    private void OpenCreateModal()
+    {
+        _editingOccurrenceModal = null;
+        _formDate = DateTime.Today;
+        _formTime = new TimeOnly(18, 0);
+        _creatingModal = true;
+    }
+
+    private void ToggleInlineCreate()
+    {
+        _creatingInline = !_creatingInline;
+        if (_creatingInline)
+        {
+            _formDate = DateTime.Today;
+            _formTime = new TimeOnly(18, 0);
+        }
+    }
+
+    private void CloseModal()
+    {
+        _creatingModal = false;
+        _editingOccurrenceModal = null;
+    }
+
+    private Task EditRequestedAsync(TrainingCardViewModel occurrence)
+    {
+        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(occurrence.StartsAt, TrainingService.ParisTimeZone);
+
+        switch (CurrentVariant)
+        {
+            case "a":
+                NavigationManager.NavigateTo(
+                    $"/entrainements/nouveau?editDate={startsAtParis:yyyy-MM-dd}&editTime={startsAtParis:HH:mm}");
+                break;
+            case "b":
+                _editingOccurrenceModal = occurrence;
+                _formDate = startsAtParis.Date;
+                _formTime = TimeOnly.FromDateTime(startsAtParis);
+                _creatingModal = false;
+                break;
+            case "c":
+                _inlineEditingKey = occurrence.StartsAt;
+                break;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private Task SaveModalAsync()
+    {
+        var (startsAt, endsAt) = ResolveFormDates(_editingOccurrenceModal);
+        _occurrences = _editingOccurrenceModal is { } editing
+            ? ReplaceOccurrence(editing, startsAt, endsAt)
+            : AddOccurrence(startsAt, endsAt);
+        CloseModal();
+        return Task.CompletedTask;
+    }
+
+    private Task InlineSaveAsync((TrainingCardViewModel Occurrence, DateTime Date, TimeOnly Time) payload)
+    {
+        _formDate = payload.Date;
+        _formTime = payload.Time;
+        var (startsAt, endsAt) = ResolveFormDates(payload.Occurrence);
+        _occurrences = ReplaceOccurrence(payload.Occurrence, startsAt, endsAt);
+        _inlineEditingKey = null;
+        return Task.CompletedTask;
+    }
+
+    private Task CreateAsync()
+    {
+        var (startsAt, endsAt) = ResolveFormDates(null);
+        _occurrences = AddOccurrence(startsAt, endsAt);
+        _creatingInline = false;
+        return Task.CompletedTask;
+    }
+
+    private (DateTime StartsAt, DateTime EndsAt) ResolveFormDates(TrainingCardViewModel? edited)
+    {
+        var time = _formTime.ToTimeSpan();
+        var startsAtParis = _formDate.Date + time;
+        var startsAt = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(startsAtParis, DateTimeKind.Unspecified), TrainingService.ParisTimeZone);
+        var duration = edited is null ? DefaultTrainingDuration : edited.EndsAt - edited.StartsAt;
+        return (startsAt, startsAt + duration);
+    }
+
+    private List<TrainingCardViewModel> AddOccurrence(DateTime startsAt, DateTime endsAt)
+    {
+        var created = new TrainingCardViewModel(
+            TrainingId: Guid.NewGuid(),
+            StartsAt: startsAt,
+            EndsAt: endsAt,
+            Cancelled: false,
+            PresentNames: Array.Empty<string>(),
+            AbsentNames: Array.Empty<string>(),
+            UnknownNames: Array.Empty<string>(),
+            MyResponse: null);
+        return _occurrences.Append(created).OrderBy(o => o.StartsAt).ToList();
+    }
+
+    private List<TrainingCardViewModel> ReplaceOccurrence(TrainingCardViewModel edited, DateTime startsAt, DateTime endsAt)
+    {
+        var updated = edited with { StartsAt = startsAt, EndsAt = endsAt };
+        return _occurrences.Where(o => o != edited).Append(updated).OrderBy(o => o.StartsAt).ToList();
+    }
+
+    private string AdjacentVariant(int offset)
+    {
+        var index = Array.IndexOf(PrototypeVariants, CurrentVariant);
+        var next = (index + offset + PrototypeVariants.Length) % PrototypeVariants.Length;
+        return PrototypeVariants[next];
+    }
+
+    private void GoToVariant(string variant) => NavigationManager.NavigateTo($"/entrainements?variant={variant}");
+
+    private static string VariantLabel(string variant) => variant switch
+    {
+        "current" => "Existant (aucune création manuelle)",
+        "a" => "A — route dédiée (/entrainements/nouveau)",
+        "b" => "B — modale par-dessus la liste",
+        "c" => "C — inline, dans la liste/la carte",
+        _ => variant,
+    };
 
     private async Task RestoreAsync(Guid trainingId)
     {
