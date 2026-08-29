@@ -117,6 +117,7 @@ else
         {
             await ProfileService.UpdateDisplayNameAsync(authenticated.UserId, _displayName);
             _displayName = _displayName.Trim();
+            AuthSession.NotifyDisplayNameChanged(_displayName);
         }
         catch (ArgumentException ex)
         {
