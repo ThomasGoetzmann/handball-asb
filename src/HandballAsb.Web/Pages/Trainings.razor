@@ -54,7 +54,7 @@ else
 
     @if (_showEditor && _teamId is { } editorTeamId)
     {
-        <TrainingManualEditor TeamId="editorTeamId" EditingId="_editingTrainingId" OnClose="CloseEditor" OnSaved="SaveEditorAsync" />
+        <TrainingManualEditor TeamId="editorTeamId" EditingOccurrence="_editingOccurrence" OnClose="CloseEditor" OnSaved="SaveEditorAsync" />
     }
 }
 
@@ -68,7 +68,7 @@ else
     private bool _isCoachOrAdmin;
     private bool _isPlayer;
     private bool _showEditor;
-    private Guid? _editingTrainingId;
+    private TrainingCardViewModel? _editingOccurrence;
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
@@ -190,13 +190,13 @@ else
 
     private void OpenCreate()
     {
-        _editingTrainingId = null;
+        _editingOccurrence = null;
         _showEditor = true;
     }
 
-    private void OpenEdit(Guid trainingId)
+    private void OpenEdit(TrainingCardViewModel occurrence)
     {
-        _editingTrainingId = trainingId;
+        _editingOccurrence = occurrence;
         _showEditor = true;
     }
 

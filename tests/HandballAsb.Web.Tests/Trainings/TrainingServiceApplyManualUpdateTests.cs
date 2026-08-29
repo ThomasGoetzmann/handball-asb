@@ -37,15 +37,19 @@ public class TrainingServiceApplyManualUpdateTests
     }
 
     [Fact]
-    public void EntrainementAutoSlotLeveInvalidOperationException()
+    public void EntrainementAutoSlotBasculeEnSourceManuelleApresModification()
     {
-        // Arrange
+        // Arrange : "Modifier" est désormais disponible pour tout Entraînement, pas seulement les
+        // manuels (issue #85) — la correction protège la ligne d'une future régénération/re-scrape
+        // en la faisant basculer en source=manual.
         var training = Manual(new DateTime(2026, 11, 3, 19, 0, 0, DateTimeKind.Utc));
         training.Source = "auto_slot";
 
-        // Act / Assert
-        Assert.Throws<InvalidOperationException>(
-            () => TrainingService.ApplyManualUpdate(training, training.StartsAt, training.EndsAt.AddHours(1)));
+        // Act
+        var updated = TrainingService.ApplyManualUpdate(training, training.StartsAt, training.EndsAt.AddHours(1));
+
+        // Assert
+        Assert.Equal("manual", updated.Source);
     }
 
     [Fact]
