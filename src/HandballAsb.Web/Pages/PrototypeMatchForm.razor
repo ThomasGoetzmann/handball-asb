@@ -21,11 +21,11 @@
         </label>
         <label>
             Date
-            <input type="date" @bind="_date" @bind:format="yyyy-MM-dd" />
+            <input type="date" lang="fr-FR" @bind="_date" @bind:format="yyyy-MM-dd" />
         </label>
         <label>
             Heure
-            <input type="time" @bind="_time" />
+            <input type="time" lang="fr-FR" @bind="_time" />
         </label>
         @* Champ Compétition : ouvert dans le ticket #85 (match.competition_id NOT NULL, voir #13). *@
         <label>
@@ -35,16 +35,16 @@
                 <option value="SM2">SM2</option>
             </select>
         </label>
-        <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+        <label>
+            Lieu
+            <input type="text" @bind="_location" placeholder="Optionnel. Par défaut : à Betschdorf" />
+        </label>
 
         <button type="button" @onclick="Save">@(_isEditing ? "Enregistrer" : "Créer")</button>
     </div>
 }
 
 @code {
-    // PROTOTYPE #85 : même adresse fixe que les Matchs à domicile déjà seedés (voir issue #85).
-    private const string FixedLocation = "Complexe sportif, Rue des Sports, 67660 Betschdorf";
-
     [SupplyParameterFromQuery(Name = "editOpponent")]
     [Parameter]
     public string? EditOpponent { get; set; }
@@ -61,11 +61,16 @@
     [Parameter]
     public string? EditCompetition { get; set; }
 
+    [SupplyParameterFromQuery(Name = "editLocation")]
+    [Parameter]
+    public string? EditLocation { get; set; }
+
     private bool _isEditing => EditDate is not null;
     private string _opponent = "";
     private DateTime _date = DateTime.Today;
     private TimeOnly _time = new(16, 0);
     private string _competition = "SM1";
+    private string _location = "";
 
     protected override void OnParametersSet()
     {
@@ -87,6 +92,11 @@
         if (EditCompetition is not null)
         {
             _competition = EditCompetition;
+        }
+
+        if (EditLocation is not null)
+        {
+            _location = EditLocation;
         }
     }
 

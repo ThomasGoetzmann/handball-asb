@@ -19,22 +19,24 @@
     <div class="rdv-form">
         <label>
             Date
-            <input type="date" @bind="_date" @bind:format="yyyy-MM-dd" />
+            <input type="date" lang="fr-FR" @bind="_date" @bind:format="yyyy-MM-dd" />
         </label>
         <label>
             Heure
-            <input type="time" @bind="_time" />
+            <input type="time" lang="fr-FR" @bind="_time" />
         </label>
-        <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+        @* Lieu : sans effet réel côté Entraînement (TrainingCardViewModel n'a pas ce champ
+           aujourd'hui) — présent pour juger l'emplacement/le libellé, voir issue #85. *@
+        <label>
+            Lieu
+            <input type="text" @bind="_location" placeholder="Optionnel. Par défaut : à Betschdorf" />
+        </label>
 
         <button type="button" @onclick="Save">@(_isEditing ? "Enregistrer" : "Créer")</button>
     </div>
 }
 
 @code {
-    // PROTOTYPE #85 : même adresse fixe que les Matchs à domicile déjà seedés (voir issue #85).
-    private const string FixedLocation = "Complexe sportif, Rue des Sports, 67660 Betschdorf";
-
     [SupplyParameterFromQuery(Name = "editDate")]
     [Parameter]
     public string? EditDate { get; set; }
@@ -46,6 +48,7 @@
     private bool _isEditing => EditDate is not null;
     private DateTime _date = DateTime.Today;
     private TimeOnly _time = new(18, 0);
+    private string _location = "";
 
     protected override void OnParametersSet()
     {

@@ -648,13 +648,9 @@ body {
     cursor: pointer;
 }
 
-/* Lieu fixe (salle de Betschdorf), affiché en lecture seule dans les 3 variantes — le prototype ne
-   tranche pas s'il doit rester éditable en option (voir issue #85). */
-.rdv-fixed-location {
-    font-size: 13px;
-    color: var(--muted);
-    padding: 4px 0;
-}
+/* Lieu : champ facultatif dans les 3 variantes, par défaut la salle de Betschdorf si laissé vide
+   (placeholder plutôt que valeur pré-remplie, pour rester visiblement facultatif) — voir #85.
+   Réutilise .rdv-form/.rdv-inline-form/.rdv-modal-dialog label+input, pas de classe dédiée. */
 
 /* Variante B (modale) : par-dessus la liste réelle, sur Trainings.razor/Matches.razor. */
 .rdv-modal-overlay {
@@ -729,6 +725,16 @@ body {
 .btn-cancel-confirm {
     border: 1px solid var(--ink);
     background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+}
+
+/* Confirmation de suppression définitive (Supprimer, menu "⋯") : même structure que
+   .rdv-modal-overlay/.rdv-modal-dialog, réutilisées telles quelles pour héberger le message —
+   seul ce bouton diffère (rouge, pas --accent, pour marquer l'irréversibilité). */
+.btn-delete-confirm {
+    border: 1px solid var(--absent-text);
+    background: var(--absent-text);
     color: #fff;
     font-weight: 600;
 }

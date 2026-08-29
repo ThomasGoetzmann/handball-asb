@@ -16,11 +16,11 @@
         </label>
         <label>
             Date
-            <input type="date" @bind="_inlineDate" @bind:format="yyyy-MM-dd" />
+            <input type="date" lang="fr-FR" @bind="_inlineDate" @bind:format="yyyy-MM-dd" />
         </label>
         <label>
             Heure
-            <input type="time" @bind="_inlineTime" />
+            <input type="time" lang="fr-FR" @bind="_inlineTime" />
         </label>
         @* Champ Compétition : ouvert dans le ticket #85 (match.competition_id NOT NULL, voir #13)
            — placeholder pour réagir dessus, pas une décision. *@
@@ -31,7 +31,10 @@
                 <option value="SM2">SM2</option>
             </select>
         </label>
-        <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+        <label>
+            Lieu
+            <input type="text" @bind="_inlineLocation" placeholder="Optionnel. Par défaut : à Betschdorf" />
+        </label>
         <div class="rdv-inline-form-actions">
             <button type="button" class="btn-cancel-dismiss" @onclick="() => OnInlineCancelEdit.InvokeAsync()">Annuler</button>
             <button type="button" class="btn-cancel-confirm" @onclick="SaveInlineAsync">Enregistrer</button>
@@ -68,8 +71,9 @@ else
     }
 
     @* PROTOTYPE #85 : menu secondaire (Entraîneur/Admin), même mécanisme que celui d'Entraînement
-       (issue #71) — mais un seul item ici : Match n'a pas d'annulation rapide équivalente
-       (confirmé en #71). Visible seulement si une variante est active — voir issue #85. *@
+       (issue #71). Visible seulement si une variante est active — voir issue #85. Supprimer ne
+       devrait s'appliquer, dans le vrai code, qu'à un Rdv manuel (source=manual) — non distingué
+       ici, question ouverte. *@
     @if (IsCoachOrAdmin && Variant is not null)
     {
         <div class="card-menu">
@@ -82,6 +86,9 @@ else
                 <div class="menu-dropdown">
                     <button type="button" class="menu-item" @onclick="EditViaMenuAsync">
                         <i class="bi bi-pencil-fill"></i> Modifier ce Match
+                    </button>
+                    <button type="button" class="menu-item danger" @onclick="DeleteViaMenuAsync">
+                        <i class="bi bi-trash-fill"></i> Supprimer ce Match
                     </button>
                 </div>
             }
@@ -159,9 +166,6 @@ else
 }
 
 @code {
-    // PROTOTYPE #85 : même adresse fixe que les Matchs à domicile déjà seedés (voir issue #85).
-    private const string FixedLocation = "Complexe sportif, Rue des Sports, 67660 Betschdorf";
-
     [Parameter, EditorRequired]
     public MatchCardViewModel Match { get; set; } = default!;
 
@@ -188,8 +192,12 @@ else
     [Parameter]
     public EventCallback<MatchCardViewModel> OnEditRequested { get; set; }
 
+    // PROTOTYPE #85 : demande de suppression définitive — la page parente affiche la confirmation.
     [Parameter]
-    public EventCallback<(MatchCardViewModel Match, string Opponent, DateTime Date, TimeOnly Time, string Competition)> OnInlineSave { get; set; }
+    public EventCallback<MatchCardViewModel> OnDeleteRequested { get; set; }
+
+    [Parameter]
+    public EventCallback<(MatchCardViewModel Match, string Opponent, DateTime Date, TimeOnly Time, string Competition, string Location)> OnInlineSave { get; set; }
 
     [Parameter]
     public EventCallback OnInlineCancelEdit { get; set; }
@@ -202,6 +210,7 @@ else
     private DateTime _inlineDate;
     private TimeOnly _inlineTime = new(16, 0);
     private string _inlineCompetition = "SM1";
+    private string _inlineLocation = "";
 
     // PROTOTYPE #85.
     protected override void OnParametersSet()
@@ -210,6 +219,7 @@ else
         {
             _inlineOpponent = Match.Opponent ?? "";
             _inlineCompetition = Match.CompetitionLabel is "SM1" or "SM2" ? Match.CompetitionLabel : "SM1";
+            _inlineLocation = Match.Location ?? "";
             var startsAtParis = Match.StartsAt is { } startsAt
                 ? TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone)
                 : DateTime.Today;
@@ -245,9 +255,16 @@ else
         return OnEditRequested.InvokeAsync(Match);
     }
 
+    // PROTOTYPE #85.
+    private Task DeleteViaMenuAsync()
+    {
+        _menuOpen = false;
+        return OnDeleteRequested.InvokeAsync(Match);
+    }
+
     // PROTOTYPE #85 — variante C (inline) uniquement.
     private Task SaveInlineAsync() =>
-        OnInlineSave.InvokeAsync((Match, _inlineOpponent, _inlineDate, _inlineTime, _inlineCompetition));
+        OnInlineSave.InvokeAsync((Match, _inlineOpponent, _inlineDate, _inlineTime, _inlineCompetition, _inlineLocation));
 
     // Affichage toujours en heure de Paris (spec §3.2), indépendamment du fuseau du navigateur.
     // "Date à confirmer" tant que starts_at n'est pas encore fixé (pas encore un Rdv, CONTEXT.md).

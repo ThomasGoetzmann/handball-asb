@@ -57,11 +57,11 @@ else
                 </label>
                 <label>
                     Date
-                    <input type="date" @bind="_formDate" @bind:format="yyyy-MM-dd" />
+                    <input type="date" lang="fr-FR" @bind="_formDate" @bind:format="yyyy-MM-dd" />
                 </label>
                 <label>
                     Heure
-                    <input type="time" @bind="_formTime" />
+                    <input type="time" lang="fr-FR" @bind="_formTime" />
                 </label>
                 <label>
                     Compétition
@@ -70,7 +70,10 @@ else
                         <option value="SM2">SM2</option>
                     </select>
                 </label>
-                <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+                <label>
+                    Lieu
+                    <input type="text" @bind="_formLocation" placeholder="Optionnel. Par défaut : à Betschdorf" />
+                </label>
                 <div class="rdv-inline-form-actions">
                     <button type="button" class="btn-cancel-dismiss" @onclick="() => _creatingInline = false">Annuler</button>
                     <button type="button" class="btn-cancel-confirm" @onclick="CreateAsync">Créer</button>
@@ -92,8 +95,8 @@ else
                         <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
                                    Variant="@CardVariant" InlineEditing="@(match.MatchId == _inlineEditingKey)"
                                    OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
-                                   OnEditRequested="EditRequestedAsync" OnInlineSave="InlineSaveAsync"
-                                   OnInlineCancelEdit="() => _inlineEditingKey = null" />
+                                   OnEditRequested="EditRequestedAsync" OnDeleteRequested="DeleteRequestedAsync"
+                                   OnInlineSave="InlineSaveAsync" OnInlineCancelEdit="() => _inlineEditingKey = null" />
                     }
                 </div>
             }
@@ -107,8 +110,8 @@ else
                         <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
                                    Variant="@CardVariant" InlineEditing="@(match.MatchId == _inlineEditingKey)"
                                    OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
-                                   OnEditRequested="EditRequestedAsync" OnInlineSave="InlineSaveAsync"
-                                   OnInlineCancelEdit="() => _inlineEditingKey = null" />
+                                   OnEditRequested="EditRequestedAsync" OnDeleteRequested="DeleteRequestedAsync"
+                                   OnInlineSave="InlineSaveAsync" OnInlineCancelEdit="() => _inlineEditingKey = null" />
                     }
                 </div>
             }
@@ -128,11 +131,11 @@ else
             </label>
             <label>
                 Date
-                <input type="date" @bind="_formDate" @bind:format="yyyy-MM-dd" />
+                <input type="date" lang="fr-FR" @bind="_formDate" @bind:format="yyyy-MM-dd" />
             </label>
             <label>
                 Heure
-                <input type="time" @bind="_formTime" />
+                <input type="time" lang="fr-FR" @bind="_formTime" />
             </label>
             <label>
                 Compétition
@@ -141,10 +144,31 @@ else
                     <option value="SM2">SM2</option>
                 </select>
             </label>
-            <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+            <label>
+                Lieu
+                <input type="text" @bind="_formLocation" placeholder="Optionnel. Par défaut : à Betschdorf" />
+            </label>
             <div class="rdv-inline-form-actions">
                 <button type="button" class="btn-cancel-dismiss" @onclick="CloseModal">Annuler</button>
                 <button type="button" class="btn-cancel-confirm" @onclick="SaveModalAsync">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+}
+
+@* PROTOTYPE #85 : confirmation de suppression définitive — commune aux 3 variantes — voir #85. *@
+@if (_deleteRequest is not null)
+{
+    <div class="rdv-modal-overlay" @onclick="CancelDelete">
+        <div class="rdv-modal-dialog" @onclick:stopPropagation="true">
+            <h3>Supprimer ce Match ?</h3>
+            <p>
+                Les informations de ce Match (réponses des Joueurs comprises) seront
+                <strong>définitivement perdues</strong>. Cette action est irréversible.
+            </p>
+            <div class="rdv-inline-form-actions">
+                <button type="button" class="btn-cancel-dismiss" @onclick="CancelDelete">Annuler</button>
+                <button type="button" class="btn-delete-confirm" @onclick="ConfirmDeleteAsync">Supprimer définitivement</button>
             </div>
         </div>
     </div>
@@ -184,6 +208,10 @@ else
     private DateTime _formDate = DateTime.Today;
     private TimeOnly _formTime = new(16, 0);
     private string _formCompetition = "SM1";
+    private string _formLocation = "";
+
+    // PROTOTYPE #85 : confirmation de suppression, commune aux 3 variantes — voir issue #85.
+    private MatchCardViewModel? _deleteRequest;
 
     private bool _loading = true;
     private string? _error;
@@ -297,6 +325,7 @@ else
         _formDate = DateTime.Today;
         _formTime = new TimeOnly(16, 0);
         _formCompetition = "SM1";
+        _formLocation = "";
     }
 
     private void CloseModal()
@@ -309,6 +338,7 @@ else
     {
         _formOpponent = match.Opponent ?? "";
         _formCompetition = match.CompetitionLabel is "SM1" or "SM2" ? match.CompetitionLabel : "SM1";
+        _formLocation = match.Location ?? "";
         var startsAtParis = match.StartsAt is { } startsAt
             ? TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone)
             : DateTime.Today;
@@ -319,7 +349,7 @@ else
         {
             case "a":
                 NavigationManager.NavigateTo(
-                    $"/matchs/nouveau?editOpponent={Uri.EscapeDataString(_formOpponent)}&editDate={_formDate:yyyy-MM-dd}&editTime={_formTime:HH:mm}&editCompetition={_formCompetition}");
+                    $"/matchs/nouveau?editOpponent={Uri.EscapeDataString(_formOpponent)}&editDate={_formDate:yyyy-MM-dd}&editTime={_formTime:HH:mm}&editCompetition={_formCompetition}&editLocation={Uri.EscapeDataString(_formLocation)}");
                 break;
             case "b":
                 _editingMatchModal = match;
@@ -337,21 +367,21 @@ else
     {
         if (_editingMatchModal is { } editing)
         {
-            _datedMatches = ReplaceMatch(editing, _formOpponent, _formDate, _formTime, _formCompetition);
+            _datedMatches = ReplaceMatch(editing, _formOpponent, _formDate, _formTime, _formCompetition, _formLocation);
             RemoveFromUndatedIfPresent(editing);
         }
         else
         {
-            _datedMatches = AddMatch(_formOpponent, _formDate, _formTime, _formCompetition);
+            _datedMatches = AddMatch(_formOpponent, _formDate, _formTime, _formCompetition, _formLocation);
         }
 
         CloseModal();
         return Task.CompletedTask;
     }
 
-    private Task InlineSaveAsync((MatchCardViewModel Match, string Opponent, DateTime Date, TimeOnly Time, string Competition) payload)
+    private Task InlineSaveAsync((MatchCardViewModel Match, string Opponent, DateTime Date, TimeOnly Time, string Competition, string Location) payload)
     {
-        _datedMatches = ReplaceMatch(payload.Match, payload.Opponent, payload.Date, payload.Time, payload.Competition);
+        _datedMatches = ReplaceMatch(payload.Match, payload.Opponent, payload.Date, payload.Time, payload.Competition, payload.Location);
         RemoveFromUndatedIfPresent(payload.Match);
         _inlineEditingKey = null;
         return Task.CompletedTask;
@@ -369,12 +399,37 @@ else
 
     private Task CreateAsync()
     {
-        _datedMatches = AddMatch(_formOpponent, _formDate, _formTime, _formCompetition);
+        _datedMatches = AddMatch(_formOpponent, _formDate, _formTime, _formCompetition, _formLocation);
         _creatingInline = false;
         return Task.CompletedTask;
     }
 
-    private List<MatchCardViewModel> AddMatch(string opponent, DateTime date, TimeOnly time, string competition)
+    // PROTOTYPE #85 : suppression définitive — un seul flux, commun aux 3 variantes.
+    private Task DeleteRequestedAsync(MatchCardViewModel match)
+    {
+        _deleteRequest = match;
+        return Task.CompletedTask;
+    }
+
+    private void CancelDelete() => _deleteRequest = null;
+
+    private Task ConfirmDeleteAsync()
+    {
+        if (_deleteRequest is { } toDelete)
+        {
+            _datedMatches = _datedMatches.Where(m => m != toDelete).ToList();
+            _undatedMatches = _undatedMatches.Where(m => m != toDelete).ToList();
+        }
+
+        _deleteRequest = null;
+        return Task.CompletedTask;
+    }
+
+    // Champ Lieu laissé vide => lieu par défaut (salle de Betschdorf) — voir issue #85.
+    private static string ResolveLocation(string location) =>
+        string.IsNullOrWhiteSpace(location) ? FixedLocation : location.Trim();
+
+    private List<MatchCardViewModel> AddMatch(string opponent, DateTime date, TimeOnly time, string competition, string location)
     {
         var startsAt = ResolveStartsAt(date, time);
         var created = new MatchCardViewModel(
@@ -383,7 +438,7 @@ else
             CompetitionLabel: competition,
             Opponent: opponent,
             IsHome: true,
-            Location: FixedLocation,
+            Location: ResolveLocation(location),
             PresentNames: Array.Empty<string>(),
             AbsentNames: Array.Empty<string>(),
             UnknownNames: Array.Empty<string>(),
@@ -391,13 +446,14 @@ else
         return _datedMatches.Append(created).OrderBy(m => m.StartsAt).ToList();
     }
 
-    private List<MatchCardViewModel> ReplaceMatch(MatchCardViewModel edited, string opponent, DateTime date, TimeOnly time, string competition)
+    private List<MatchCardViewModel> ReplaceMatch(MatchCardViewModel edited, string opponent, DateTime date, TimeOnly time, string competition, string location)
     {
         var updated = edited with
         {
             Opponent = opponent,
             StartsAt = ResolveStartsAt(date, time),
             CompetitionLabel = competition,
+            Location = ResolveLocation(location),
         };
         return _datedMatches.Where(m => m != edited).Append(updated).OrderBy(m => m.StartsAt).ToList();
     }

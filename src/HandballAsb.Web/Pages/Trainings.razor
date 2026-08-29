@@ -52,13 +52,18 @@ else
                 <div class="rdv-inline-form-title">Nouvel Entraînement</div>
                 <label>
                     Date
-                    <input type="date" @bind="_formDate" @bind:format="yyyy-MM-dd" />
+                    <input type="date" lang="fr-FR" @bind="_formDate" @bind:format="yyyy-MM-dd" />
                 </label>
                 <label>
                     Heure
-                    <input type="time" @bind="_formTime" />
+                    <input type="time" lang="fr-FR" @bind="_formTime" />
                 </label>
-                <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+                @* Lieu : sans effet réel côté Entraînement (TrainingCardViewModel n'a pas ce champ
+                   aujourd'hui) — présent pour juger l'emplacement/le libellé, voir issue #85. *@
+                <label>
+                    Lieu
+                    <input type="text" @bind="_formLocation" placeholder="Optionnel. Par défaut : à Betschdorf" />
+                </label>
                 <div class="rdv-inline-form-actions">
                     <button type="button" class="btn-cancel-dismiss" @onclick="() => _creatingInline = false">Annuler</button>
                     <button type="button" class="btn-cancel-confirm" @onclick="CreateAsync">Créer</button>
@@ -79,8 +84,8 @@ else
                                   Variant="@CardVariant" InlineEditing="@(occurrence.StartsAt == _inlineEditingKey)"
                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
                                   OnQuickCancel="QuickCancelAsync" OnRestore="RestoreAsync"
-                                  OnEditRequested="EditRequestedAsync" OnInlineSave="InlineSaveAsync"
-                                  OnInlineCancelEdit="() => _inlineEditingKey = null" />
+                                  OnEditRequested="EditRequestedAsync" OnDeleteRequested="DeleteRequestedAsync"
+                                  OnInlineSave="InlineSaveAsync" OnInlineCancelEdit="() => _inlineEditingKey = null" />
                 }
             </div>
         }
@@ -96,16 +101,39 @@ else
             <h3>@(_editingOccurrenceModal is null ? "Nouvel Entraînement" : "Modifier l'Entraînement")</h3>
             <label>
                 Date
-                <input type="date" @bind="_formDate" @bind:format="yyyy-MM-dd" />
+                <input type="date" lang="fr-FR" @bind="_formDate" @bind:format="yyyy-MM-dd" />
             </label>
             <label>
                 Heure
-                <input type="time" @bind="_formTime" />
+                <input type="time" lang="fr-FR" @bind="_formTime" />
             </label>
-            <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+            <label>
+                Lieu
+                <input type="text" @bind="_formLocation" placeholder="Optionnel. Par défaut : à Betschdorf" />
+            </label>
             <div class="rdv-inline-form-actions">
                 <button type="button" class="btn-cancel-dismiss" @onclick="CloseModal">Annuler</button>
                 <button type="button" class="btn-cancel-confirm" @onclick="SaveModalAsync">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+}
+
+@* PROTOTYPE #85 : confirmation de suppression définitive — commune aux 3 variantes (la
+   suppression n'est pas un aspect de mise en page, contrairement à la création/modification) —
+   voir issue #85. *@
+@if (_deleteRequest is not null)
+{
+    <div class="rdv-modal-overlay" @onclick="CancelDelete">
+        <div class="rdv-modal-dialog" @onclick:stopPropagation="true">
+            <h3>Supprimer cet Entraînement ?</h3>
+            <p>
+                Les informations de cet Entraînement (réponses des Joueurs comprises) seront
+                <strong>définitivement perdues</strong>. Cette action est irréversible.
+            </p>
+            <div class="rdv-inline-form-actions">
+                <button type="button" class="btn-cancel-dismiss" @onclick="CancelDelete">Annuler</button>
+                <button type="button" class="btn-delete-confirm" @onclick="ConfirmDeleteAsync">Supprimer définitivement</button>
             </div>
         </div>
     </div>
@@ -124,9 +152,6 @@ else
 }
 
 @code {
-    // PROTOTYPE #85 : même adresse fixe que les Matchs à domicile déjà seedés (voir issue #85).
-    private const string FixedLocation = "Complexe sportif, Rue des Sports, 67660 Betschdorf";
-
     // PROTOTYPE #85 : durée par défaut d'un nouvel Entraînement créé manuellement — arbitraire,
     // le prototype ne tranche pas cette question (voir issue #85).
     private static readonly TimeSpan DefaultTrainingDuration = TimeSpan.FromMinutes(90);
@@ -152,6 +177,10 @@ else
     private bool ShowModal => _creatingModal || _editingOccurrenceModal is not null;
     private DateTime _formDate = DateTime.Today;
     private TimeOnly _formTime = new(18, 0);
+    private string _formLocation = "";
+
+    // PROTOTYPE #85 : confirmation de suppression, commune aux 3 variantes — voir issue #85.
+    private TrainingCardViewModel? _deleteRequest;
 
     private bool _loading = true;
     private string? _error;
@@ -252,6 +281,26 @@ else
         }
     }
 
+    // PROTOTYPE #85 : suppression définitive — un seul flux, commun aux 3 variantes.
+    private Task DeleteRequestedAsync(TrainingCardViewModel occurrence)
+    {
+        _deleteRequest = occurrence;
+        return Task.CompletedTask;
+    }
+
+    private void CancelDelete() => _deleteRequest = null;
+
+    private Task ConfirmDeleteAsync()
+    {
+        if (_deleteRequest is { } toDelete)
+        {
+            _occurrences = _occurrences.Where(o => o != toDelete).ToList();
+        }
+
+        _deleteRequest = null;
+        return Task.CompletedTask;
+    }
+
     // PROTOTYPE #85 — point d'entrée + formulaire de création/modification manuelle.
     // Aucune des 3 variantes n'appelle un vrai service de persistance : la question posée par ce
     // prototype est la présentation, pas le câblage — la liste affichée est mise à jour localement
@@ -260,8 +309,7 @@ else
     private void OpenCreateModal()
     {
         _editingOccurrenceModal = null;
-        _formDate = DateTime.Today;
-        _formTime = new TimeOnly(18, 0);
+        ResetForm();
         _creatingModal = true;
     }
 
@@ -270,9 +318,15 @@ else
         _creatingInline = !_creatingInline;
         if (_creatingInline)
         {
-            _formDate = DateTime.Today;
-            _formTime = new TimeOnly(18, 0);
+            ResetForm();
         }
+    }
+
+    private void ResetForm()
+    {
+        _formDate = DateTime.Today;
+        _formTime = new TimeOnly(18, 0);
+        _formLocation = "";
     }
 
     private void CloseModal()

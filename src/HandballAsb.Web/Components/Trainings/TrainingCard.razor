@@ -11,13 +11,18 @@
         <div class="rdv-inline-form-title">Modifier l'Entraînement</div>
         <label>
             Date
-            <input type="date" @bind="_inlineDate" @bind:format="yyyy-MM-dd" />
+            <input type="date" lang="fr-FR" @bind="_inlineDate" @bind:format="yyyy-MM-dd" />
         </label>
         <label>
             Heure
-            <input type="time" @bind="_inlineTime" />
+            <input type="time" lang="fr-FR" @bind="_inlineTime" />
         </label>
-        <div class="rdv-fixed-location"><i class="bi bi-geo-alt-fill"></i> @FixedLocation (fixe)</div>
+        @* Lieu : sans effet réel côté Entraînement (TrainingCardViewModel n'a pas ce champ
+           aujourd'hui) — présent pour juger l'emplacement/le libellé, voir issue #85. *@
+        <label>
+            Lieu
+            <input type="text" @bind="_inlineLocation" placeholder="Optionnel. Par défaut : à Betschdorf" />
+        </label>
         <div class="rdv-inline-form-actions">
             <button type="button" class="btn-cancel-dismiss" @onclick="() => OnInlineCancelEdit.InvokeAsync()">Annuler</button>
             <button type="button" class="btn-cancel-confirm" @onclick="SaveInlineAsync">Enregistrer</button>
@@ -83,9 +88,10 @@ else
     }
 
     @* Menu secondaire (Entraîneur/Admin), à l'écart du chevron pour éviter les clics accidentels
-       (issue #71). "Modifier" (PROTOTYPE #85, visible seulement si une variante est active) vient
-       s'ajouter à côté de l'annulation ; pensé pour en accueillir d'autres encore — ex. un futur
-       envoi de rappel aux Joueurs. *@
+       (issue #71). "Modifier"/"Supprimer" (PROTOTYPE #85, visibles seulement si une variante est
+       active) s'ajoutent à côté de l'annulation ; pensé pour en accueillir d'autres encore — ex.
+       un futur envoi de rappel aux Joueurs. Supprimer ne devrait s'appliquer, dans le vrai code,
+       qu'à un Rdv manuel (source=manual) — non distingué ici, question ouverte (voir issue #85). *@
     @if (!Occurrence.Cancelled && IsCoachOrAdmin)
     {
         <div class="card-menu">
@@ -100,6 +106,9 @@ else
                     {
                         <button type="button" class="menu-item" @onclick="EditViaMenuAsync">
                             <i class="bi bi-pencil-fill"></i> Modifier cet Entraînement
+                        </button>
+                        <button type="button" class="menu-item danger" @onclick="DeleteViaMenuAsync">
+                            <i class="bi bi-trash-fill"></i> Supprimer cet Entraînement
                         </button>
                     }
                     <button type="button" class="menu-item danger icon-x" disabled="@_sending" @onclick="CancelViaMenuAsync">
@@ -144,9 +153,6 @@ else
 }
 
 @code {
-    // PROTOTYPE #85 : même adresse fixe que les Matchs à domicile déjà seedés (voir issue #85).
-    private const string FixedLocation = "Complexe sportif, Rue des Sports, 67660 Betschdorf";
-
     [Parameter, EditorRequired]
     public TrainingCardViewModel Occurrence { get; set; } = default!;
 
@@ -183,6 +189,11 @@ else
     [Parameter]
     public EventCallback<TrainingCardViewModel> OnEditRequested { get; set; }
 
+    // PROTOTYPE #85 : demande de suppression définitive — la page parente affiche la confirmation
+    // (partagée entre les 3 variantes, la suppression n'est pas un aspect de mise en page).
+    [Parameter]
+    public EventCallback<TrainingCardViewModel> OnDeleteRequested { get; set; }
+
     // PROTOTYPE #85 — variante C (inline) uniquement.
     [Parameter]
     public EventCallback<(TrainingCardViewModel Occurrence, DateTime Date, TimeOnly Time)> OnInlineSave { get; set; }
@@ -196,6 +207,7 @@ else
     private bool _menuOpen;
     private DateTime _inlineDate;
     private TimeOnly _inlineTime = new(18, 0);
+    private string _inlineLocation = "";
 
     // PROTOTYPE #85 : pré-remplissage de l'édition inline (variante C) à partir du Rdv réel dès
     // qu'elle s'ouvre pour cette carte — voir issue #85.
@@ -253,6 +265,13 @@ else
     {
         _menuOpen = false;
         return OnEditRequested.InvokeAsync(Occurrence);
+    }
+
+    // PROTOTYPE #85.
+    private Task DeleteViaMenuAsync()
+    {
+        _menuOpen = false;
+        return OnDeleteRequested.InvokeAsync(Occurrence);
     }
 
     // PROTOTYPE #85 — variante C (inline) uniquement.
