@@ -19,26 +19,31 @@
             <span class="brand-title">ASB Handball</span>
         </a>
         <span class="topline-right">
-            <span class="user-name"><i class="bi bi-person-circle"></i>@_displayName</span>
-            @* Icône ⚙ toujours présente (spec §7.1) : Préférences et Profil pour tout rôle,
-               + Annuler des Entraînements et Gestion d'équipes pour l'Entraîneur/Admin (issue #75,
-               remplace Inviter). Item "Administration" (spec §7.1, is_admin) hors scope de #28, pas encore construit. *@
+            @* Icône+nom cliquable vers /profil (issue #79, remplace l'entrée "Profil" du sous-menu
+               ⚙, même traitement "pill" au survol que .brand-inline, issue #67). *@
+            <a class="user-name" href="/profil" title="Voir mon profil">
+                <i class="bi bi-person-circle"></i>@_displayName
+            </a>
+            @* Icône ⚙ toujours présente (spec §7.1), sous-menu réordonné avec une icône par entrée
+               (issue #79) : Équipe et Annuler des Entraînements pour l'Entraîneur/Admin (issue #75,
+               remplace Inviter), puis Préférences, puis Se déconnecter — dernière entrée, remplace
+               le bouton séparé qui jouxtait l'engrenage. Item "Administration" (spec §7.1, is_admin)
+               hors scope de #28, pas encore construit. *@
             <span class="settings-gear">
                 <button type="button" class="gear-button" @onclick="ToggleSettingsMenu" title="Préférences"><i class="bi bi-gear-fill"></i></button>
                 @if (_settingsMenuOpen)
                 {
                     <div class="settings-menu">
-                        <button type="button" @onclick="() => NavigateToPreferences()">Préférences</button>
-                        <button type="button" @onclick="() => NavigateToProfile()">Profil</button>
                         @if (_isCoachOrAdmin)
                         {
-                            <button type="button" @onclick="() => NavigateToCancellation()">Annuler des Entraînements</button>
-                            <button type="button" @onclick="() => NavigateToMembers()">Gestion d'équipes</button>
+                            <button type="button" @onclick="() => NavigateToMembers()"><i class="bi bi-people"></i>Équipe</button>
+                            <button type="button" @onclick="() => NavigateToCancellation()"><i class="bi bi-calendar-x"></i>Annuler des Entraînements</button>
                         }
+                        <button type="button" @onclick="() => NavigateToPreferences()"><i class="bi bi-sliders"></i>Préférences</button>
+                        <button type="button" @onclick="SignOutAsync"><i class="bi bi-box-arrow-right"></i>Se déconnecter</button>
                     </div>
                 }
             </span>
-            <button type="button" class="signout-button" @onclick="SignOutAsync" title="Se déconnecter"><i class="bi bi-box-arrow-right"></i></button>
         </span>
     </div>
     <div class="header-divider"></div>
@@ -148,12 +153,6 @@
     {
         _settingsMenuOpen = false;
         NavigationManager.NavigateTo("/preferences");
-    }
-
-    private void NavigateToProfile()
-    {
-        _settingsMenuOpen = false;
-        NavigationManager.NavigateTo("/profil");
     }
 
     private void NavigateToCancellation()

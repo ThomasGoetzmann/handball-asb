@@ -18,9 +18,9 @@ public sealed class HeaderNavigationTests(TrainingScreenFixture fixture)
         var page = await fixture.LoginAsync(PlayerEmail);
         try
         {
-            // Navigate to profil first to have a different URL
-            await page.Locator("button.gear-button").ClickAsync();
-            await page.Locator(".settings-menu button:has-text('Profil')").ClickAsync();
+            // Navigate to profil first to have a different URL (issue #79 : le bloc icône+nom
+            // navigue directement, l'entrée "Profil" du sous-menu ⚙ a disparu)
+            await page.Locator(".user-name").ClickAsync();
             await page.WaitForURLAsync("**/profil");
 
             // Act
