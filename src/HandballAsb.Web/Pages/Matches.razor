@@ -93,9 +93,11 @@ else
                     @foreach (var match in _datedMatches)
                     {
                         <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
-                                   Variant="@CardVariant" IsManual="@IsManual(match)" InlineEditing="@(match.MatchId == _inlineEditingKey)"
+                                   Variant="@CardVariant" IsManual="@IsManual(match)" Cancelled="@IsCancelled(match)"
+                                   InlineEditing="@(match.MatchId == _inlineEditingKey)"
                                    OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
                                    OnEditRequested="EditRequestedAsync" OnDeleteRequested="DeleteRequestedAsync"
+                                   OnCancelRequested="CancelRequestedAsync" OnRestoreRequested="RestoreRequestedAsync"
                                    OnInlineSave="InlineSaveAsync" OnInlineCancelEdit="() => _inlineEditingKey = null" />
                     }
                 </div>
@@ -108,9 +110,11 @@ else
                     @foreach (var match in _undatedMatches)
                     {
                         <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
-                                   Variant="@CardVariant" IsManual="@IsManual(match)" InlineEditing="@(match.MatchId == _inlineEditingKey)"
+                                   Variant="@CardVariant" IsManual="@IsManual(match)" Cancelled="@IsCancelled(match)"
+                                   InlineEditing="@(match.MatchId == _inlineEditingKey)"
                                    OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
                                    OnEditRequested="EditRequestedAsync" OnDeleteRequested="DeleteRequestedAsync"
+                                   OnCancelRequested="CancelRequestedAsync" OnRestoreRequested="RestoreRequestedAsync"
                                    OnInlineSave="InlineSaveAsync" OnInlineCancelEdit="() => _inlineEditingKey = null" />
                     }
                 </div>
@@ -220,6 +224,13 @@ else
     private readonly HashSet<Guid> _manualMatchIds = [];
 
     private bool IsManual(MatchCardViewModel match) => _manualMatchIds.Contains(match.MatchId);
+
+    // PROTOTYPE #85 : "Annuler ce Match" — même limite que IsManual : MatchCardViewModel n'a pas
+    // de champ Cancelled aujourd'hui (contrairement à TrainingCardViewModel), donc l'état est suivi
+    // ici plutôt que sur le modèle.
+    private readonly HashSet<Guid> _cancelledMatchIds = [];
+
+    private bool IsCancelled(MatchCardViewModel match) => _cancelledMatchIds.Contains(match.MatchId);
 
     private bool _loading = true;
     private string? _error;
@@ -420,6 +431,20 @@ else
     }
 
     private void CancelDelete() => _deleteRequest = null;
+
+    // PROTOTYPE #85 : annulation/rétablissement d'un Match — pas de confirmation, comme Annuler
+    // cet Entraînement (à ne pas confondre avec Supprimer, irréversible).
+    private Task CancelRequestedAsync(MatchCardViewModel match)
+    {
+        _cancelledMatchIds.Add(match.MatchId);
+        return Task.CompletedTask;
+    }
+
+    private Task RestoreRequestedAsync(MatchCardViewModel match)
+    {
+        _cancelledMatchIds.Remove(match.MatchId);
+        return Task.CompletedTask;
+    }
 
     private Task ConfirmDeleteAsync()
     {

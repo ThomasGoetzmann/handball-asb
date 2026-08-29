@@ -43,8 +43,8 @@
 }
 else
 {
-<div class="card">
-    @if (Match.StartsAt is not null)
+<div class="card @(Cancelled ? "muted" : "")">
+    @if (Match.StartsAt is not null && !Cancelled)
     {
         <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>
     }
@@ -73,8 +73,9 @@ else
     @* PROTOTYPE #85 : menu secondaire (Entraîneur/Admin), même mécanisme que celui d'Entraînement
        (issue #71). Visible seulement si une variante est active. "Supprimer", en rouge, réservé
        à un Match manuel (IsManual, reflète source=manual vs ffhb_scraping) — jamais pour un Match
-       issu du scraping FFHB — voir issue #85. *@
-    @if (IsCoachOrAdmin && Variant is not null)
+       issu du scraping FFHB. "Annuler", en couleur par défaut, disponible pour tout Match (manuel
+       ou non) — mêmes règles que côté Entraînement (voir issue #85). *@
+    @if (!Cancelled && IsCoachOrAdmin && Variant is not null)
     {
         <div class="card-menu">
             <button type="button" class="menu-trigger" @onclick="() => _menuOpen = !_menuOpen" title="Actions">
@@ -93,14 +94,28 @@ else
                             <i class="bi bi-trash-fill"></i> Supprimer ce Match
                         </button>
                     }
+                    @* Annuler n'a de sens que pour un Match déjà daté (CONTEXT.md : pas encore un
+                       Rdv tant que la date n'est pas fixée). *@
+                    @if (Match.StartsAt is not null)
+                    {
+                        <button type="button" class="menu-item icon-x" @onclick="CancelViaMenuAsync">
+                            <i class="bi bi-x-lg"></i> Annuler ce Match
+                        </button>
+                    }
                 </div>
             }
         </div>
     }
 
+    @if (Cancelled)
+    {
+        <div class="cancelled-badge">Annulé</div>
+    }
+
     @* Pas encore un Rdv tant que la date n'est pas fixée : ne sollicite pas de Réponses
-       (CONTEXT.md) — ni breakdown, ni boutons Présent/Absent. *@
-    @if (Match.StartsAt is not null)
+       (CONTEXT.md) — ni breakdown, ni boutons Présent/Absent. Un Match annulé n'affiche plus non
+       plus ces éléments (voir issue #85, même traitement que l'Entraînement annulé). *@
+    @if (Match.StartsAt is not null && !Cancelled)
     {
         @if (_expanded)
         {
@@ -165,6 +180,12 @@ else
             }
         }
     }
+    else if (Cancelled && IsCoachOrAdmin)
+    {
+        <div class="restore-row">
+            <button type="button" class="restore" @onclick="RestoreViaMenuAsync">Rétablir ce Match</button>
+        </div>
+    }
 </div>
 }
 
@@ -188,6 +209,12 @@ else
     [Parameter]
     public bool IsManual { get; set; }
 
+    // PROTOTYPE #85 : "Annuler ce Match" — même traitement que Occurrence.Cancelled côté
+    // Entraînement, mais MatchCardViewModel n'a pas ce champ aujourd'hui : état suivi côté page
+    // parente (limite du prototype, voir issue #85).
+    [Parameter]
+    public bool Cancelled { get; set; }
+
     [Parameter]
     public bool InlineEditing { get; set; }
 
@@ -203,6 +230,14 @@ else
     // PROTOTYPE #85 : demande de suppression définitive — la page parente affiche la confirmation.
     [Parameter]
     public EventCallback<MatchCardViewModel> OnDeleteRequested { get; set; }
+
+    // PROTOTYPE #85 : annulation/rétablissement — même mécanisme que OnQuickCancel/OnRestore côté
+    // Entraînement, mais sans confirmation (comme Annuler cet Entraînement).
+    [Parameter]
+    public EventCallback<MatchCardViewModel> OnCancelRequested { get; set; }
+
+    [Parameter]
+    public EventCallback<MatchCardViewModel> OnRestoreRequested { get; set; }
 
     [Parameter]
     public EventCallback<(MatchCardViewModel Match, string Opponent, DateTime Date, TimeOnly Time, string Competition, string Location)> OnInlineSave { get; set; }
@@ -269,6 +304,15 @@ else
         _menuOpen = false;
         return OnDeleteRequested.InvokeAsync(Match);
     }
+
+    // PROTOTYPE #85.
+    private Task CancelViaMenuAsync()
+    {
+        _menuOpen = false;
+        return OnCancelRequested.InvokeAsync(Match);
+    }
+
+    private Task RestoreViaMenuAsync() => OnRestoreRequested.InvokeAsync(Match);
 
     // PROTOTYPE #85 — variante C (inline) uniquement.
     private Task SaveInlineAsync() =>
