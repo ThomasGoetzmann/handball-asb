@@ -14,7 +14,7 @@ public sealed class GenerateLoginLinkResponse
     public string? Error { get; set; }
 
     /// <summary>
-    /// Distingue un email inconnu de Supabase Auth (l'appelant doit demander une Invitation)
+    /// Distingue un email inconnu de Supabase Auth (l'appelant doit demander la création de son compte)
     /// d'un échec technique de génération — voir supabase/functions/generate-login-link/index.ts.
     /// </summary>
     [JsonPropertyName("unknown_email")]
