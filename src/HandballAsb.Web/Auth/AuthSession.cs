@@ -83,6 +83,24 @@ public sealed class AuthSession : IDisposable
         await RefreshAsync();
     }
 
+    /// <summary>
+    /// Republie l'état courant avec un nouveau nom d'affichage (issue : l'en-tête ne se
+    /// rafraîchissait pas après modification depuis la page Profil, faute d'évènement Gotrue
+    /// pour déclencher <see cref="RefreshAsync"/>). Sans effet si l'utilisateur n'est pas
+    /// authentifié (ne devrait pas arriver : seule <c>Profile.razor</c> l'appelle, après une
+    /// modification qui suppose déjà une session active).
+    /// </summary>
+    public void NotifyDisplayNameChanged(string displayName)
+    {
+        if (Current is not AuthSessionState.Authenticated authenticated)
+        {
+            return;
+        }
+
+        Current = authenticated with { DisplayName = displayName };
+        Changed?.Invoke(Current);
+    }
+
     private async Task RefreshAsync()
     {
         Current = await ResolveStateAsync();
