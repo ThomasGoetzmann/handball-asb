@@ -1,8 +1,10 @@
 @page "/preferences"
 @layout AppLayout
 @inherits AuthenticatedPageBase
+@using HandballAsb.Web.Home
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Theme
+@inject HomeViewPreferenceStore HomeViewPreferenceStore
 @inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
 @inject ThemePreferenceStore ThemePreferenceStore
 
@@ -40,12 +42,24 @@ else
                 </button>
             }
         </div>
+
+        <span class="settings-section-title">Page d'accueil par défaut</span>
+        <div class="preferences-options">
+            @foreach (var homeView in HomeViewOptions)
+            {
+                <button type="button" class="@(_currentHomeView == homeView.Value ? "active" : "")"
+                        @onclick="() => SetHomeView(homeView.Value)">
+                    @(_currentHomeView == homeView.Value ? "✓ " : "")@homeView.Label
+                </button>
+            }
+        </div>
     </div>
 }
 
 @code {
     private MatchDisplayHorizon _currentHorizon;
     private ThemePreference _currentTheme;
+    private HomeViewPreference _currentHomeView;
 
     private static readonly (MatchDisplayHorizon Value, string Label)[] HorizonOptions =
     [
@@ -60,10 +74,17 @@ else
         (ThemePreference.Dark, "Sombre"),
     ];
 
+    private static readonly (HomeViewPreference Value, string Label)[] HomeViewOptions =
+    [
+        (HomeViewPreference.Trainings, "Entraînement"),
+        (HomeViewPreference.Matches, "Match"),
+    ];
+
     protected override void OnInitialized()
     {
         _currentHorizon = MatchHorizonPreferenceStore.Load();
         _currentTheme = ThemePreferenceStore.Load();
+        _currentHomeView = HomeViewPreferenceStore.Load();
     }
 
     private void SetHorizon(MatchDisplayHorizon horizon)
@@ -77,5 +98,11 @@ else
         _currentTheme = theme;
         ThemePreferenceStore.Save(theme);
         ThemePreferenceStore.ApplyToDocument(theme);
+    }
+
+    private void SetHomeView(HomeViewPreference homeView)
+    {
+        _currentHomeView = homeView;
+        HomeViewPreferenceStore.Save(homeView);
     }
 }
