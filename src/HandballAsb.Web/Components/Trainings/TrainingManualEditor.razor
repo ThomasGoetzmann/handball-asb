@@ -4,12 +4,13 @@
 @* Modale de création/modification d'un Entraînement manuel (issue #27) — remplace la page dédiée
    d'origine (retour utilisateur : la fenêtre doit rester au-dessus de la liste, pas une navigation
    à part). @onclick:stopPropagation évite qu'un clic dans le panneau ne remonte au fond et ferme
-   la modale. *@
+   la modale. "Modifier" est disponible pour toute occurrence, même encore virtuelle (issue #85) —
+   voir EditingOccurrence ci-dessous. *@
 <div class="modal-backdrop" @onclick="Close">
     <div class="modal-panel" @onclick:stopPropagation="true">
         <div class="panel-header">
             <span></span>
-            <b>@(EditingId is null ? "Créer un Entraînement" : "Modifier l'Entraînement")</b>
+            <b>@(EditingOccurrence is null ? "Créer un Entraînement" : "Modifier l'Entraînement")</b>
             <button type="button" class="back" @onclick="Close">✕</button>
         </div>
 
@@ -21,19 +22,19 @@
 
             <label>
                 Date
-                <input type="date" class="date" @bind="_date" @bind:format="yyyy-MM-dd" />
+                <input type="date" class="date" lang="fr-FR" @bind="_date" @bind:format="yyyy-MM-dd" />
             </label>
             <label>
                 Heure de début
-                <input type="time" class="start-time" @bind="_startTime" @bind:after="OnStartTimeChanged" />
+                <input type="time" class="start-time" lang="fr-FR" @bind="_startTime" @bind:after="OnStartTimeChanged" />
             </label>
             <label>
                 Heure de fin
-                <input type="time" class="end-time" @bind="_endTime" />
+                <input type="time" class="end-time" lang="fr-FR" @bind="_endTime" />
             </label>
 
             <button type="button" class="submit" disabled="@_sending" @onclick="SubmitAsync">
-                @(EditingId is null ? "Créer l'Entraînement" : "Enregistrer les modifications")
+                @(EditingOccurrence is null ? "Créer l'Entraînement" : "Enregistrer les modifications")
             </button>
         </div>
     </div>
@@ -43,10 +44,10 @@
     [Parameter, EditorRequired]
     public Guid TeamId { get; set; }
 
-    // Rempli en mode modification (menu secondaire de la carte, réservé aux Entraînements
-    // manuels) — absent en création.
+    // Rempli en mode modification (menu secondaire de la carte, "Modifier" toujours visible —
+    // issue #85, y compris sur une occurrence encore virtuelle) — absent en création.
     [Parameter]
-    public Guid? EditingId { get; set; }
+    public TrainingCardViewModel? EditingOccurrence { get; set; }
 
     [Parameter]
     public EventCallback OnClose { get; set; }
@@ -54,6 +55,9 @@
     [Parameter]
     public EventCallback OnSaved { get; set; }
 
+    // Id de la ligne `training` à mettre à jour — nul si EditingOccurrence est nul (création pure)
+    // ou encore virtuelle (l'enregistrement matérialise alors un nouvel Entraînement manuel).
+    private Guid? _targetTrainingId;
     private bool _sending;
     private string? _error;
     private DateTime _date = DateTime.Today;
@@ -62,20 +66,36 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (EditingId is not { } trainingId)
+        if (EditingOccurrence is null)
         {
             return;
         }
 
-        var training = await TrainingService.LoadTrainingAsync(trainingId);
-        if (training is null || training.Source != "manual")
+        DateTime startsAtUtc;
+        DateTime endsAtUtc;
+        if (EditingOccurrence.TrainingId is { } trainingId)
         {
-            _error = "Cet Entraînement n'est pas modifiable ici.";
-            return;
+            var training = await TrainingService.LoadTrainingAsync(trainingId);
+            if (training is null)
+            {
+                _error = "Cet Entraînement n'existe plus.";
+                return;
+            }
+
+            _targetTrainingId = trainingId;
+            startsAtUtc = training.StartsAt;
+            endsAtUtc = training.EndsAt;
+        }
+        else
+        {
+            // Occurrence encore virtuelle : rien à charger, préremplissage direct depuis
+            // l'occurrence affichée — SubmitAsync matérialisera l'Entraînement manuel correspondant.
+            startsAtUtc = EditingOccurrence.StartsAt;
+            endsAtUtc = EditingOccurrence.EndsAt;
         }
 
-        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(training.StartsAt, TrainingService.ParisTimeZone);
-        var endsAtParis = TimeZoneInfo.ConvertTimeFromUtc(training.EndsAt, TrainingService.ParisTimeZone);
+        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAtUtc, TrainingService.ParisTimeZone);
+        var endsAtParis = TimeZoneInfo.ConvertTimeFromUtc(endsAtUtc, TrainingService.ParisTimeZone);
         _date = startsAtParis.Date;
         _startTime = TimeOnly.FromDateTime(startsAtParis);
         _endTime = TimeOnly.FromDateTime(endsAtParis);
@@ -93,7 +113,7 @@
         {
             var startsAt = ParisToUtc(_date + _startTime.ToTimeSpan());
             var endsAt = ParisToUtc(_date + _endTime.ToTimeSpan());
-            if (EditingId is { } trainingId)
+            if (_targetTrainingId is { } trainingId)
             {
                 await TrainingService.UpdateManualAsync(trainingId, startsAt, endsAt);
             }
@@ -110,7 +130,7 @@
         }
         catch (Exception)
         {
-            _error = EditingId is null ? "Impossible de créer l'Entraînement." : "Impossible de modifier l'Entraînement.";
+            _error = EditingOccurrence is null ? "Impossible de créer l'Entraînement." : "Impossible de modifier l'Entraînement.";
         }
         finally
         {

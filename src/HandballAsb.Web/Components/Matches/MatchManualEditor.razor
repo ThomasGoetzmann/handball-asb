@@ -4,7 +4,8 @@
 @inject MatchService MatchService
 
 @* Modale de création/modification d'un Match manuel (issue #27) — même remplacement de page
-   dédiée que TrainingManualEditor, voir son commentaire. *@
+   dédiée que TrainingManualEditor, voir son commentaire. "Modifier" est disponible pour tout
+   Match, manuel ou scrapé (issue #85) : voir MatchService.ApplyManualUpdate. *@
 <div class="modal-backdrop" @onclick="Close">
     <div class="modal-panel" @onclick:stopPropagation="true">
         <div class="panel-header">
@@ -47,16 +48,16 @@
             {
                 <label>
                     Date
-                    <input type="date" class="date" @bind="_date" @bind:format="yyyy-MM-dd" />
+                    <input type="date" class="date" lang="fr-FR" @bind="_date" @bind:format="yyyy-MM-dd" />
                 </label>
                 <label>
                     Heure
-                    <input type="time" class="time" @bind="_time" />
+                    <input type="time" class="time" lang="fr-FR" @bind="_time" />
                 </label>
             }
             <label>
-                Lieu (facultatif)
-                <input type="text" class="location" @bind="_location" />
+                Lieu
+                <input type="text" class="location" placeholder="Optionnel. Par défaut : à Betschdorf" @bind="_location" />
             </label>
 
             <button type="button" class="submit" disabled="@_sending" @onclick="SubmitAsync">
@@ -70,8 +71,8 @@
     [Parameter, EditorRequired]
     public Guid TeamId { get; set; }
 
-    // Rempli en mode modification (menu secondaire de la carte, réservé aux Matchs manuels) —
-    // absent en création.
+    // Rempli en mode modification (menu secondaire de la carte, "Modifier" toujours visible —
+    // issue #85) — absent en création.
     [Parameter]
     public Guid? EditingId { get; set; }
 
@@ -92,6 +93,7 @@
     private bool _undated;
     private DateTime _date = DateTime.Today;
     private TimeOnly _time = new(20, 0);
+    // Vide = lieu par défaut (salle de Betschdorf), voir MatchService.NormalizeLocation (#85).
     private string? _location;
 
     protected override async Task OnInitializedAsync()
@@ -105,9 +107,9 @@
         }
 
         var match = await MatchService.LoadMatchAsync(matchId);
-        if (match is null || match.Source != "manual")
+        if (match is null)
         {
-            _error = "Ce Match n'est pas modifiable ici.";
+            _error = "Ce Match n'existe plus.";
             return;
         }
 
@@ -134,7 +136,7 @@
             var startsAt = _undated ? (DateTime?)null : ParisToUtc(_date + _time.ToTimeSpan());
             if (EditingId is { } matchId)
             {
-                await MatchService.UpdateManualAsync(matchId, _opponent, isHome, startsAt, _location);
+                await MatchService.UpdateManualAsync(matchId, _competitionId, _opponent, isHome, startsAt, _location);
             }
             else
             {

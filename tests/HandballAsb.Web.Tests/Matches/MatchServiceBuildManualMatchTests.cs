@@ -42,6 +42,21 @@ public class MatchServiceBuildManualMatchTests
     }
 
     [Fact]
+    public void LieuVideApresTrimRetombeSurLaSalleDeBetschdorf()
+    {
+        // Arrange : lieu laissé vide (issue #85) — "Optionnel. Par défaut : à Betschdorf" dans le
+        // formulaire, même adresse que les Matchs à domicile seedés.
+        var teamId = Guid.NewGuid();
+        var competitionId = Guid.NewGuid();
+
+        // Act
+        var match = MatchService.BuildManualMatch(teamId, competitionId, "HBC Rhenan", true, null, "   ");
+
+        // Assert
+        Assert.Equal("Complexe sportif, Rue des Sports, 67660 Betschdorf", match.Location);
+    }
+
+    [Fact]
     public void DateNonEncoreFixeeEstAcceptee()
     {
         // Arrange
