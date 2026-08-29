@@ -58,8 +58,8 @@
     }
 
     @* Menu secondaire (Entraîneur/Admin), à l'écart du chevron pour éviter les clics accidentels
-       (issue #71). Un seul item pour l'instant, mais pensé pour en accueillir d'autres — ex. un
-       futur envoi de rappel aux Joueurs. *@
+       (issue #71). "Modifier" réservé aux Entraînements manuels (issue #27) — un Entraînement
+       auto-généré se corrige via l'Annulation, pas ici. *@
     @if (!Occurrence.Cancelled && IsCoachOrAdmin)
     {
         <div class="card-menu">
@@ -68,12 +68,37 @@
             </button>
             @if (_menuOpen)
             {
-                <div class="menu-backdrop" @onclick="() => _menuOpen = false"></div>
-                <div class="menu-dropdown">
-                    <button type="button" class="menu-item danger icon-x" disabled="@_sending" @onclick="CancelViaMenuAsync">
-                        <i class="bi bi-x-lg"></i> Annuler cet Entraînement
-                    </button>
-                </div>
+                <div class="menu-backdrop" @onclick="CloseMenu"></div>
+                @if (_confirmingDelete && Occurrence.TrainingId is { } confirmTrainingId)
+                {
+                    <div class="menu-dropdown menu-confirm">
+                        <p>Supprimer définitivement cet Entraînement ?</p>
+                        <div class="menu-confirm-actions">
+                            <button type="button" disabled="@_sending" @onclick="() => DeleteAsync(confirmTrainingId)">Confirmer</button>
+                            <button type="button" @onclick="() => _confirmingDelete = false">Annuler</button>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="menu-dropdown">
+                        @if (Occurrence.Source == "manual" && Occurrence.TrainingId is { } editTrainingId)
+                        {
+                            <button type="button" class="menu-item" @onclick="() => EditAsync(editTrainingId)">
+                                <i class="bi bi-pencil"></i> Modifier cet Entraînement
+                            </button>
+                        }
+                        <button type="button" class="menu-item icon-x" disabled="@_sending" @onclick="CancelViaMenuAsync">
+                            <i class="bi bi-x-lg"></i> Annuler cet Entraînement
+                        </button>
+                        @if (Occurrence.Source == "manual")
+                        {
+                            <button type="button" class="menu-item danger" @onclick="() => _confirmingDelete = true">
+                                <i class="bi bi-trash"></i> Supprimer cet Entraînement
+                            </button>
+                        }
+                    </div>
+                }
             }
         </div>
     }
@@ -132,10 +157,17 @@
     [Parameter]
     public EventCallback<Guid> OnRestore { get; set; }
 
+    [Parameter]
+    public EventCallback<Guid> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnDelete { get; set; }
+
     private bool _expanded;
     private bool _editing;
     private bool _sending;
     private bool _menuOpen;
+    private bool _confirmingDelete;
 
     private void ToggleExpanded() => _expanded = !_expanded;
 
@@ -174,6 +206,33 @@
     {
         _menuOpen = false;
         await QuickCancelAsync();
+    }
+
+    private async Task EditAsync(Guid trainingId)
+    {
+        _menuOpen = false;
+        await OnEdit.InvokeAsync(trainingId);
+    }
+
+    private void CloseMenu()
+    {
+        _menuOpen = false;
+        _confirmingDelete = false;
+    }
+
+    private async Task DeleteAsync(Guid trainingId)
+    {
+        _menuOpen = false;
+        _confirmingDelete = false;
+        _sending = true;
+        try
+        {
+            await OnDelete.InvokeAsync(trainingId);
+        }
+        finally
+        {
+            _sending = false;
+        }
     }
 
     private async Task RestoreAsync(Guid trainingId)

@@ -25,10 +25,12 @@
                 <i class="bi bi-person-circle"></i>@_displayName
             </a>
             @* Icône ⚙ toujours présente (spec §7.1), sous-menu réordonné avec une icône par entrée
-               (issue #79) : Équipe et Annuler des Entraînements pour l'Entraîneur/Admin (issue #75,
-               remplace Inviter), puis Préférences, puis Se déconnecter — dernière entrée, remplace
-               le bouton séparé qui jouxtait l'engrenage. Item "Administration" (spec §7.1, is_admin)
-               hors scope de #28, pas encore construit. *@
+               (issue #79) : Équipe et Annuler des Entraînements pour l'Entraîneur/Admin (issue
+               #75, remplace Inviter), puis Préférences, puis Se déconnecter — dernière entrée,
+               remplace le bouton séparé qui jouxtait l'engrenage. "Créer un Entraînement/Match"
+               (#27) vit désormais en bouton inline sur chaque écran de liste, pas ici (retour
+               utilisateur post-livraison — voir Trainings.razor/Matches.razor). Item
+               "Administration" (spec §7.1, is_admin) hors scope de #28, pas encore construit. *@
             <span class="settings-gear">
                 <button type="button" class="gear-button" @onclick="ToggleSettingsMenu" title="Préférences"><i class="bi bi-gear-fill"></i></button>
                 @if (_settingsMenuOpen)

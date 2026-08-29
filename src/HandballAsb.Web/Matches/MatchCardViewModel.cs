@@ -7,6 +7,8 @@ namespace HandballAsb.Web.Matches;
 /// StartsAt nul = pas encore fixé, pas encore un Rdv (CONTEXT.md) — affiché à part par MatchesTab.
 /// Pas un modèle Postgrest : construit par <see cref="MatchService"/> à partir de plusieurs tables.
 /// </summary>
+// Source pilote l'affichage de "Modifier" (issue #27, réservé aux Matchs manuels — un Match scrapé
+// se corrige via le re-scrape, pas ici).
 public sealed record MatchCardViewModel(
     Guid MatchId,
     DateTime? StartsAt,
@@ -14,6 +16,8 @@ public sealed record MatchCardViewModel(
     string? Opponent,
     bool? IsHome,
     string? Location,
+    string Source,
+    bool Cancelled,
     IReadOnlyList<string> PresentNames,
     IReadOnlyList<string> AbsentNames,
     IReadOnlyList<string> UnknownNames,

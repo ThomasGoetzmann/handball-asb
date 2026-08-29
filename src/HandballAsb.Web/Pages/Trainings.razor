@@ -26,6 +26,15 @@ else
             <p class="error">@_actionError</p>
         }
 
+        @* Bouton en haut de liste (Entraîneur/Admin, issue #27) — remplace l'entrée du menu ⚙,
+           retour utilisateur : plus visible et à portée directe sur l'écran concerné. *@
+        @if (_isCoachOrAdmin)
+        {
+            <div class="list-actions">
+                <button type="button" @onclick="OpenCreate">+ Créer un Entraînement</button>
+            </div>
+        }
+
         @if (_occurrences.Count == 0)
         {
             <p class="empty">Aucun Entraînement à venir.</p>
@@ -37,10 +46,15 @@ else
                 {
                     <TrainingCard @key="occurrence.StartsAt" Occurrence="occurrence" IsCoachOrAdmin="_isCoachOrAdmin" IsPlayer="_isPlayer"
                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
-                                  OnQuickCancel="QuickCancelAsync" OnRestore="RestoreAsync" />
+                                  OnQuickCancel="QuickCancelAsync" OnRestore="RestoreAsync" OnEdit="OpenEdit" OnDelete="DeleteAsync" />
                 }
             </div>
         }
+    }
+
+    @if (_showEditor && _teamId is { } editorTeamId)
+    {
+        <TrainingManualEditor TeamId="editorTeamId" EditingId="_editingTrainingId" OnClose="CloseEditor" OnSaved="SaveEditorAsync" />
     }
 }
 
@@ -53,6 +67,8 @@ else
     private Guid? _userId;
     private bool _isCoachOrAdmin;
     private bool _isPlayer;
+    private bool _showEditor;
+    private Guid? _editingTrainingId;
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
@@ -156,5 +172,39 @@ else
         {
             _actionError = "Impossible de rétablir cet Entraînement.";
         }
+    }
+
+    private async Task DeleteAsync(Guid trainingId)
+    {
+        _actionError = null;
+        try
+        {
+            await TrainingService.DeleteManualAsync(trainingId);
+            await ReloadAsync();
+        }
+        catch (Exception)
+        {
+            _actionError = "Impossible de supprimer cet Entraînement.";
+        }
+    }
+
+    private void OpenCreate()
+    {
+        _editingTrainingId = null;
+        _showEditor = true;
+    }
+
+    private void OpenEdit(Guid trainingId)
+    {
+        _editingTrainingId = trainingId;
+        _showEditor = true;
+    }
+
+    private void CloseEditor() => _showEditor = false;
+
+    private async Task SaveEditorAsync()
+    {
+        _showEditor = false;
+        await ReloadAsync();
     }
 }
