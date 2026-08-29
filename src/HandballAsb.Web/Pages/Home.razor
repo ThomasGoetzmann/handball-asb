@@ -1,7 +1,9 @@
 @page "/"
 @layout LoginLayout
 @using HandballAsb.Web.Auth
+@using HandballAsb.Web.Home
 @inject AuthSession AuthSession
+@inject HomeViewPreferenceStore HomeViewPreferenceStore
 @inject NavigationManager NavigationManager
 @implements IDisposable
 
@@ -25,7 +27,8 @@
     {
         if (state is AuthSessionState.Authenticated)
         {
-            NavigationManager.NavigateTo("/entrainements", replace: true);
+            var homeView = HomeViewPreferenceStore.Load();
+            NavigationManager.NavigateTo(homeView == HomeViewPreference.Matches ? "/matchs" : "/entrainements", replace: true);
         }
         else if (state is AuthSessionState.Anonymous)
         {
