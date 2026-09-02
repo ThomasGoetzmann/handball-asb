@@ -4,6 +4,7 @@
 .claude/skills/
 .agents/skills/
 .env
+.tmp/
 
 # .NET
 bin/

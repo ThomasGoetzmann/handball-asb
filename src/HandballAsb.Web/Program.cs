@@ -4,6 +4,7 @@ using HandballAsb.Web.Home;
 using HandballAsb.Web.Matches;
 using HandballAsb.Web.Members;
 using HandballAsb.Web.Profile;
+using HandballAsb.Web.PushNotifications;
 using HandballAsb.Web.Theme;
 using HandballAsb.Web.Trainings;
 using Microsoft.AspNetCore.Components.Web;
@@ -47,6 +48,13 @@ builder.Services.AddScoped<MembersService>();
 builder.Services.AddScoped<CreateUserClient>();
 builder.Services.AddScoped<SetUserBlockedClient>();
 builder.Services.AddScoped<ProfileService>();
+builder.Services.AddScoped<PushInterop>();
+builder.Services.AddScoped(sp =>
+{
+    var vapidPublicKey = builder.Configuration["Push:VapidPublicKey"]
+        ?? throw new InvalidOperationException("Configuration manquante : Push:VapidPublicKey (wwwroot/appsettings.json).");
+    return new PushSubscriptionService(sp.GetRequiredService<Client>(), sp.GetRequiredService<PushInterop>(), vapidPublicKey);
+});
 builder.Services.AddScoped(sp =>
 {
     // IJSInProcessRuntime : synchrone, Blazor WebAssembly uniquement — voir MatchHorizonPreferenceStore.

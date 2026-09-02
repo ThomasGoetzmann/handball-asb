@@ -1,0 +1,76 @@
+using HandballAsb.Web.Models;
+using Supabase.Postgrest;
+
+namespace HandballAsb.Web.PushNotifications;
+
+/// <summary>
+/// Opt-in Joueur aux notifications push (issue #101) : abonnement du navigateur au Web Push
+/// standard, stocké côté serveur.
+/// </summary>
+public sealed class PushSubscriptionService
+{
+    private readonly Supabase.Client _client;
+    private readonly PushInterop _pushInterop;
+    private readonly string _vapidPublicKey;
+
+    public PushSubscriptionService(Supabase.Client client, PushInterop pushInterop, string vapidPublicKey)
+    {
+        _client = client;
+        _pushInterop = pushInterop;
+        _vapidPublicKey = vapidPublicKey;
+    }
+
+    /// <summary>Disponibilité de l'action "Activer les notifications" pour le navigateur courant.</summary>
+    public async Task<PushAvailability> GetAvailabilityAsync()
+    {
+        var capabilities = await _pushInterop.GetCapabilitiesAsync();
+        return EvaluateAvailability(
+            capabilities.HasServiceWorker, capabilities.HasPushManager, capabilities.NotificationPermission);
+    }
+
+    /// <summary>Un abonnement existe déjà pour ce navigateur/appareil (bouton déjà activé).</summary>
+    public async Task<bool> IsSubscribedAsync() => await _pushInterop.GetExistingSubscriptionAsync() is not null;
+
+    /// <summary>
+    /// Demande la permission navigateur, souscrit au Web Push et stocke l'abonnement (issue #101).
+    /// Retourne <see langword="false"/> si la permission est refusée — sans lever d'exception,
+    /// c'est un refus normal de l'Utilisateur, pas une erreur.
+    /// </summary>
+    public async Task<bool> EnableAsync(Guid userId)
+    {
+        var subscription = await _pushInterop.SubscribeAsync(_vapidPublicKey);
+        if (subscription is null)
+        {
+            return false;
+        }
+
+        var row = new PushSubscriptionRow
+        {
+            UserId = userId,
+            Endpoint = subscription.Endpoint,
+            P256dh = subscription.P256dh,
+            Auth = subscription.Auth,
+        };
+
+        // on conflict (endpoint) : un abonnement déjà existant pour ce navigateur/appareil
+        // est mis à jour, pas dupliqué (spec issue #101).
+        await _client.From<PushSubscriptionRow>().Upsert(row, new QueryOptions { OnConflict = "endpoint" });
+        return true;
+    }
+
+    /// <summary>
+    /// Décide si l'action "Activer les notifications" doit être proposée, à partir des capacités
+    /// du navigateur (issue #101 : ne pas bloquer le flux si l'API n'est pas disponible, ex. Safari
+    /// iOS hors PWA installée — cf. issue #87). Pure — testée directement en unitaire.
+    /// </summary>
+    internal static PushAvailability EvaluateAvailability(
+        bool hasServiceWorker, bool hasPushManager, string notificationPermission)
+    {
+        if (!hasServiceWorker || !hasPushManager)
+        {
+            return PushAvailability.Unsupported;
+        }
+
+        return notificationPermission == "denied" ? PushAvailability.PermissionDenied : PushAvailability.Available;
+    }
+}
