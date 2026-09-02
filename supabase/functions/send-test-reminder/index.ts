@@ -45,9 +45,10 @@ const TIME_FORMATTER = new Intl.DateTimeFormat("fr-FR", {
 });
 
 function buildReminderMessage(startsAt: Date) {
+  const time = TIME_FORMATTER.format(startsAt).replace(":", "h");
   return {
-    title: `Entraînement ${WEEKDAY_FORMATTER.format(startsAt)} ${TIME_FORMATTER.format(startsAt)}`,
-    body: "Présent ?",
+    title: "Entraînement",
+    body: `Présent ${WEEKDAY_FORMATTER.format(startsAt)} ${time} ?`,
     url: "/entrainements",
   };
 }

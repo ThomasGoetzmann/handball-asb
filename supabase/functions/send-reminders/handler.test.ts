@@ -234,10 +234,10 @@ Deno.test("isReminderWindowReached refuse plus de 2h avant le Rdv", () => {
   assertEquals(isReminderWindowReached(tooEarly, startsAt), false);
 });
 
-Deno.test("buildReminderMessage garde le format Entraînement existant", () => {
+Deno.test("buildReminderMessage : titre statique, jour/heure dans le corps", () => {
   const startsAt = new Date("2026-09-04T18:00:00.000Z"); // vendredi 20h Europe/Paris
   const message = buildReminderMessage(startsAt);
-  assertEquals(message, { title: "Entraînement vendredi 20:00", body: "Présent ?", url: "/entrainements" });
+  assertEquals(message, { title: "Entraînement", body: "Présent vendredi 20h00 ?", url: "/entrainements" });
 });
 
 Deno.test("createHandler retourne 200 avec notifiedCount:0 en dehors des heures d'envoi", async () => {

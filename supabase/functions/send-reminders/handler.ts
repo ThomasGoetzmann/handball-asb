@@ -114,12 +114,15 @@ const TIME_FORMATTER = new Intl.DateTimeFormat("fr-FR", {
   minute: "2-digit",
 });
 
-// Contenu du message (spec issue #102) : jour/heure interpolés depuis le Rdv réel. Le lien
-// pointe sur l'écran des Entraînements (/entrainements) — pas de route par id (cf. Trainings.razor).
+// Contenu du message (spec issue #102, affiné ensuite) : titre statique, jour/heure dans le
+// corps. Heure au format "20h00" (même convention que le Match, cf. buildMatchReminderMessage).
+// Le lien pointe sur l'écran des Entraînements (/entrainements) — pas de route par id (cf.
+// Trainings.razor).
 export function buildReminderMessage(startsAt: Date): ReminderMessage {
+  const time = TIME_FORMATTER.format(startsAt).replace(":", "h");
   return {
-    title: `Entraînement ${WEEKDAY_FORMATTER.format(startsAt)} ${TIME_FORMATTER.format(startsAt)}`,
-    body: "Présent ?",
+    title: "Entraînement",
+    body: `Présent ${WEEKDAY_FORMATTER.format(startsAt)} ${time} ?`,
     url: "/entrainements",
   };
 }
