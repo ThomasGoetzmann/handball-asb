@@ -52,10 +52,20 @@ public sealed class PushSubscriptionService
             Auth = subscription.Auth,
         };
 
-        // on conflict (endpoint) : un abonnement déjà existant pour ce navigateur/appareil
-        // est mis à jour, pas dupliqué (spec issue #101).
-        await _client.From<PushSubscriptionRow>().Upsert(row, new QueryOptions { OnConflict = "endpoint" });
-        return true;
+        try
+        {
+            // on conflict (endpoint) : un abonnement déjà existant pour ce navigateur/appareil
+            // est mis à jour, pas dupliqué (spec issue #101).
+            await _client.From<PushSubscriptionRow>().Upsert(row, new QueryOptions { OnConflict = "endpoint" });
+            return true;
+        }
+        catch (Exception ex)
+        {
+            // Laisser l'exception remonter mais avec plus de contexte pour debugger
+            throw new InvalidOperationException(
+                $"Erreur lors de l'Upsert de la subscription push (endpoint: {subscription.Endpoint?.Substring(0, Math.Min(50, subscription.Endpoint?.Length ?? 0))}...): {ex.Message}",
+                ex);
+        }
     }
 
     /// <summary>

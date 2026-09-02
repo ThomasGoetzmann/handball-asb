@@ -9,6 +9,7 @@
 @inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
 @inject ThemePreferenceStore ThemePreferenceStore
 @inject PushSubscriptionService PushSubscriptionService
+@inject ILogger<Preferences> Logger
 
 @if (Authenticated is null)
 {
@@ -70,6 +71,12 @@ else
                         Activer les notifications
                     </button>
                 }
+                @if (!string.IsNullOrEmpty(_pushError))
+                {
+                    <div style="color: #d32f2f; margin-top: 0.5rem; font-size: 0.9rem;">
+                        ⚠️ @_pushError
+                    </div>
+                }
             </div>
         }
     </div>
@@ -82,6 +89,7 @@ else
     private PushAvailability _pushAvailability;
     private bool _pushSubscribed;
     private bool _enablingPush;
+    private string? _pushError;
 
     private static readonly (MatchDisplayHorizon Value, string Label)[] HorizonOptions =
     [
@@ -125,10 +133,20 @@ else
             return;
         }
 
+        _pushError = null;
         _enablingPush = true;
         try
         {
             _pushSubscribed = await PushSubscriptionService.EnableAsync(authenticated.UserId);
+            if (!_pushSubscribed)
+            {
+                _pushError = "Permission refusée. Vérifie tes paramètres de notification.";
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erreur lors de l'activation des notifications");
+            _pushError = "Erreur lors de l'activation des notifications. Réessaie.";
         }
         finally
         {
