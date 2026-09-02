@@ -11,7 +11,7 @@ namespace HandballAsb.Web.Models;
 public class TrainingRow : BaseModel
 {
     [PrimaryKey("id", false)]
-    public Guid? Id { get; set; }
+    public Guid Id { get; set; }
 
     [Column("team_id")]
     public Guid TeamId { get; set; }
