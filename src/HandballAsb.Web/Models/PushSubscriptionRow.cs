@@ -10,7 +10,7 @@ namespace HandballAsb.Web.Models;
 public class PushSubscriptionRow : BaseModel
 {
     [PrimaryKey("id", true)]
-    public Guid Id { get; set; }
+    public Guid? Id { get; set; }
 
     [Column("user_id")]
     public Guid UserId { get; set; }
