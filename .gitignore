@@ -5,6 +5,7 @@
 .agents/skills/
 .env
 .tmp/
+supabase/.temp/
 
 # .NET
 bin/
