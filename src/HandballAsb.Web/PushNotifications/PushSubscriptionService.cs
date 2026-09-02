@@ -44,7 +44,7 @@ public sealed class PushSubscriptionService
             return false;
         }
 
-        var row = new PushSubscriptionRow
+        var insert = new PushSubscriptionInsert
         {
             UserId = userId,
             Endpoint = subscription.Endpoint,
@@ -56,7 +56,9 @@ public sealed class PushSubscriptionService
         {
             // on conflict (endpoint) : un abonnement déjà existant pour ce navigateur/appareil
             // est mis à jour, pas dupliqué (spec issue #101).
-            await _client.From<PushSubscriptionRow>().Upsert(row, new QueryOptions { OnConflict = "endpoint" });
+            // Utiliser PushSubscriptionInsert au lieu de PushSubscriptionRow pour ne pas envoyer
+            // l'id au serveur — cela laisse PostgreSQL générer l'UUID via gen_random_uuid().
+            await _client.From<PushSubscriptionInsert>().Upsert(insert, new QueryOptions { OnConflict = "endpoint" });
             return true;
         }
         catch (Exception ex)
