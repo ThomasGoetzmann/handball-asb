@@ -19,13 +19,13 @@ public sealed class ThemePreferenceStore
     }
 
     /// <summary>
-    /// Clair par défaut tant qu'aucun choix n'a encore été enregistré — pas de suivi de la
-    /// préférence système (v1, cf. issue #45 : pas tranché comme un enjeu de conception).
+    /// Auto par défaut tant qu'aucun choix n'a encore été enregistré (suit la préférence système,
+    /// issue #109 ; revient sur l'écart explicite de la v1, issue #45).
     /// </summary>
     public ThemePreference Load()
     {
         var raw = _jsRuntime.Invoke<string?>("localStorage.getItem", StorageKey);
-        return Enum.TryParse<ThemePreference>(raw, out var theme) ? theme : ThemePreference.Light;
+        return Enum.TryParse<ThemePreference>(raw, out var theme) ? theme : ThemePreference.Auto;
     }
 
     public void Save(ThemePreference theme)
@@ -36,8 +36,19 @@ public sealed class ThemePreferenceStore
 
     /// <summary>
     /// Pose data-theme sur &lt;html&gt; (theme.css bascule dessus, spec §7.2) — à appeler aussi au
-    /// chargement pour un thème sombre déjà enregistré, pas seulement lors d'un changement.
+    /// chargement pour un thème déjà enregistré, pas seulement lors d'un changement. Auto retire
+    /// l'attribut plutôt que d'en poser un : theme.css suit alors prefers-color-scheme (#109),
+    /// sans JS pour réagir à un changement en cours de session, la media query CSS s'en charge.
     /// </summary>
-    public void ApplyToDocument(ThemePreference theme) =>
-        _jsRuntime.InvokeVoid("document.documentElement.setAttribute", "data-theme", theme.ToString().ToLowerInvariant());
+    public void ApplyToDocument(ThemePreference theme)
+    {
+        if (theme == ThemePreference.Auto)
+        {
+            _jsRuntime.InvokeVoid("document.documentElement.removeAttribute", "data-theme");
+        }
+        else
+        {
+            _jsRuntime.InvokeVoid("document.documentElement.setAttribute", "data-theme", theme.ToString().ToLowerInvariant());
+        }
+    }
 }

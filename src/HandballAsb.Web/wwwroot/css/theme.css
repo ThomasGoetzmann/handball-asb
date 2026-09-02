@@ -52,6 +52,30 @@
     --card-shadow: 0 2px 6px rgba(0, 0, 0, .6);
 }
 
+/* Thème Auto (issue #109) : aucun data-theme posé sur <html> tant que Clair/Sombre ne sont pas
+   forcés explicitement (voir ThemePreferenceStore.ApplyToDocument) — ce bloc suit alors la
+   préférence système. Reprend les mêmes valeurs que [data-theme="dark"] ci-dessus : les deux
+   doivent rester synchronisés à la main, faute de quoi Auto et Sombre forcé divergeraient. */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+        --accent: #ff6a1a;
+        --accent-hover: #ff8a42;
+        --ink: #fbf9f6;
+        --muted: #bfb9b1;
+        --line: #3a3532;
+        --bg: #121110;
+        --surface: #2a2a2a;
+
+        --present-text: #8fe070;
+        --absent-text: #ff6e8e;
+        --unknown: #2c2a28;
+        --unknown-text: #bfb9b1;
+
+        --card-border: 2px solid var(--accent);
+        --card-shadow: 0 2px 6px rgba(0, 0, 0, .6);
+    }
+}
+
 :root {
     /* Fond plein des badges/boutons Présent/Absent (palette Basilic/Groseille, #43) — le texte
        dessus est --on-present/--on-absent, jamais --present-text/--absent-text (réservés au texte
