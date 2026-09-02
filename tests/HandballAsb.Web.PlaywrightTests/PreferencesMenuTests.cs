@@ -78,6 +78,26 @@ public sealed class PreferencesMenuTests(TrainingScreenFixture fixture)
         }
     }
 
+    [Fact]
+    public async Task VersionEstAfficheeEnLectureSeule()
+    {
+        // Arrange : pas de build-info.json en local (généré uniquement par le workflow de
+        // déploiement, cf. issue #106) — fallback "commit : dev".
+        var page = await fixture.LoginAsync(PlayerEmail);
+        try
+        {
+            // Act
+            await OpenPreferencesPanelAsync(page);
+
+            // Assert
+            await Assertions.Expect(page.Locator(".version-info")).ToHaveTextAsync("commit : dev");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     private static async Task OpenPreferencesPanelAsync(IPage page)
     {
         await page.Locator("button.gear-button").ClickAsync();
