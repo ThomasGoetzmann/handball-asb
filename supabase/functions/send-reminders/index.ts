@@ -1,0 +1,116 @@
+// Edge Function "send-reminders" : rappel automatique aux non-répondants (issue #102).
+// Câblage Supabase/web-push réel — logique testée dans handler.ts.
+//
+// Appelée par pg_cron via pg_net (voir migration 20260902030000_send_reminders_cron.sql), jamais
+// directement par l'app : autorisation par secret partagé CRON_SECRET, à poser en secret Supabase
+// Edge Functions (comme VAPID_PRIVATE_KEY, issue #101) et dans Vault côté SQL — jamais dans le repo.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3";
+import { createHandler, type PushSubscriptionRecord, type SendRemindersDeps } from "./handler.ts";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const CRON_SECRET = Deno.env.get("CRON_SECRET")!;
+const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY")!;
+const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY")!;
+const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT")!;
+
+webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+
+const adminClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+
+const deps: SendRemindersDeps = {
+  isAuthorizedCaller(authHeader) {
+    return authHeader === `Bearer ${CRON_SECRET}`;
+  },
+
+  async findTrainingsDueForCheck(now) {
+    const { data, error } = await adminClient
+      .from("training")
+      .select("id, team_id, starts_at")
+      .eq("cancelled", false)
+      .eq("notified", false)
+      .gte("starts_at", now.toISOString())
+      .order("starts_at", { ascending: true });
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    // Un seul Entraînement par Équipe : le premier (données déjà triées par starts_at).
+    const firstPerTeam = new Map<string, { id: string; startsAt: Date }>();
+    for (const row of data ?? []) {
+      if (!firstPerTeam.has(row.team_id)) {
+        firstPerTeam.set(row.team_id, { id: row.id, startsAt: new Date(row.starts_at) });
+      }
+    }
+    return [...firstPerTeam.values()];
+  },
+
+  async findRecipientSubscriptions(trainingId) {
+    const { data: training, error: trainingError } = await adminClient
+      .from("training")
+      .select("team_id")
+      .eq("id", trainingId)
+      .single();
+    if (trainingError || !training) {
+      throw new Error(trainingError?.message ?? "Entraînement introuvable");
+    }
+
+    const { data: memberships, error: membershipError } = await adminClient
+      .from("membership")
+      .select("user_id")
+      .eq("team_id", training.team_id)
+      .eq("role", "player")
+      .is("end_date", null);
+    if (membershipError) {
+      throw new Error(membershipError.message);
+    }
+
+    const { data: responses, error: responseError } = await adminClient
+      .from("response")
+      .select("user_id")
+      .eq("training_id", trainingId);
+    if (responseError) {
+      throw new Error(responseError.message);
+    }
+    const respondedUserIds = new Set((responses ?? []).map((response) => response.user_id));
+    const pendingUserIds = (memberships ?? [])
+      .map((membership) => membership.user_id)
+      .filter((userId) => !respondedUserIds.has(userId));
+    if (pendingUserIds.length === 0) {
+      return [];
+    }
+
+    const { data: subscriptions, error: subscriptionError } = await adminClient
+      .from("push_subscriptions")
+      .select("endpoint, p256dh, auth")
+      .in("user_id", pendingUserIds);
+    if (subscriptionError) {
+      throw new Error(subscriptionError.message);
+    }
+    return subscriptions ?? [];
+  },
+
+  async sendPush(subscription: PushSubscriptionRecord, message) {
+    try {
+      await webpush.sendNotification(
+        { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
+        JSON.stringify(message),
+      );
+    } catch (error) {
+      // Un abonnement expiré/invalide ne doit pas empêcher l'envoi aux autres destinataires
+      // ni faire échouer le marquage "notifié" de l'Entraînement.
+      console.error(`Échec d'envoi push (endpoint: ${subscription.endpoint.slice(0, 50)}...): ${error}`);
+    }
+  },
+
+  async markNotified(trainingId) {
+    const { error } = await adminClient.from("training").update({ notified: true }).eq("id", trainingId);
+    if (error) {
+      throw new Error(error.message);
+    }
+  },
+};
+
+Deno.serve(createHandler(deps));
