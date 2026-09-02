@@ -1,0 +1,127 @@
+// Logique pure de l'Edge Function "send-reminders" (rappel automatique aux non-répondants,
+// issue #102), isolée de son câblage Supabase (`index.ts`) pour rester testable sans stack
+// Supabase réelle — même convention que create-user (#75).
+//
+// Déclenchée par pg_cron toutes les heures, 24h/24, via pg_net — jamais par un utilisateur :
+// l'autorisation se fait par secret partagé (CRON_SECRET), pas par JWT. La fenêtre horaire
+// 8h-22h Europe/Paris de la spec est vérifiée ici (pas dans l'expression cron elle-même, qui
+// tourne en UTC et gérerait mal le changement heure d'été/hiver).
+
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
+export interface TrainingDue {
+  id: string;
+  startsAt: Date;
+}
+
+export interface PushSubscriptionRecord {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+export interface ReminderMessage {
+  title: string;
+  body: string;
+  url: string;
+}
+
+export interface SendRemindersDeps {
+  // Le secret reçu correspond-il à CRON_SECRET (déclenchement légitime par pg_cron) ?
+  isAuthorizedCaller(authHeader: string | null): boolean;
+
+  // Pour chaque Équipe ayant un Entraînement à venir non notifié, le premier d'entre eux
+  // (une ligne par Équipe ; les Équipes sans Entraînement à venir n'apparaissent pas).
+  findTrainingsDueForCheck(now: Date): Promise<TrainingDue[]>;
+
+  // Abonnements push (issue #101) des Adhésions actives Rôle Joueur de l'Équipe de ce
+  // Training, sans Réponse à ce Training.
+  findRecipientSubscriptions(trainingId: string): Promise<PushSubscriptionRecord[]>;
+
+  sendPush(subscription: PushSubscriptionRecord, message: ReminderMessage): Promise<void>;
+
+  markNotified(trainingId: string): Promise<void>;
+}
+
+// La spec ne programme le job qu'entre 8h et 22h Europe/Paris (§102) — vérifié ici plutôt que
+// dans l'expression cron pour rester correct pendant le changement heure d'été/hiver.
+export function isWithinSendingHours(now: Date): boolean {
+  const parisHour = Number(
+    new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(now),
+  );
+  return parisHour >= 8 && parisHour < 22;
+}
+
+// Fenêtre de rappel : 2h avant le Rdv, et seulement le jour même (Europe/Paris) — un
+// Entraînement matinal ne doit pas déclencher un rappel la veille au soir (issue #102). Le
+// Rdv ne doit pas non plus avoir déjà commencé (job en retard après une interruption).
+export function isReminderWindowReached(now: Date, startsAt: Date): boolean {
+  const windowStart = new Date(startsAt.getTime() - 2 * 60 * 60 * 1000);
+  if (now < windowStart || now >= startsAt) {
+    return false;
+  }
+
+  const parisDate = (date: Date) =>
+    new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short" }).format(date);
+  return parisDate(now) === parisDate(startsAt);
+}
+
+const WEEKDAY_FORMATTER = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long" });
+const TIME_FORMATTER = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Europe/Paris",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+// Contenu du message (spec issue #102) : jour/heure interpolés depuis le Rdv réel. Le lien
+// pointe sur l'écran des Entraînements (/entrainements) — pas de route par id (cf. Trainings.razor).
+export function buildReminderMessage(startsAt: Date): ReminderMessage {
+  return {
+    title: `Entraînement ${WEEKDAY_FORMATTER.format(startsAt)} ${TIME_FORMATTER.format(startsAt)}`,
+    body: "Présent ?",
+    url: "/entrainements",
+  };
+}
+
+export function createHandler(deps: SendRemindersDeps) {
+  return async function handleSendRemindersRequest(req: Request): Promise<Response> {
+    if (req.method !== "POST") {
+      return new Response(JSON.stringify({ error: "Méthode non supportée" }), {
+        status: 405,
+        headers: JSON_HEADERS,
+      });
+    }
+
+    if (!deps.isAuthorizedCaller(req.headers.get("Authorization"))) {
+      return new Response(JSON.stringify({ error: "Non autorisé" }), {
+        status: 401,
+        headers: JSON_HEADERS,
+      });
+    }
+
+    const now = new Date();
+    if (!isWithinSendingHours(now)) {
+      return new Response(JSON.stringify({ notifiedCount: 0 }), { status: 200, headers: JSON_HEADERS });
+    }
+
+    const trainings = await deps.findTrainingsDueForCheck(now);
+    let notifiedCount = 0;
+
+    for (const training of trainings) {
+      if (!isReminderWindowReached(now, training.startsAt)) {
+        continue;
+      }
+
+      const message = buildReminderMessage(training.startsAt);
+      const subscriptions = await deps.findRecipientSubscriptions(training.id);
+      for (const subscription of subscriptions) {
+        await deps.sendPush(subscription, message);
+      }
+
+      await deps.markNotified(training.id);
+      notifiedCount++;
+    }
+
+    return new Response(JSON.stringify({ notifiedCount }), { status: 200, headers: JSON_HEADERS });
+  };
+}
