@@ -3,10 +3,12 @@
 @inherits AuthenticatedPageBase
 @using HandballAsb.Web.Home
 @using HandballAsb.Web.Matches
+@using HandballAsb.Web.PushNotifications
 @using HandballAsb.Web.Theme
 @inject HomeViewPreferenceStore HomeViewPreferenceStore
 @inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
 @inject ThemePreferenceStore ThemePreferenceStore
+@inject PushSubscriptionService PushSubscriptionService
 
 @if (Authenticated is null)
 {
@@ -53,6 +55,23 @@ else
                 </button>
             }
         </div>
+
+        @if (_pushAvailability == PushAvailability.Available)
+        {
+            <span class="settings-section-title">Notifications</span>
+            <div class="preferences-options">
+                @if (_pushSubscribed)
+                {
+                    <button type="button" class="active" disabled>✓ Notifications activées</button>
+                }
+                else
+                {
+                    <button type="button" disabled="@_enablingPush" @onclick="EnablePushAsync">
+                        Activer les notifications
+                    </button>
+                }
+            </div>
+        }
     </div>
 }
 
@@ -60,6 +79,9 @@ else
     private MatchDisplayHorizon _currentHorizon;
     private ThemePreference _currentTheme;
     private HomeViewPreference _currentHomeView;
+    private PushAvailability _pushAvailability;
+    private bool _pushSubscribed;
+    private bool _enablingPush;
 
     private static readonly (MatchDisplayHorizon Value, string Label)[] HorizonOptions =
     [
@@ -85,6 +107,33 @@ else
         _currentHorizon = MatchHorizonPreferenceStore.Load();
         _currentTheme = ThemePreferenceStore.Load();
         _currentHomeView = HomeViewPreferenceStore.Load();
+    }
+
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
+    {
+        _pushAvailability = await PushSubscriptionService.GetAvailabilityAsync();
+        if (_pushAvailability == PushAvailability.Available)
+        {
+            _pushSubscribed = await PushSubscriptionService.IsSubscribedAsync();
+        }
+    }
+
+    private async Task EnablePushAsync()
+    {
+        if (Authenticated is not { } authenticated)
+        {
+            return;
+        }
+
+        _enablingPush = true;
+        try
+        {
+            _pushSubscribed = await PushSubscriptionService.EnableAsync(authenticated.UserId);
+        }
+        finally
+        {
+            _enablingPush = false;
+        }
     }
 
     private void SetHorizon(MatchDisplayHorizon horizon)
