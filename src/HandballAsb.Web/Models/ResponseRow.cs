@@ -11,7 +11,7 @@ namespace HandballAsb.Web.Models;
 public class ResponseRow : BaseModel
 {
     [PrimaryKey("id", false)]
-    public Guid Id { get; set; }
+    public Guid? Id { get; set; }
 
     [Column("user_id")]
     public Guid UserId { get; set; }
