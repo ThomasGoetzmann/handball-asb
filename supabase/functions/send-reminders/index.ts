@@ -1,5 +1,5 @@
-// Edge Function "send-reminders" : rappel automatique aux non-répondants (issue #102).
-// Câblage Supabase/web-push réel — logique testée dans handler.ts.
+// Edge Function "send-reminders" : rappel automatique aux non-répondants (issues #102
+// Entraînement et #103 Match). Câblage Supabase/web-push réel — logique testée dans handler.ts.
 //
 // Appelée par pg_cron via pg_net (voir migration 20260902030000_send_reminders_cron.sql), jamais
 // directement par l'app : autorisation par secret partagé CRON_SECRET, à poser en secret Supabase
@@ -7,7 +7,12 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3";
-import { createHandler, type PushSubscriptionRecord, type SendRemindersDeps } from "./handler.ts";
+import {
+  createHandler,
+  type MatchDue,
+  type PushSubscriptionRecord,
+  type SendRemindersDeps,
+} from "./handler.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -20,9 +25,47 @@ webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 
 const adminClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
+// Abonnements push des Adhésions actives Rôle Joueur de l'Équipe sans Réponse (Set des user_id
+// ayant déjà répondu, propre au Training ou au Match appelant) — factorisé car identique pour
+// les deux (issues #101, #102, #103).
+async function findSubscriptionsForPendingPlayers(
+  teamId: string,
+  respondedUserIds: Set<string>,
+): Promise<PushSubscriptionRecord[]> {
+  const { data: memberships, error: membershipError } = await adminClient
+    .from("membership")
+    .select("user_id")
+    .eq("team_id", teamId)
+    .eq("role", "player")
+    .is("end_date", null);
+  if (membershipError) {
+    throw new Error(membershipError.message);
+  }
+
+  const pendingUserIds = (memberships ?? [])
+    .map((membership) => membership.user_id)
+    .filter((userId) => !respondedUserIds.has(userId));
+  if (pendingUserIds.length === 0) {
+    return [];
+  }
+
+  const { data: subscriptions, error: subscriptionError } = await adminClient
+    .from("push_subscriptions")
+    .select("endpoint, p256dh, auth")
+    .in("user_id", pendingUserIds);
+  if (subscriptionError) {
+    throw new Error(subscriptionError.message);
+  }
+  return subscriptions ?? [];
+}
+
 const deps: SendRemindersDeps = {
   isAuthorizedCaller(authHeader) {
     return authHeader === `Bearer ${CRON_SECRET}`;
+  },
+
+  now() {
+    return new Date();
   },
 
   async findTrainingsDueForCheck(now) {
@@ -57,16 +100,6 @@ const deps: SendRemindersDeps = {
       throw new Error(trainingError?.message ?? "Entraînement introuvable");
     }
 
-    const { data: memberships, error: membershipError } = await adminClient
-      .from("membership")
-      .select("user_id")
-      .eq("team_id", training.team_id)
-      .eq("role", "player")
-      .is("end_date", null);
-    if (membershipError) {
-      throw new Error(membershipError.message);
-    }
-
     const { data: responses, error: responseError } = await adminClient
       .from("response")
       .select("user_id")
@@ -75,21 +108,52 @@ const deps: SendRemindersDeps = {
       throw new Error(responseError.message);
     }
     const respondedUserIds = new Set((responses ?? []).map((response) => response.user_id));
-    const pendingUserIds = (memberships ?? [])
-      .map((membership) => membership.user_id)
-      .filter((userId) => !respondedUserIds.has(userId));
-    if (pendingUserIds.length === 0) {
-      return [];
+    return findSubscriptionsForPendingPlayers(training.team_id, respondedUserIds);
+  },
+
+  // Tous les Matchs non notifiés dont la date est connue (starts_at non null) — la déduplication
+  // par Équipe et la fenêtre 7 jours restent gérées par handler.ts (isMatchWithinReminderWindow),
+  // pas ici : chaque Match reçoit sa propre notification (issue #103, multi-Compétitions).
+  async findMatchesDueForCheck(now): Promise<MatchDue[]> {
+    const { data, error } = await adminClient
+      .from("match")
+      .select("id, starts_at, opponent, competition:competition_id(label)")
+      .eq("cancelled", false)
+      .eq("notified", false)
+      .not("starts_at", "is", null)
+      .gte("starts_at", now.toISOString())
+      .order("starts_at", { ascending: true });
+    if (error) {
+      throw new Error(error.message);
     }
 
-    const { data: subscriptions, error: subscriptionError } = await adminClient
-      .from("push_subscriptions")
-      .select("endpoint, p256dh, auth")
-      .in("user_id", pendingUserIds);
-    if (subscriptionError) {
-      throw new Error(subscriptionError.message);
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      startsAt: new Date(row.starts_at as string),
+      competitionLabel: (row.competition as unknown as { label: string } | null)?.label ?? "",
+      opponent: row.opponent as string | null,
+    }));
+  },
+
+  async findRecipientSubscriptionsForMatch(matchId) {
+    const { data: match, error: matchError } = await adminClient
+      .from("match")
+      .select("team_id")
+      .eq("id", matchId)
+      .single();
+    if (matchError || !match) {
+      throw new Error(matchError?.message ?? "Match introuvable");
     }
-    return subscriptions ?? [];
+
+    const { data: responses, error: responseError } = await adminClient
+      .from("response")
+      .select("user_id")
+      .eq("match_id", matchId);
+    if (responseError) {
+      throw new Error(responseError.message);
+    }
+    const respondedUserIds = new Set((responses ?? []).map((response) => response.user_id));
+    return findSubscriptionsForPendingPlayers(match.team_id, respondedUserIds);
   },
 
   async sendPush(subscription: PushSubscriptionRecord, message) {
@@ -107,6 +171,13 @@ const deps: SendRemindersDeps = {
 
   async markNotified(trainingId) {
     const { error } = await adminClient.from("training").update({ notified: true }).eq("id", trainingId);
+    if (error) {
+      throw new Error(error.message);
+    }
+  },
+
+  async markMatchNotified(matchId) {
+    const { error } = await adminClient.from("match").update({ notified: true }).eq("id", matchId);
     if (error) {
       throw new Error(error.message);
     }
