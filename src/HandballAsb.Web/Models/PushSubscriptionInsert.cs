@@ -1,4 +1,5 @@
 using Supabase.Postgrest.Attributes;
+using Supabase.Postgrest.Models;
 
 namespace HandballAsb.Web.Models;
 
@@ -7,7 +8,7 @@ namespace HandballAsb.Web.Models;
 /// généré par PostgreSQL via `gen_random_uuid()`.
 /// </summary>
 [Table("push_subscriptions")]
-public class PushSubscriptionInsert
+public class PushSubscriptionInsert : BaseModel
 {
     [Column("user_id")]
     public Guid UserId { get; set; }
