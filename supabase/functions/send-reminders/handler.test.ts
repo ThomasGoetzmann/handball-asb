@@ -9,6 +9,7 @@ import {
   isWithinSendingHours,
   type MatchDue,
   type PushSubscriptionRecord,
+  type ReminderMessage,
   type SendRemindersDeps,
   type TrainingDue,
 } from "./handler.ts";
@@ -79,15 +80,30 @@ Deno.test("isMatchWithinReminderWindow retourne false pour un Match au-delà de 
   assertEquals(isMatchWithinReminderWindow(now, startsAt), false);
 });
 
-Deno.test("buildMatchReminderMessage nomme systématiquement la Compétition", () => {
+Deno.test("buildMatchReminderMessage nomme systématiquement la Compétition, avec jour/heure/adversaire dans le corps", () => {
   // Arrange
   const startsAt = new Date("2026-09-06T14:00:00.000Z"); // dimanche 16h Europe/Paris
 
   // Act
-  const message = buildMatchReminderMessage(startsAt, "SM1");
+  const message = buildMatchReminderMessage(startsAt, "SM1", "Soultz");
 
   // Assert
-  assertEquals(message, { title: "Match SM1 le dimanche 16:00", body: "Présent ?", url: "/matchs" });
+  assertEquals(message, {
+    title: "Match SM1",
+    body: "Présent dimanche à 16h00 contre Soultz ?",
+    url: "/matchs",
+  });
+});
+
+Deno.test("buildMatchReminderMessage omet la clause 'contre' si l'adversaire est inconnu", () => {
+  // Arrange
+  const startsAt = new Date("2026-09-06T14:00:00.000Z"); // dimanche 16h Europe/Paris
+
+  // Act
+  const message = buildMatchReminderMessage(startsAt, "SM1", null);
+
+  // Assert
+  assertEquals(message.body, "Présent dimanche à 16h00 ?");
 });
 
 Deno.test("createHandler ne traite pas les Matchs en dehors du vendredi", async () => {
@@ -112,11 +128,21 @@ Deno.test(
   async () => {
     // Arrange : deux Matchs de la même Équipe, Compétitions différentes (SM1/SM2), même semaine.
     const matches: MatchDue[] = [
-      { id: "match-sm1", startsAt: new Date(FRIDAY_MORNING_PARIS.getTime() + 24 * 60 * 60 * 1000), competitionLabel: "SM1" },
-      { id: "match-sm2", startsAt: new Date(FRIDAY_MORNING_PARIS.getTime() + 2 * 24 * 60 * 60 * 1000), competitionLabel: "SM2" },
+      {
+        id: "match-sm1",
+        startsAt: new Date(FRIDAY_MORNING_PARIS.getTime() + 24 * 60 * 60 * 1000),
+        competitionLabel: "SM1",
+        opponent: "Soultz",
+      },
+      {
+        id: "match-sm2",
+        startsAt: new Date(FRIDAY_MORNING_PARIS.getTime() + 2 * 24 * 60 * 60 * 1000),
+        competitionLabel: "SM2",
+        opponent: "Vosges du Nord",
+      },
     ];
     const subscription: PushSubscriptionRecord = { endpoint: "https://push.test/ep", p256dh: "p", auth: "a" };
-    const sentTitlesByMatchId = new Map<string, string>();
+    const sentMessagesByMatchId = new Map<string, ReminderMessage>();
     const notifiedMatchIds: string[] = [];
 
     const handle = createHandler({
@@ -128,7 +154,7 @@ Deno.test(
         // Un seul Match "en cours" à la fois côté handler (boucle séquentielle) : le dernier
         // markMatchNotified pas encore appelé identifie le Match courant.
         const currentMatchId = matches.find((m) => !notifiedMatchIds.includes(m.id))!.id;
-        sentTitlesByMatchId.set(currentMatchId, message.title);
+        sentMessagesByMatchId.set(currentMatchId, message);
         return Promise.resolve();
       },
       markMatchNotified: (matchId) => {
@@ -146,14 +172,14 @@ Deno.test(
       {
         notifiedCount: body.notifiedCount,
         notifiedMatchIds,
-        smTitle: sentTitlesByMatchId.get("match-sm1"),
-        sm2Title: sentTitlesByMatchId.get("match-sm2"),
+        sm1: sentMessagesByMatchId.get("match-sm1"),
+        sm2: sentMessagesByMatchId.get("match-sm2"),
       },
       {
         notifiedCount: 2,
         notifiedMatchIds: ["match-sm1", "match-sm2"],
-        smTitle: "Match SM1 le samedi 10:00",
-        sm2Title: "Match SM2 le dimanche 10:00",
+        sm1: { title: "Match SM1", body: "Présent samedi à 10h00 contre Soultz ?", url: "/matchs" },
+        sm2: { title: "Match SM2", body: "Présent dimanche à 10h00 contre Vosges du Nord ?", url: "/matchs" },
       },
     );
   },
@@ -165,6 +191,7 @@ Deno.test("createHandler ne notifie pas un Match hors fenêtre 7 jours même un 
     id: "match-loin",
     startsAt: new Date(FRIDAY_MORNING_PARIS.getTime() + 10 * 24 * 60 * 60 * 1000),
     competitionLabel: "SM1",
+    opponent: "Soultz",
   };
   let markNotifiedCalled = false;
 

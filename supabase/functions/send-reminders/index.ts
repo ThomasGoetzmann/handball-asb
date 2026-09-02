@@ -117,7 +117,7 @@ const deps: SendRemindersDeps = {
   async findMatchesDueForCheck(now): Promise<MatchDue[]> {
     const { data, error } = await adminClient
       .from("match")
-      .select("id, starts_at, competition:competition_id(label)")
+      .select("id, starts_at, opponent, competition:competition_id(label)")
       .eq("cancelled", false)
       .eq("notified", false)
       .not("starts_at", "is", null)
@@ -131,6 +131,7 @@ const deps: SendRemindersDeps = {
       id: row.id,
       startsAt: new Date(row.starts_at as string),
       competitionLabel: (row.competition as unknown as { label: string } | null)?.label ?? "",
+      opponent: row.opponent as string | null,
     }));
   },
 

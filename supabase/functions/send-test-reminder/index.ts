@@ -52,10 +52,12 @@ function buildReminderMessage(startsAt: Date) {
   };
 }
 
-function buildMatchReminderMessage(startsAt: Date, competitionLabel: string) {
+function buildMatchReminderMessage(startsAt: Date, competitionLabel: string, opponent: string | null) {
+  const time = TIME_FORMATTER.format(startsAt).replace(":", "h");
+  const opponentSuffix = opponent ? ` contre ${opponent}` : "";
   return {
-    title: `Match ${competitionLabel} le ${WEEKDAY_FORMATTER.format(startsAt)} ${TIME_FORMATTER.format(startsAt)}`,
-    body: "Présent ?",
+    title: `Match ${competitionLabel}`,
+    body: `Présent ${WEEKDAY_FORMATTER.format(startsAt)} à ${time}${opponentSuffix} ?`,
     url: "/matchs",
   };
 }
@@ -117,7 +119,7 @@ Deno.serve(async (req: Request) => {
   let resolvedRdvId: string;
 
   if (type === "match") {
-    const query = adminClient.from("match").select("id, starts_at, competition:competition_id(label)");
+    const query = adminClient.from("match").select("id, starts_at, opponent, competition:competition_id(label)");
     const { data: match, error: matchError } = rdvId
       ? await query.eq("id", rdvId).single()
       : await query
@@ -145,7 +147,7 @@ Deno.serve(async (req: Request) => {
       });
     }
     const competitionLabel = (match.competition as unknown as { label: string } | null)?.label ?? "";
-    message = buildMatchReminderMessage(new Date(match.starts_at as string), competitionLabel);
+    message = buildMatchReminderMessage(new Date(match.starts_at as string), competitionLabel, match.opponent as string | null);
     resolvedRdvId = match.id;
   } else {
     const query = adminClient.from("training").select("id, starts_at");

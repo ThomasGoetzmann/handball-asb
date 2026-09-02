@@ -21,6 +21,7 @@ export interface MatchDue {
   id: string;
   startsAt: Date;
   competitionLabel: string;
+  opponent: string | null;
 }
 
 export interface PushSubscriptionRecord {
@@ -123,13 +124,22 @@ export function buildReminderMessage(startsAt: Date): ReminderMessage {
   };
 }
 
-// Contenu du message Match (spec issue #103) : nomme systématiquement la Compétition, pas
-// seulement en cas de conflit détecté. Le lien pointe sur l'écran des Matchs (/matchs — cf.
-// Matches.razor), pas de route par id.
-export function buildMatchReminderMessage(startsAt: Date, competitionLabel: string): ReminderMessage {
+// Contenu du message Match (spec issue #103, affiné ensuite) : titre = Compétition seule (nommée
+// systématiquement, pas seulement en cas de conflit détecté) ; jour/heure/adversaire dans le
+// corps. Heure au format "20h00" (remplace le ":" du formatteur, pas de suffixe ICU fiable pour
+// un format heure+minute direct — cf. isWithinSendingHours pour le format heure seule).
+// Adversaire omis du corps si inconnu (Match saisi sans adversaire renseigné). Le lien pointe sur
+// l'écran des Matchs (/matchs — cf. Matches.razor), pas de route par id.
+export function buildMatchReminderMessage(
+  startsAt: Date,
+  competitionLabel: string,
+  opponent: string | null,
+): ReminderMessage {
+  const time = TIME_FORMATTER.format(startsAt).replace(":", "h");
+  const opponentSuffix = opponent ? ` contre ${opponent}` : "";
   return {
-    title: `Match ${competitionLabel} le ${WEEKDAY_FORMATTER.format(startsAt)} ${TIME_FORMATTER.format(startsAt)}`,
-    body: "Présent ?",
+    title: `Match ${competitionLabel}`,
+    body: `Présent ${WEEKDAY_FORMATTER.format(startsAt)} à ${time}${opponentSuffix} ?`,
     url: "/matchs",
   };
 }
@@ -180,7 +190,7 @@ export function createHandler(deps: SendRemindersDeps) {
           continue;
         }
 
-        const message = buildMatchReminderMessage(match.startsAt, match.competitionLabel);
+        const message = buildMatchReminderMessage(match.startsAt, match.competitionLabel, match.opponent);
         const subscriptions = await deps.findRecipientSubscriptionsForMatch(match.id);
         for (const subscription of subscriptions) {
           await deps.sendPush(subscription, message);
