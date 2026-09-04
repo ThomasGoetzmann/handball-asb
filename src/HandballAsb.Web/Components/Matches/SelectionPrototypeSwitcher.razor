@@ -1,0 +1,46 @@
+@* PROTOTYPE — issue #90. Barre flottante de bascule entre les 3 variantes. À retirer avec le reste. *@
+@inject NavigationManager NavigationManager
+
+<div class="selection-proto-switcher" @onkeydown="OnKeyDown" tabindex="0">
+    <button type="button" @onclick="Previous">←</button>
+    <span>@Current — @Label(Current)</span>
+    <button type="button" @onclick="Next">→</button>
+</div>
+
+@code {
+    private static readonly string[] Variants = ["A", "B", "C"];
+
+    [Parameter, EditorRequired]
+    public string Current { get; set; } = "A";
+
+    private static string Label(string variant) => variant switch
+    {
+        "A" => "liste seule, icône inline",
+        "B" => "gabarit riche, bloc dédié",
+        "C" => "feuille sobre, menu ⋯",
+        _ => variant,
+    };
+
+    private void Previous() => Go(-1);
+
+    private void Next() => Go(1);
+
+    private void Go(int delta)
+    {
+        var index = Array.IndexOf(Variants, Current);
+        var next = Variants[(index + delta + Variants.Length) % Variants.Length];
+        NavigationManager.NavigateTo(BuildUrl(next));
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "ArrowLeft") Previous();
+        if (e.Key == "ArrowRight") Next();
+    }
+
+    private string BuildUrl(string variant)
+    {
+        var path = NavigationManager.ToAbsoluteUri(NavigationManager.Uri).GetLeftPart(UriPartial.Path);
+        return $"{path}?selectionPrototype={variant}";
+    }
+}

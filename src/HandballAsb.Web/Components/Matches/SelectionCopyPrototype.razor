@@ -1,0 +1,123 @@
+@* PROTOTYPE — issue #90, à retirer une fois le gabarit tranché. Ne pas laisser fusionner en l'état.
+   Trois variantes radicalement différentes du texte copier-coller de la Sélection (usage WhatsApp) :
+   gabarit du texte, emplacement du bouton "Copier", et style de confirmation visuelle.
+   La Sélection réelle (table match_selection, issue #89) n'existe pas encore : ici, stub = tous les
+   Présents sauf le dernier (juste pour visualiser un sous-ensemble, pas une vraie règle métier). *@
+@using System.Globalization
+@using HandballAsb.Web.Auth
+@using HandballAsb.Web.Trainings
+@inject BrowserInterop BrowserInterop
+
+@if (SelectedNames.Count > 0)
+{
+    @switch (Variant?.ToUpperInvariant())
+    {
+        case "B":
+            <div class="selection-proto selection-proto-b">
+                <div class="selection-proto-header">Sélection (@SelectedNames.Count)</div>
+                <button type="button" class="selection-proto-copy-block" @onclick="CopyAsync">
+                    📋 Copier pour WhatsApp
+                </button>
+                @if (_copied)
+                {
+                    <div class="selection-proto-toast">Copié dans le presse-papier ✓</div>
+                }
+            </div>
+            break;
+
+        case "C":
+            <div class="selection-proto selection-proto-c">
+                <button type="button" class="menu-item" @onclick="CopyAsync">
+                    <i class="bi bi-clipboard"></i> @(_copied ? "Sélection copiée ✓" : "Copier la Sélection")
+                </button>
+            </div>
+            break;
+
+        default: // "A" — variante par défaut
+            <div class="selection-proto selection-proto-a">
+                <span>Sélection (@SelectedNames.Count)</span>
+                <button type="button" class="selection-proto-icon" title="Copier la Sélection" @onclick="CopyAsync">
+                    <i class="bi @(_copied ? "bi-check2" : "bi-clipboard")"></i>
+                </button>
+            </div>
+            break;
+    }
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public HandballAsb.Web.Matches.MatchCardViewModel Match { get; set; } = default!;
+
+    [Parameter]
+    public string? Variant { get; set; }
+
+    private bool _copied;
+
+    private IReadOnlyList<string> SelectedNames =>
+        Match.PresentNames.Count > 1 ? Match.PresentNames.Take(Match.PresentNames.Count - 1).ToList() : Match.PresentNames;
+
+    private async Task CopyAsync()
+    {
+        await BrowserInterop.CopyToClipboardAsync(BuildText());
+        _copied = true;
+        StateHasChanged();
+        await Task.Delay(2000);
+        _copied = false;
+        StateHasChanged();
+    }
+
+    private string BuildText() => Variant?.ToUpperInvariant() switch
+    {
+        "B" => BuildRichText(),
+        "C" => BuildRosterText(),
+        _ => BuildMinimalText(),
+    };
+
+    // Variante A : liste de noms seule, sans en-tête.
+    private string BuildMinimalText() => string.Join('\n', SelectedNames);
+
+    // Variante B : gabarit WhatsApp riche (gras *texte*, emojis, en-tête complet).
+    private string BuildRichText()
+    {
+        var lines = new List<string>
+        {
+            $"🤾 *Match {Match.CompetitionLabel} vs {Match.Opponent ?? "adversaire à confirmer"}*",
+            $"📅 {FormatHeaderDate()}",
+        };
+        if (Match.Location is not null)
+        {
+            lines.Add($"📍 {Match.Location}");
+        }
+        lines.Add("");
+        lines.Add($"*Sélection ({SelectedNames.Count}) :*");
+        lines.AddRange(SelectedNames.Select((name, i) => $"{i + 1}. {name}"));
+        return string.Join('\n', lines);
+    }
+
+    // Variante C : feuille de match sobre, liste numérotée, sans emoji/gras.
+    private string BuildRosterText()
+    {
+        var lines = new List<string>
+        {
+            $"Sélection – Match vs {Match.Opponent ?? "adversaire à confirmer"}",
+            FormatHeaderDate() + (Match.Location is not null ? $", {Match.Location}" : ""),
+            "",
+        };
+        lines.AddRange(SelectedNames.Select((name, i) => $"{i + 1}. {name}"));
+        return string.Join('\n', lines);
+    }
+
+    private string FormatHeaderDate()
+    {
+        if (Match.StartsAt is not { } startsAt)
+        {
+            return "Date à confirmer";
+        }
+
+        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone);
+        var culture = CultureInfo.GetCultureInfo("fr-FR");
+        var dayName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("dddd", culture));
+        var monthName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("MMMM", culture));
+        return $"{dayName} {startsAtParis.Day} {monthName} — {startsAtParis:HH}h{startsAtParis:mm}";
+    }
+}

@@ -8,6 +8,8 @@
 @inject TrainingService TrainingService
 @inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
 
+@* PROTOTYPE issue #90 — active via ?selectionPrototype=A|B|C. À retirer une fois le gabarit tranché. *@
+
 @if (Authenticated is null)
 {
     <p>Chargement…</p>
@@ -50,6 +52,7 @@ else
                     @foreach (var match in _datedMatches)
                     {
                         <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
+                                   SelectionPrototypeVariant="SelectionPrototypeVariant"
                                    OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
                                    OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
                     }
@@ -75,9 +78,20 @@ else
     {
         <MatchManualEditor TeamId="editorTeamId" EditingId="_editingMatchId" OnClose="CloseEditor" OnSaved="SaveEditorAsync" />
     }
+
+    @* PROTOTYPE issue #90 — à retirer avec le reste. *@
+    @if (SelectionPrototypeVariant is not null)
+    {
+        <SelectionPrototypeSwitcher Current="SelectionPrototypeVariant" />
+    }
 }
 
 @code {
+    // PROTOTYPE issue #90 — ?selectionPrototype=A|B|C. À retirer une fois le gabarit tranché.
+    [SupplyParameterFromQuery(Name = "selectionPrototype")]
+    [Parameter]
+    public string? SelectionPrototypeVariant { get; set; }
+
     private bool _loading = true;
     private string? _error;
     private string? _actionError;

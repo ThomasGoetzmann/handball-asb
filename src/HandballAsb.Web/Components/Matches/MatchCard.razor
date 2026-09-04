@@ -60,6 +60,11 @@
                 else
                 {
                     <div class="menu-dropdown">
+                        @* PROTOTYPE issue #90 — variante C : bouton Copier la Sélection dans le menu ⋯. À retirer. *@
+                        @if (SelectionPrototypeVariant == "C" && !Match.Cancelled && Match.StartsAt is not null)
+                        {
+                            <SelectionCopyPrototype Match="Match" Variant="SelectionPrototypeVariant" />
+                        }
                         <button type="button" class="menu-item" @onclick="EditAsync">
                             <i class="bi bi-pencil"></i> Modifier ce Match
                         </button>
@@ -124,6 +129,12 @@
             </div>
         }
 
+        @* PROTOTYPE issue #90 — variantes A/B : bloc Sélection + bouton Copier. À retirer. *@
+        @if (SelectionPrototypeVariant is "A" or "B" && !Match.Cancelled)
+        {
+            <SelectionCopyPrototype Match="Match" Variant="SelectionPrototypeVariant" />
+        }
+
         @if (IsPlayer)
         {
             @if (Match.MyResponse is null || _editing)
@@ -163,6 +174,10 @@
 
     [Parameter]
     public bool IsCoachOrAdmin { get; set; }
+
+    // PROTOTYPE issue #90 — "A", "B" ou "C". Null = prototype désactivé. À retirer.
+    [Parameter]
+    public string? SelectionPrototypeVariant { get; set; }
 
     [Parameter]
     public EventCallback<(MatchCardViewModel Match, string Value)> OnRespond { get; set; }
