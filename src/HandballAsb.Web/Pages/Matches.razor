@@ -52,7 +52,7 @@ else
                     @foreach (var match in _datedMatches)
                     {
                         <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
-                                   SelectionPrototypeVariant="SelectionPrototypeVariant"
+                                   SelectionPrototypeVariant="_prototypeVariant"
                                    OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
                                    OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
                     }
@@ -66,6 +66,7 @@ else
                     @foreach (var match in _undatedMatches)
                     {
                         <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
+                                   SelectionPrototypeVariant="_prototypeVariant"
                                    OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
                                    OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
                     }
@@ -80,17 +81,31 @@ else
     }
 
     @* PROTOTYPE issue #90 — à retirer avec le reste. *@
-    @if (SelectionPrototypeVariant is not null)
+    @if (_prototypeVariant is not null)
     {
-        <SelectionPrototypeSwitcher Current="SelectionPrototypeVariant" />
+        <SelectionPrototypeSwitcher Current="_prototypeVariant" OnChange="SetPrototypeVariant" />
     }
 }
 
 @code {
-    // PROTOTYPE issue #90 — ?selectionPrototype=A|B|C. À retirer une fois le gabarit tranché.
+    // PROTOTYPE issue #90 — ?selectionPrototype=A|B|C amorce la variante initiale ; la bascule
+    // ensuite se fait en mémoire (_prototypeVariant), pas par re-navigation. À retirer avec le reste.
     [SupplyParameterFromQuery(Name = "selectionPrototype")]
     [Parameter]
-    public string? SelectionPrototypeVariant { get; set; }
+    public string? SelectionPrototypeVariantQuery { get; set; }
+
+    private string? _prototypeVariant;
+
+    private void SetPrototypeVariant(string variant) => _prototypeVariant = variant;
+
+    protected override void OnInitialized()
+    {
+        if (SelectionPrototypeVariantQuery is not null)
+        {
+            var normalized = SelectionPrototypeVariantQuery.ToUpperInvariant();
+            _prototypeVariant = normalized is "A" or "B" or "C" ? normalized : "A";
+        }
+    }
 
     private bool _loading = true;
     private string? _error;

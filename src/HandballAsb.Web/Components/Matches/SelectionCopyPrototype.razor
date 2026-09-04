@@ -2,46 +2,45 @@
    Trois variantes radicalement différentes du texte copier-coller de la Sélection (usage WhatsApp) :
    gabarit du texte, emplacement du bouton "Copier", et style de confirmation visuelle.
    La Sélection réelle (table match_selection, issue #89) n'existe pas encore : ici, stub = tous les
-   Présents sauf le dernier (juste pour visualiser un sous-ensemble, pas une vraie règle métier). *@
+   Présents sauf le dernier (juste pour visualiser un sous-ensemble, pas une vraie règle métier).
+   Si le Match n'a aucune Réponse Présent en base (dev), on retombe sur une liste d'exemple fixe,
+   pour ne jamais afficher un prototype vide selon l'état des données. *@
 @using System.Globalization
 @using HandballAsb.Web.Auth
 @using HandballAsb.Web.Trainings
 @inject BrowserInterop BrowserInterop
 
-@if (SelectedNames.Count > 0)
+@switch (Variant?.ToUpperInvariant())
 {
-    @switch (Variant?.ToUpperInvariant())
-    {
-        case "B":
-            <div class="selection-proto selection-proto-b">
-                <div class="selection-proto-header">Sélection (@SelectedNames.Count)</div>
-                <button type="button" class="selection-proto-copy-block" @onclick="CopyAsync">
-                    📋 Copier pour WhatsApp
-                </button>
-                @if (_copied)
-                {
-                    <div class="selection-proto-toast">Copié dans le presse-papier ✓</div>
-                }
-            </div>
-            break;
+    case "B":
+        <div class="selection-proto selection-proto-b">
+            <div class="selection-proto-header">Sélection (@SelectedNames.Count)@FakeDataSuffix</div>
+            <button type="button" class="selection-proto-copy-block" @onclick="CopyAsync">
+                📋 Copier pour WhatsApp
+            </button>
+            @if (_copied)
+            {
+                <div class="selection-proto-toast">Copié dans le presse-papier ✓</div>
+            }
+        </div>
+        break;
 
-        case "C":
-            <div class="selection-proto selection-proto-c">
-                <button type="button" class="menu-item" @onclick="CopyAsync">
-                    <i class="bi bi-clipboard"></i> @(_copied ? "Sélection copiée ✓" : "Copier la Sélection")
-                </button>
-            </div>
-            break;
+    case "C":
+        <div class="selection-proto selection-proto-c">
+            <button type="button" class="menu-item" @onclick="CopyAsync">
+                <i class="bi bi-clipboard"></i> @(_copied ? "Sélection copiée ✓" : "Copier la Sélection" + FakeDataSuffix)
+            </button>
+        </div>
+        break;
 
-        default: // "A" — variante par défaut
-            <div class="selection-proto selection-proto-a">
-                <span>Sélection (@SelectedNames.Count)</span>
-                <button type="button" class="selection-proto-icon" title="Copier la Sélection" @onclick="CopyAsync">
-                    <i class="bi @(_copied ? "bi-check2" : "bi-clipboard")"></i>
-                </button>
-            </div>
-            break;
-    }
+    default: // "A" — variante par défaut
+        <div class="selection-proto selection-proto-a">
+            <span>Sélection (@SelectedNames.Count)@FakeDataSuffix</span>
+            <button type="button" class="selection-proto-icon" title="Copier la Sélection" @onclick="CopyAsync">
+                <i class="bi @(_copied ? "bi-check2" : "bi-clipboard")"></i>
+            </button>
+        </div>
+        break;
 }
 
 @code {
@@ -51,10 +50,24 @@
     [Parameter]
     public string? Variant { get; set; }
 
+    private static readonly IReadOnlyList<string> FallbackPresentNames =
+    [
+        "Alice Martin", "Bruno Petit", "Chloé Bernard", "David Rousseau", "Emma Girard",
+        "Farid Nasri", "Gaëlle Faure", "Hugo Lambert",
+    ];
+
     private bool _copied;
 
+    // Aucune Réponse Présent réelle (dev) : on retombe sur une liste d'exemple plutôt que de
+    // n'afficher aucun prototype — voir commentaire d'en-tête du fichier.
+    private bool UsesFallbackNames => Match.PresentNames.Count == 0;
+
+    private string FakeDataSuffix => UsesFallbackNames ? " — exemple" : "";
+
+    private IReadOnlyList<string> PresentNames => UsesFallbackNames ? FallbackPresentNames : Match.PresentNames;
+
     private IReadOnlyList<string> SelectedNames =>
-        Match.PresentNames.Count > 1 ? Match.PresentNames.Take(Match.PresentNames.Count - 1).ToList() : Match.PresentNames;
+        PresentNames.Count > 1 ? PresentNames.Take(PresentNames.Count - 1).ToList() : PresentNames;
 
     private async Task CopyAsync()
     {
