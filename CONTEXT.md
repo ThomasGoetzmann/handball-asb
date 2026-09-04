@@ -38,6 +38,10 @@ Terme générique désignant un Entraînement ou un Match **daté** (une date/he
 **Entraînement** _(technique : table `training`)_:
 Un Rdv récurrent, généré automatiquement à partir du Créneau récurrent de son Équipe. Un Entraînement passé est figé et n'est plus affiché, mais ses données (dont les Réponses) restent conservées.
 
+**Annulation** _(technique : table `training_cancellation`, colonnes `start_date`/`end_date`/`reason`/`created_by`)_:
+Le retrait d'un ou plusieurs Entraînements sur une plage de dates (une occurrence ponctuelle = plage d'un jour), décidé par un Entraîneur/Admin, avec un motif facultatif (affiché aux joueurs, défaut « Entraînement annulé » sinon). Un Entraînement déjà matérialisé et annulé n'est jamais supprimé — ses Réponses restent conservées, et il reste rétablissable. Deux Annulations peuvent en théorie couvrir la même date (rétablir puis ré-annuler sur une période différente) ; c'est alors le motif de l'Annulation la plus récente qui prévaut.
+_Avoid_: Suppression, retrait (d'Entraînement)
+
 **Match** _(technique : table `match`, `competition_id` FK NOT NULL vers `competition`, `team_id` conservé)_:
 Une rencontre à venir d'une Équipe, dont l'existence et les informations (adversaire, date, heure) proviennent du calendrier officiel FFHB de sa Compétition. Un Match appartient toujours à exactement une Compétition, mais reste rattaché à l'unique Équipe via `team_id` (scope Adhésion/RLS inchangé). Un Match peut exister **sans date encore fixée** (à confirmer) — c'est le cas majoritaire en début de saison, pas une exception — auquel cas il n'est pas encore un Rdv et ne sollicite pas de Réponses ; il ne devient un Rdv qu'une fois sa date connue. Identifié côté FFHB par une clé stable, unique sur l'ensemble de la plateforme FFHB toutes Compétitions confondues (technique : colonne `ext_match_id`, appelée `ext_rencontreId` dans la recherche de scraping).
 
@@ -48,3 +52,18 @@ _Avoid_: Récurrence, planning
 **Réponse** _(technique : table `response`, colonne `value`)_:
 L'état d'un participant attendu vis-à-vis d'un Rdv donné. Trois valeurs strictes : Présent, Absent, Sans réponse. Il n'existe pas d'état intermédiaire ("incertain"). Techniquement, seules les valeurs Présent/Absent sont stockées (`present`/`absent`) ; Sans réponse correspond à l'absence de ligne, et annuler sa Réponse supprime la ligne. Auto-déclarer sa propre Réponse est réservé au Rôle Joueur — un Entraîneur/Admin sans Adhésion Joueur sur l'Équipe ne peut pas se marquer lui-même (un joueur-entraîneur le peut via son Adhésion Joueur). Saisir la Réponse d'un tiers (`entered_by_user_id`) reste ouvert à l'Entraîneur/Admin, hors scope #20.
 _Avoid_: Statut, présence (le mot "présence" désigne le domaine dans son ensemble, pas cette valeur)
+
+**Sélection** _(technique : table `match_selection`, `response_id` FK unique → `response.id` ON DELETE CASCADE, `selected_by`)_:
+Le sous-ensemble des Réponses Présent à un Match retenu par l'Entraîneur pour constituer l'équipe qui joue. Sélectionnable uniquement parmi les Réponses Présent — jamais depuis Absent/Sans réponse. La Sélection suit la Réponse, pas l'inverse : si la Réponse repasse à Sans réponse, la ligne `response` disparaît et la Sélection est supprimée avec elle (FK) ; si elle repasse à Absent, la Sélection correspondante est supprimée en même temps par le code applicatif. Modifiable par l'Entraîneur de l'Équipe ou un Admin (mêmes acteurs que les autres actions de gestion d'Équipe/Rdv) jusqu'à ce que le Match soit passé, puis figée comme les Réponses passées. Visible immédiatement par tous les Adhérents de l'Équipe dès qu'un Joueur est sélectionné, pas de brouillon/publication séparée.
+_Avoid_: Composition, effectif
+
+**Saison** _(technique : pas de colonne dédiée — dérivée par calcul depuis `starts_at`, pivot au 1er juillet)_:
+La période handball d'une Équipe, du 1er juillet au 30 juin suivant. Juillet est toujours hors compétition (« commence au plus tôt début août, finit au plus tard fin juin »), ce qui donne une frontière sans ambiguïté. Sert à classer un Rdv (Entraînement ou Match) et à déterminer l'éligibilité d'une Anonymisation : seule une Saison entièrement écoulée (1er juillet suivant déjà franchi) peut être anonymisée, jamais la Saison en cours.
+
+**Anonymisation** _(technique : colonne `response.anon_token` (uuid, sans FK), `response.user_id`/`entered_by_user_id` mis à `NULL`, table `season_anonymization` (`season_start_date`, `performed_by`, `performed_at`))_:
+Action manuelle réservée à un Admin qui coupe le lien entre les Réponses (Entraînement et Match) d'une Saison passée et l'Utilisateur qui les a produites, tout en gardant un comptage par personne possible (jeton anonyme, stable uniquement pour l'exécution en cours — aucune table de correspondance conservée, aucune corrélation possible entre deux exécutions). Objectif RGPD ; reconnu comme une limite non absolue dans un groupe de la taille du Club (ré-identification possible de tête par un Admin qui connaît l'effectif).
+_Avoid_: Purge, suppression (les lignes `training`/`match` elles-mêmes ne sont jamais supprimées, seule la Réponse est anonymisée)
+
+**Taux de présence** _(technique : calculé à la volée — pas de colonne ni de table dédiée)_:
+Le ratio de Réponses Présent d'un Joueur sur l'ensemble des Entraînements passés de la Saison en cours (Présent + Absent + Sans réponse comptent au dénominateur), à l'exclusion des Entraînements annulés (jamais sollicité de Réponse). Affiché uniquement à l'Entraîneur/Admin de l'Équipe, dans un tableau agrégé de l'écran Gestion d'équipes (une ligne par Joueur ayant une Adhésion Joueur active) ; jamais consultable par un Joueur pour lui-même. Ne s'applique pas aux Matchs, dont l'indicateur équivalent est un simple décompte de Sélections de la Saison (pas un ratio).
+_Avoid_: taux de présences (Match), assiduité
