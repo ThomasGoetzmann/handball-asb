@@ -63,7 +63,7 @@
                         @* PROTOTYPE issue #90 — variante C : bouton Copier la Sélection dans le menu ⋯. À retirer. *@
                         @if (SelectionPrototypeVariant == "C" && !Match.Cancelled && Match.StartsAt is not null)
                         {
-                            <SelectionCopyPrototype Match="Match" Variant="SelectionPrototypeVariant" />
+                            <SelectionCopyPrototype Match="Match" Variant="@SelectionPrototypeVariant" />
                         }
                         <button type="button" class="menu-item" @onclick="EditAsync">
                             <i class="bi bi-pencil"></i> Modifier ce Match
@@ -132,7 +132,7 @@
         @* PROTOTYPE issue #90 — variantes A/B : bloc Sélection + bouton Copier. À retirer. *@
         @if (SelectionPrototypeVariant is "A" or "B" && !Match.Cancelled)
         {
-            <SelectionCopyPrototype Match="Match" Variant="SelectionPrototypeVariant" />
+            <SelectionCopyPrototype Match="Match" Variant="@SelectionPrototypeVariant" />
         }
 
         @if (IsPlayer)

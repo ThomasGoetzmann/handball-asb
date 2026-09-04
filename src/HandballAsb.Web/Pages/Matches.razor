@@ -52,7 +52,7 @@ else
                     @foreach (var match in _datedMatches)
                     {
                         <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
-                                   SelectionPrototypeVariant="_prototypeVariant"
+                                   SelectionPrototypeVariant="@_prototypeVariant"
                                    OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
                                    OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
                     }
@@ -66,7 +66,7 @@ else
                     @foreach (var match in _undatedMatches)
                     {
                         <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
-                                   SelectionPrototypeVariant="_prototypeVariant"
+                                   SelectionPrototypeVariant="@_prototypeVariant"
                                    OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
                                    OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
                     }
@@ -83,7 +83,7 @@ else
     @* PROTOTYPE issue #90 — à retirer avec le reste. *@
     @if (_prototypeVariant is not null)
     {
-        <SelectionPrototypeSwitcher Current="_prototypeVariant" OnChange="SetPrototypeVariant" />
+        <SelectionPrototypeSwitcher Current="@_prototypeVariant" OnChange="SetPrototypeVariant" />
     }
 }
 
