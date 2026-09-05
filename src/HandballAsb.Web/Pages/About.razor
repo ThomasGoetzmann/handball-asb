@@ -67,7 +67,7 @@ else
                     <ul>
                         @foreach (var feature in featureSection.Features)
                         {
-                            <li>@feature</li>
+                            <li>@((MarkupString)AppFeaturesService.RenderFeatureHtml(feature))</li>
                         }
                     </ul>
                 </div>

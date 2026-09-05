@@ -1,12 +1,18 @@
 # Joueurs
-Affichage des prochains matchs et entrainements.
-Renseigne ta presence pour les matchs et entrainements.
-Rappel automatique par notification si tu n'as pas encore répondu à une convocation. (activable depuis les préférences)
-Choix de la page d'accueil par défaut (Entraînement ou Match).
+Affichage des **prochains matchs et entrainements**.
+Renseigne ta **presence** pour les matchs et entrainements.
+Rappel automatique par **notification** si tu n'as pas encore répondu à une convocation. (activable depuis les préférences)
+Choix de la **page d'accueil** par défaut (Entraînement ou Match).
+Affichage des **joueurs sélectionnés** pour un match
 
 # Entraîneurs
-Ajout de rendez-vous manuels (Entraînement ou Match ponctuel, hors calendrier FFHB).
+Rendez-vous **manuels** (ajouter un entraînement ou un match ponctuel, hors calendrier FFHB).
+Ajout de **nouveaux membres**.
+**Sélection des joueurs** pour un match.
+**Statistiques** de réponses des joueurs. 
 
 # Autres
+**Synchronisation** des matchs avec **FFHB** chaque semaine (possible de relancer manuellement)
 Thème automatique : l'application peut suivre le réglage clair/sombre de ton téléphone.
 Page "à propos" avec version de l'app, liste des dernières fonctionnalités.
+**Anonymisation RGPD** à la fin d'une saison.
