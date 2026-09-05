@@ -60,12 +60,12 @@ else
         }
         else
         {
-            @foreach (var section in _featureSections)
+            @foreach (var featureSection in _featureSections)
             {
-                <span class="settings-subsection-title">@section.Name</span>
+                <span class="settings-subsection-title">@featureSection.Name</span>
                 <div class="preferences-options">
                     <ul>
-                        @foreach (var feature in section.Features)
+                        @foreach (var feature in featureSection.Features)
                         {
                             <li>@feature</li>
                         }
