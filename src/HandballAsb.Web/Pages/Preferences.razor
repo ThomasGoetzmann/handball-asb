@@ -1,12 +1,10 @@
 @page "/preferences"
 @layout AppLayout
 @inherits AuthenticatedPageBase
-@using HandballAsb.Web.AppVersion
 @using HandballAsb.Web.Home
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.PushNotifications
 @using HandballAsb.Web.Theme
-@inject AppVersionService AppVersionService
 @inject HomeViewPreferenceStore HomeViewPreferenceStore
 @inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
 @inject ThemePreferenceStore ThemePreferenceStore
@@ -81,11 +79,6 @@ else
                 }
             </div>
         }
-
-        <span class="settings-section-title">Version</span>
-        <div class="preferences-options">
-            <div class="version-info">@_versionLabel</div>
-        </div>
     </div>
 }
 
@@ -97,7 +90,6 @@ else
     private bool _pushSubscribed;
     private bool _enablingPush;
     private string? _pushError;
-    private string _versionLabel = "";
 
     private static readonly (MatchDisplayHorizon Value, string Label)[] HorizonOptions =
     [
@@ -133,8 +125,6 @@ else
         {
             _pushSubscribed = await PushSubscriptionService.IsSubscribedAsync();
         }
-
-        _versionLabel = await AppVersionService.LoadLabelAsync();
     }
 
     private async Task EnablePushAsync()

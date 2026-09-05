@@ -1,4 +1,5 @@
 using HandballAsb.Web;
+using HandballAsb.Web.AppFeatures;
 using HandballAsb.Web.AppVersion;
 using HandballAsb.Web.Auth;
 using HandballAsb.Web.Home;
@@ -41,6 +42,7 @@ builder.Services.AddScoped(sp =>
 });
 
 builder.Services.AddScoped<AppVersionService>();
+builder.Services.AddScoped<AppFeaturesService>();
 builder.Services.AddScoped<BrowserInterop>();
 builder.Services.AddScoped<AuthSession>();
 builder.Services.AddScoped<LoginLinkClient>();

@@ -540,6 +540,17 @@ body {
     color: var(--muted);
 }
 
+/* Sous-parties de « Fonctionnalités » (À propos, issue #115) : Joueurs/Entraîneurs/Autres — même
+   traitement que .settings-section-title mais sans majuscules, pour rester subordonné au titre de
+   section au-dessus. */
+.settings-subsection-title {
+    display: block;
+    padding: 6px 12px 2px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
 /* Page Préférences (issue #60, remplace les contrôles horizon/thème auparavant inline dans
    .settings-menu) : chaque groupe d'options a le même cadre que .settings-menu, mais posé en flux
    plutôt qu'en popover. */
@@ -548,6 +559,31 @@ body {
     border-radius: var(--radius);
     overflow: hidden;
     margin-bottom: 14px;
+}
+
+/* Contenu texte statique (page À propos, issue #115) : même retrait et même taille que les
+   boutons pour rester posé dans le cadre .preferences-options, sans le fond/hover propres aux
+   boutons. Sans ce font-size explicite, p/ul/.version-info héritent de la taille par défaut du
+   navigateur (16px), très visible face au reste de l'app (13px). */
+.preferences-options p,
+.preferences-options ul,
+.version-info {
+    margin: 0;
+    padding: 9px 12px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.preferences-options p + p {
+    padding-top: 0;
+}
+
+.preferences-options ul {
+    padding-left: 28px;
+}
+
+.preferences-options li + li {
+    margin-top: 4px;
 }
 
 /* En-tête d'un panneau plein écran (ex. Annuler des Entraînements) — reprend .prefs-row du
