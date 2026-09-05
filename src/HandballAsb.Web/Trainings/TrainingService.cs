@@ -14,6 +14,10 @@ public sealed class TrainingService
     // fenêtre fixe.
     private static readonly int HorizonDays = 21;
 
+    // Motif appliqué quand l'Entraîneur/Admin n'en saisit aucun (spec issue #94) — jamais affiché
+    // en suffixe du badge "Annulé" (voir ResolveCancellationReason).
+    private const string DefaultCancellationReason = "Entraînement annulé";
+
     // internal : réutilisé par TrainingCard pour l'affichage (conversion UTC -> Europe/Paris),
     // une seule résolution de fuseau pour tout l'écran.
     internal static readonly TimeZoneInfo ParisTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris");
@@ -120,16 +124,23 @@ public sealed class TrainingService
                 }
             }
 
+            var cancelled = occurrence.Materialized?.Cancelled ?? false;
+            var cancellationReason = cancelled
+                ? ResolveCancellationReason(
+                    cancellations, TimeZoneInfo.ConvertTimeFromUtc(occurrence.StartsAt, ParisTimeZone).Date)
+                : null;
+
             cards.Add(new TrainingCardViewModel(
                 occurrence.Materialized?.Id,
                 occurrence.StartsAt,
                 occurrence.EndsAt,
-                occurrence.Materialized?.Cancelled ?? false,
+                cancelled,
                 occurrence.Materialized?.Source,
                 present,
                 absent,
                 unknown,
-                responsesByUserId.GetValueOrDefault(currentUserId)));
+                responsesByUserId.GetValueOrDefault(currentUserId),
+                cancellationReason));
         }
 
         _upcomingCache = (teamId, currentUserId, DateTime.UtcNow, cards);
@@ -282,7 +293,7 @@ public sealed class TrainingService
             TeamId = teamId,
             StartDate = startDate.Date,
             EndDate = endDate.Date,
-            Reason = string.IsNullOrWhiteSpace(reason) ? "Entraînement annulé" : reason.Trim(),
+            Reason = string.IsNullOrWhiteSpace(reason) ? DefaultCancellationReason : reason.Trim(),
             CreatedBy = createdByUserId,
         };
         await _client.From<TrainingCancellationRow>().Insert(cancellation);
@@ -519,6 +530,25 @@ public sealed class TrainingService
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Motif d'Annulation à afficher pour une occurrence annulée à cette date (spec issue #114),
+    /// parmi les Annulations déjà chargées de l'Équipe. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static string? ResolveCancellationReason(
+        IReadOnlyList<TrainingCancellationRow> cancellations, DateTime startsAtDateParis)
+    {
+        var mostRecent = cancellations
+            .Where(c => startsAtDateParis >= c.StartDate.Date && startsAtDateParis <= c.EndDate.Date)
+            .OrderByDescending(c => c.CreatedAt)
+            .FirstOrDefault();
+        if (mostRecent is null)
+        {
+            return null;
+        }
+
+        return mostRecent.Reason == DefaultCancellationReason ? null : mostRecent.Reason;
     }
 
     private static DateTime ParisToUtc(DateTime parisLocal) =>

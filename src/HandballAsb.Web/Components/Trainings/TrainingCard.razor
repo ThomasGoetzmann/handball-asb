@@ -11,7 +11,7 @@
 
     @if (Occurrence.Cancelled)
     {
-        <div class="cancelled-badge">Annulé</div>
+        <div class="cancelled-badge">Annulé@(Occurrence.CancellationReason is { } reason ? $" — {reason}" : "")</div>
     }
 
     @* Une carte annulée n'est jamais dépliable (pas de chevron ci-dessus) : _expanded reste
