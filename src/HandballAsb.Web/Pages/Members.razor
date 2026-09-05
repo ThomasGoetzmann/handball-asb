@@ -7,6 +7,7 @@
 @inject MembersService MembersService
 @inject CreateUserClient CreateUserClient
 @inject SetUserBlockedClient SetUserBlockedClient
+@inject SeasonAnonymizationClient SeasonAnonymizationClient
 
 @if (Authenticated is null)
 {
@@ -115,6 +116,62 @@ else
             </tbody>
         </table>
     }
+
+    @if (_isAdmin)
+    {
+        <h3 class="section-heading">Anonymisation RGPD des Saisons passées</h3>
+
+        @if (_anonymizationError is not null)
+        {
+            <p class="error">@_anonymizationError</p>
+        }
+
+        @if (_seasonAnonymizations.Count == 0)
+        {
+            <p class="empty">Aucune Saison passée entièrement écoulée pour l'instant.</p>
+        }
+        else
+        {
+            <table class="members-table">
+                <thead>
+                    <tr>
+                        <th>Saison</th>
+                        <th>Réponses identifiées restantes</th>
+                        <th>Dernière anonymisation</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var season in _seasonAnonymizations)
+                    {
+                        <tr class="season-anonymization-row">
+                            <td>@SeasonLabel(season.SeasonStartDate)</td>
+                            <td>@season.PendingResponseCount</td>
+                            <td>
+                                @if (season.LastPerformedAt is { } performedAt)
+                                {
+                                    @($"{performedAt:dd/MM/yyyy} par {season.LastPerformedByDisplayName}")
+                                }
+                                else
+                                {
+                                    <span class="empty">Jamais</span>
+                                }
+                            </td>
+                            <td>
+                                @if (season.PendingResponseCount > 0)
+                                {
+                                    <button type="button" class="block-toggle" disabled="@_anonymizing"
+                                            @onclick="() => AnonymizeSeasonAsync(season.SeasonStartDate)">
+                                        Anonymiser
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    }
 }
 
 @code {
@@ -130,6 +187,10 @@ else
     private Guid? _displayNameErrorUserId;
     private string? _displayNameError;
 
+    private IReadOnlyList<SeasonAnonymizationSummary> _seasonAnonymizations = [];
+    private bool _anonymizing;
+    private string? _anonymizationError;
+
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
         await ReloadAsync(authenticated.UserId);
@@ -141,6 +202,38 @@ else
         var allMembers = await MembersService.LoadMemberRowsAsync(_teams);
         _isAdmin = allMembers.FirstOrDefault(m => m.UserId == currentUserId)?.IsAdmin ?? false;
         _members = MembersService.FilterForViewer(allMembers, _isAdmin);
+
+        _seasonAnonymizations = _isAdmin
+            ? await MembersService.LoadSeasonAnonymizationSummariesAsync()
+            : [];
+    }
+
+    private static string SeasonLabel(DateTime seasonStartDate) => $"{seasonStartDate.Year}-{seasonStartDate.Year + 1}";
+
+    private async Task AnonymizeSeasonAsync(DateTime seasonStartDate)
+    {
+        if (Authenticated is not { } authenticated)
+        {
+            return;
+        }
+
+        _anonymizationError = null;
+        _anonymizing = true;
+        try
+        {
+            var result = await SeasonAnonymizationClient.AnonymizeAsync(seasonStartDate);
+            if (!result.Ok)
+            {
+                _anonymizationError = result.Error;
+                return;
+            }
+
+            await ReloadAsync(authenticated.UserId);
+        }
+        finally
+        {
+            _anonymizing = false;
+        }
     }
 
     private async Task CreateUserAsync()

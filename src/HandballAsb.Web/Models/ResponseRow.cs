@@ -13,8 +13,10 @@ public class ResponseRow : BaseModel
     [PrimaryKey("id", false)]
     public Guid Id { get; set; }
 
+    // Nullable depuis l'Anonymisation RGPD (issue #117) : NULL = Réponse anonymisée
+    // (voir AnonToken), jamais le cas pour une Réponse de la Saison en cours.
     [Column("user_id")]
-    public Guid UserId { get; set; }
+    public Guid? UserId { get; set; }
 
     [Column("training_id")]
     public Guid? TrainingId { get; set; }
@@ -32,4 +34,9 @@ public class ResponseRow : BaseModel
 
     [Column("responded_at")]
     public DateTime RespondedAt { get; set; }
+
+    // Jeton anonyme (issue #117) : posé uniquement à l'Anonymisation, en même temps que UserId/
+    // EnteredByUserId sont mis à NULL. Stable seulement pour l'exécution qui l'a posé (CONTEXT.md).
+    [Column("anon_token")]
+    public Guid? AnonToken { get; set; }
 }

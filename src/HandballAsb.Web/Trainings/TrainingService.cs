@@ -100,7 +100,9 @@ public sealed class TrainingService
                 var responses = await _client.From<ResponseRow>().Where(r => r.TrainingId == materialized.Id).Get();
                 foreach (var response in responses.Models)
                 {
-                    responsesByUserId[response.UserId] = response.Value;
+                    // UserId non-null : n'agit que sur des occurrences à venir, jamais anonymisées
+                    // (issue #117, réservé aux Saisons passées).
+                    responsesByUserId[response.UserId!.Value] = response.Value;
                 }
             }
 
