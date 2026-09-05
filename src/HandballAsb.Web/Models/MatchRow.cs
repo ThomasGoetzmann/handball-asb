@@ -33,6 +33,14 @@ public class MatchRow : BaseModel
     [Column("location")]
     public string? Location { get; set; }
 
+    // GPS FFHB (champ GEO, issue #113) : absent des Matchs manuels, back-fillé au prochain scrape
+    // pour un Match déjà connu.
+    [Column("location_lat")]
+    public double? LocationLat { get; set; }
+
+    [Column("location_lon")]
+    public double? LocationLon { get; set; }
+
     [Column("ext_match_id")]
     public string? ExtMatchId { get; set; }
 

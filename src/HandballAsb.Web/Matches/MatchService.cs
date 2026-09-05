@@ -104,6 +104,8 @@ public sealed class MatchService
                 match.Opponent,
                 match.IsHome,
                 match.Location,
+                match.LocationLat,
+                match.LocationLon,
                 match.Source,
                 match.Cancelled,
                 present,

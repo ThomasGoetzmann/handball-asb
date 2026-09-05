@@ -6,4 +6,6 @@ public sealed record ScrapedMatch(
     DateTimeOffset? StartsAt,
     string Opponent,
     bool IsHome,
-    string? Location);
+    string? Location,
+    double? Lat = null,
+    double? Lon = null);

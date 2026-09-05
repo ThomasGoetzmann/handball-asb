@@ -33,7 +33,9 @@ public static class MatchMapper
                 StartsAt: icsEvent?.StartUtc ?? rencontre.Date,
                 Opponent: isHome ? rencontre.Equipe2Libelle : rencontre.Equipe1Libelle,
                 IsHome: isHome,
-                Location: icsEvent?.Location));
+                Location: icsEvent?.Location,
+                Lat: icsEvent?.Lat,
+                Lon: icsEvent?.Lon));
         }
 
         return matches;

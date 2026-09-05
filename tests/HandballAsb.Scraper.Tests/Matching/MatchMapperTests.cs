@@ -103,6 +103,29 @@ public class MatchMapperTests
     }
 
     [Fact]
+    public void Map_propagates_lat_and_lon_from_the_matching_ics_event()
+    {
+        // Arrange
+        var rencontres = new[]
+        {
+            new FfhbRencontre("2659019", Date: null, "VOSGES DU NORD SM1", "BETSCHDORF SM1"),
+        };
+        var icsEventsByExtRencontreId = new Dictionary<string, FfhbIcsEvent>
+        {
+            ["2659019"] = new FfhbIcsEvent(
+                "2659019", DateTimeOffset.UtcNow, "GYMNASE DE MONTROUGE", Lat: 48.95668, Lon: 7.63605),
+        };
+
+        // Act
+        var matches = MatchMapper.Map(ClubName, rencontres, icsEventsByExtRencontreId);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(48.95668, matches.Single().Lat),
+            () => Assert.Equal(7.63605, matches.Single().Lon));
+    }
+
+    [Fact]
     public void Map_returns_null_starts_at_for_a_not_yet_dated_match()
     {
         // Arrange — cas majoritaire en début de saison (CONTEXT.md) : pas encore un Rdv.
