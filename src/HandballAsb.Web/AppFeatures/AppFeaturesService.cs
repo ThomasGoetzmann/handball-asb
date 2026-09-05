@@ -1,3 +1,6 @@
+using System.Net;
+using System.Text;
+
 namespace HandballAsb.Web.AppFeatures;
 
 /// <summary>
@@ -74,6 +77,25 @@ public sealed class AppFeaturesService
         }
 
         return sections;
+    }
+
+    /// <summary>
+    /// Convertit les <c>**gras**</c> d'une fonctionnalité en <c>&lt;strong&gt;</c>, seul style
+    /// markdown supporté dans <c>wwwroot/features.txt</c>. Le reste du texte est échappé pour un
+    /// affichage sûr en HTML.
+    /// </summary>
+    internal static string RenderFeatureHtml(string feature)
+    {
+        var parts = feature.Split("**");
+        var html = new StringBuilder();
+
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var encoded = WebUtility.HtmlEncode(parts[i]);
+            html.Append(i % 2 == 1 ? $"<strong>{encoded}</strong>" : encoded);
+        }
+
+        return html.ToString();
     }
 }
 
