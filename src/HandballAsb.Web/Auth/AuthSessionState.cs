@@ -10,5 +10,5 @@ public abstract record AuthSessionState
 
     public sealed record Anonymous : AuthSessionState;
 
-    public sealed record Authenticated(Guid UserId, string Email, string? DisplayName) : AuthSessionState;
+    public sealed record Authenticated(Guid UserId, string Email, string? DisplayName, bool IsAdmin) : AuthSessionState;
 }

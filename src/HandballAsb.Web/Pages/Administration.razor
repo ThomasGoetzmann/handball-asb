@@ -1,0 +1,62 @@
+@page "/administration"
+@layout AppLayout
+@inherits AuthenticatedPageBase
+@using HandballAsb.Web.Administration
+@inject TriggerScraperClient TriggerScraperClient
+
+@if (Authenticated is null)
+{
+    <p>Chargement…</p>
+}
+else
+{
+    <div class="panel-header">
+        <a href="/" class="back">← Retour</a>
+        <b>Administration</b>
+        <span></span>
+    </div>
+
+    <div class="cancellation-form">
+        @if (_error is not null)
+        {
+            <p class="error">@_error</p>
+        }
+
+        @if (_confirmationVisible)
+        {
+            <p class="confirmation">Import lancé. Patiente environ 5 minutes avant de rafraîchir la page Matchs.</p>
+        }
+
+        <button type="button" disabled="@_triggering" @onclick="TriggerScraperAsync">
+            @(_triggering ? "Lancement…" : "Relancer l'import FFHB")
+        </button>
+    </div>
+}
+
+@code {
+    private bool _triggering;
+    private bool _confirmationVisible;
+    private string? _error;
+
+    private async Task TriggerScraperAsync()
+    {
+        _error = null;
+        _confirmationVisible = false;
+        _triggering = true;
+        try
+        {
+            var result = await TriggerScraperClient.TriggerAsync();
+            if (!result.Ok)
+            {
+                _error = result.Error;
+                return;
+            }
+
+            _confirmationVisible = true;
+        }
+        finally
+        {
+            _triggering = false;
+        }
+    }
+}

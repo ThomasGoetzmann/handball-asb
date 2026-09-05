@@ -1,4 +1,5 @@
 using HandballAsb.Web;
+using HandballAsb.Web.Administration;
 using HandballAsb.Web.AppFeatures;
 using HandballAsb.Web.AppVersion;
 using HandballAsb.Web.Auth;
@@ -52,6 +53,7 @@ builder.Services.AddScoped<MembersService>();
 builder.Services.AddScoped<CreateUserClient>();
 builder.Services.AddScoped<SetUserBlockedClient>();
 builder.Services.AddScoped<SeasonAnonymizationClient>();
+builder.Services.AddScoped<TriggerScraperClient>();
 builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<PushInterop>();
 builder.Services.AddScoped(sp =>

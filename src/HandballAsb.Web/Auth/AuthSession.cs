@@ -121,7 +121,7 @@ public sealed class AuthSession : IDisposable
         // déjà, aucun claim/insert à faire ici (contrairement à l'ancien flux Invitation).
         var user = await _client.From<UserRow>().Where(u => u.Id == id).Single();
 
-        return new AuthSessionState.Authenticated(id, email, user?.DisplayName);
+        return new AuthSessionState.Authenticated(id, email, user?.DisplayName, user?.IsAdmin ?? false);
     }
 
     public void Dispose()
