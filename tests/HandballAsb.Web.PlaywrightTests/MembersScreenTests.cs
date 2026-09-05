@@ -114,6 +114,88 @@ public sealed class MembersScreenTests(TrainingScreenFixture fixture)
     }
 
     [Fact]
+    public async Task DisplayNameField_HiddenForCoachVisibleForAdmin()
+    {
+        // Arrange
+        var coachPage = await fixture.LoginAsync(CoachEmail);
+        var adminPage = await fixture.LoginAsync(AdminEmail);
+        try
+        {
+            // Act
+            await OpenMembersPanelAsync(coachPage);
+            await OpenMembersPanelAsync(adminPage);
+
+            // Assert : correction du nom d'un tiers réservée à l'Admin (issue #98) — un Entraîneur
+            // continue de voir le nom en lecture seule.
+            await Assertions.Expect(coachPage.Locator("input.display-name-input").First).Not.ToBeVisibleAsync();
+            await Assertions.Expect(adminPage.Locator("input.display-name-input").First).ToBeVisibleAsync();
+        }
+        finally
+        {
+            await coachPage.Context.CloseAsync();
+            await adminPage.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task EditDisplayName_ByAdmin_PersistsAfterReload()
+    {
+        // Arrange
+        var adminPage = await fixture.LoginAsync(AdminEmail);
+        var userId = await CreateMemberAsync(adminPage, $"membre-{Guid.NewGuid():N}@example.com", $"Recrue {Guid.NewGuid():N}");
+        var correctedName = $"Recrue {Guid.NewGuid():N}";
+        try
+        {
+            var input = adminPage.Locator($".member-row[data-user-id='{userId}'] input.display-name-input");
+
+            // Act : sauvegarde au blur, même pattern que les cases à cocher de Rôle (spec #98).
+            await input.FillAsync(correctedName);
+            await input.BlurAsync();
+            await adminPage.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+            await adminPage.ReloadAsync();
+            await adminPage.WaitForSelectorAsync(".members-table");
+
+            // Assert
+            await Assertions.Expect(adminPage.Locator($".member-row[data-user-id='{userId}'] input.display-name-input"))
+                .ToHaveValueAsync(correctedName);
+        }
+        finally
+        {
+            await fixture.DeleteUserAsync(adminPage, userId);
+            await adminPage.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task EditDisplayName_AlreadyTaken_ShowsErrorAndKeepsOldValue()
+    {
+        // Arrange : deux Utilisateurs, pour tenter de donner à l'un le nom déjà pris par l'autre.
+        var adminPage = await fixture.LoginAsync(AdminEmail);
+        var takenName = $"Recrue {Guid.NewGuid():N}";
+        var takenUserId = await CreateMemberAsync(adminPage, $"membre-{Guid.NewGuid():N}@example.com", takenName);
+        var editedUserId = await CreateMemberAsync(adminPage, $"membre-{Guid.NewGuid():N}@example.com", $"Recrue {Guid.NewGuid():N}");
+        try
+        {
+            var input = adminPage.Locator($".member-row[data-user-id='{editedUserId}'] input.display-name-input");
+
+            // Act
+            await input.FillAsync(takenName);
+            await input.BlurAsync();
+
+            // Assert
+            await Assertions.Expect(adminPage.Locator($".member-row[data-user-id='{editedUserId}'] .error"))
+                .ToBeVisibleAsync();
+        }
+        finally
+        {
+            await fixture.DeleteUserAsync(adminPage, takenUserId);
+            await fixture.DeleteUserAsync(adminPage, editedUserId);
+            await adminPage.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
     public async Task BlockAction_HiddenForCoachVisibleForAdmin()
     {
         // Arrange

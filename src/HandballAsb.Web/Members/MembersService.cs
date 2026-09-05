@@ -1,4 +1,7 @@
 using HandballAsb.Web.Models;
+using HandballAsb.Web.Profile;
+using HandballAsb.Web.Users;
+using Supabase.Postgrest.Exceptions;
 
 namespace HandballAsb.Web.Members;
 
@@ -28,6 +31,33 @@ public sealed class MembersService
     {
         var users = await _client.From<UserRow>().Get();
         return users.Models;
+    }
+
+    /// <summary>
+    /// Corrige le nom d'affichage d'un tiers depuis l'écran Gestion d'équipes (Admin uniquement,
+    /// issue #98) — même validation et même gestion de la contrainte d'unicité que le self-service
+    /// de <see cref="ProfileService.UpdateDisplayNameAsync"/>, mais ciblée sur <paramref name="userId"/>
+    /// plutôt que l'appelant. Aucune vérification du flag Admin ici : réservée à l'appelant (Members.razor),
+    /// la policy RLS `user_update_self_or_admin` fait déjà foi côté base.
+    /// </summary>
+    public async Task UpdateDisplayNameAsync(Guid userId, string displayName)
+    {
+        var normalized = DisplayNameValidator.Normalize(displayName);
+
+        var user = await _client.From<UserRow>().Where(u => u.Id == userId).Single()
+            ?? throw new InvalidOperationException($"Utilisateur {userId} introuvable.");
+        user.DisplayName = normalized;
+
+        try
+        {
+            await _client.From<UserRow>().Where(u => u.Id == userId).Update(user);
+        }
+        // 409 Conflict : réponse Postgrest pour une violation de contrainte unique
+        // (`user.display_name unique`, spec #56) — https://postgrest.org/en/stable/references/errors.html.
+        catch (PostgrestException ex) when (ex.StatusCode == 409)
+        {
+            throw new DisplayNameAlreadyTakenException(normalized);
+        }
     }
 
     /// <summary>

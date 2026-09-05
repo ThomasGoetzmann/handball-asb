@@ -3,6 +3,7 @@
 @inherits AuthenticatedPageBase
 @using HandballAsb.Web.Members
 @using HandballAsb.Web.Models
+@using HandballAsb.Web.Profile
 @inject MembersService MembersService
 @inject CreateUserClient CreateUserClient
 @inject SetUserBlockedClient SetUserBlockedClient
@@ -68,7 +69,19 @@ else
                 {
                     <tr class="member-row" data-user-id="@member.UserId">
                         <td>
-                            @member.DisplayName
+                            @if (_isAdmin)
+                            {
+                                <input type="text" class="display-name-input" value="@member.DisplayName"
+                                       @onchange="e => SaveDisplayNameAsync(member.UserId, (string)e.Value!)" />
+                                @if (_displayNameError is not null && _displayNameErrorUserId == member.UserId)
+                                {
+                                    <span class="error">@_displayNameError</span>
+                                }
+                            }
+                            else
+                            {
+                                @member.DisplayName
+                            }
                             @if (member.IsAdmin)
                             {
                                 <span class="admin-badge">Admin</span>
@@ -113,6 +126,9 @@ else
     private string _newDisplayName = string.Empty;
     private bool _creating;
     private string? _createError;
+
+    private Guid? _displayNameErrorUserId;
+    private string? _displayNameError;
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
@@ -168,6 +184,32 @@ else
 
         await MembersService.SetRoleAsync(userId, teamId, role, isChecked);
         await ReloadAsync(authenticated.UserId);
+    }
+
+    private async Task SaveDisplayNameAsync(Guid userId, string displayName)
+    {
+        if (Authenticated is not { } authenticated)
+        {
+            return;
+        }
+
+        _displayNameError = null;
+        _displayNameErrorUserId = null;
+        try
+        {
+            await MembersService.UpdateDisplayNameAsync(userId, displayName);
+            await ReloadAsync(authenticated.UserId);
+        }
+        catch (ArgumentException ex)
+        {
+            _displayNameError = ex.Message;
+            _displayNameErrorUserId = userId;
+        }
+        catch (DisplayNameAlreadyTakenException)
+        {
+            _displayNameError = "Ce nom d'affichage est déjà pris.";
+            _displayNameErrorUserId = userId;
+        }
     }
 
     private async Task ToggleBlockedAsync(Guid userId, bool blocked)
