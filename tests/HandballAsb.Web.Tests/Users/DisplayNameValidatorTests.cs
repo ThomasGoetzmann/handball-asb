@@ -1,12 +1,13 @@
-using HandballAsb.Web.Profile;
+using HandballAsb.Web.Users;
 
-namespace HandballAsb.Web.Tests.Profile;
+namespace HandballAsb.Web.Tests.Users;
 
 /// <summary>
-/// Tests unitaires de <c>ProfileService.NormalizeDisplayName</c> (validation UI, spec #56 : non vide
-/// après trim, longueur max ~50 caractères) — pure, aucun accès Supabase, donc testable directement.
+/// Tests unitaires de <c>DisplayNameValidator.Normalize</c> (validation partagée entre le self-service
+/// (spec #56) et la correction d'un tiers par un Admin, issue #98/#112) — pure, aucun accès Supabase,
+/// donc testable directement.
 /// </summary>
-public class ProfileServiceNormalizeDisplayNameTests
+public class DisplayNameValidatorTests
 {
     [Fact]
     public void RetireLesEspacesEnDebutEtFin()
@@ -14,7 +15,7 @@ public class ProfileServiceNormalizeDisplayNameTests
         // Arrange
 
         // Act
-        var normalized = ProfileService.NormalizeDisplayName("  Jojo  ");
+        var normalized = DisplayNameValidator.Normalize("  Jojo  ");
 
         // Assert
         Assert.Equal("Jojo", normalized);
@@ -26,7 +27,7 @@ public class ProfileServiceNormalizeDisplayNameTests
         // Arrange
 
         // Act / Assert
-        Assert.Throws<ArgumentException>(() => ProfileService.NormalizeDisplayName("   "));
+        Assert.Throws<ArgumentException>(() => DisplayNameValidator.Normalize("   "));
     }
 
     [Fact]
@@ -36,7 +37,7 @@ public class ProfileServiceNormalizeDisplayNameTests
         var tropLong = new string('a', 51);
 
         // Act / Assert
-        Assert.Throws<ArgumentException>(() => ProfileService.NormalizeDisplayName(tropLong));
+        Assert.Throws<ArgumentException>(() => DisplayNameValidator.Normalize(tropLong));
     }
 
     [Fact]
@@ -46,7 +47,7 @@ public class ProfileServiceNormalizeDisplayNameTests
         var limite = new string('a', 50);
 
         // Act
-        var normalized = ProfileService.NormalizeDisplayName(limite);
+        var normalized = DisplayNameValidator.Normalize(limite);
 
         // Assert
         Assert.Equal(limite, normalized);

@@ -1,4 +1,5 @@
 using HandballAsb.Web.Models;
+using HandballAsb.Web.Users;
 using Supabase.Postgrest.Exceptions;
 
 namespace HandballAsb.Web.Profile;
@@ -9,8 +10,6 @@ namespace HandballAsb.Web.Profile;
 /// </summary>
 public sealed class ProfileService
 {
-    private const int DisplayNameMaxLength = 50;
-
     private readonly Supabase.Client _client;
 
     public ProfileService(Supabase.Client client)
@@ -45,7 +44,7 @@ public sealed class ProfileService
     /// </summary>
     public async Task UpdateDisplayNameAsync(Guid userId, string displayName)
     {
-        var normalized = NormalizeDisplayName(displayName);
+        var normalized = DisplayNameValidator.Normalize(displayName);
 
         var user = await LoadOwnUserAsync(userId);
         user.DisplayName = normalized;
@@ -60,27 +59,6 @@ public sealed class ProfileService
         {
             throw new DisplayNameAlreadyTakenException(normalized);
         }
-    }
-
-    /// <summary>
-    /// Valide et normalise un nom d'affichage saisi (spec #56 : non vide après trim, longueur max
-    /// ~50 caractères, aucune restriction de caractères). Pure — testée directement en unitaire.
-    /// </summary>
-    internal static string NormalizeDisplayName(string displayName)
-    {
-        var trimmed = displayName.Trim();
-        if (trimmed.Length == 0)
-        {
-            throw new ArgumentException("Le nom d'affichage ne peut pas être vide.", nameof(displayName));
-        }
-
-        if (trimmed.Length > DisplayNameMaxLength)
-        {
-            throw new ArgumentException(
-                $"Le nom d'affichage ne peut pas dépasser {DisplayNameMaxLength} caractères.", nameof(displayName));
-        }
-
-        return trimmed;
     }
 
     /// <summary>
