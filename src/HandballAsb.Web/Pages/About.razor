@@ -1,0 +1,97 @@
+@page "/a-propos"
+@layout AppLayout
+@inherits AuthenticatedPageBase
+@using HandballAsb.Web.AppFeatures
+@using HandballAsb.Web.AppVersion
+@inject AppVersionService AppVersionService
+@inject AppFeaturesService AppFeaturesService
+
+@if (Authenticated is null)
+{
+    <p>Chargement…</p>
+}
+else
+{
+    <div class="panel-header">
+        <a href="/" class="back">← Retour</a>
+        <b>À propos</b>
+        <span></span>
+    </div>
+
+    <div class="preferences-panel">
+        <span class="settings-section-title">Version</span>
+        <div class="preferences-options">
+            <div class="version-info">@_versionLabel</div>
+        </div>
+
+        <span class="settings-section-title">Source des données Matchs</span>
+        <div class="preferences-options">
+            <p>
+                Les Matchs sont importés depuis la FFHB (Fédération Française de Handball),
+                mis à jour chaque semaine.
+            </p>
+        </div>
+
+        @if (HasContactInfo)
+        {
+            <span class="settings-section-title">Contact</span>
+            <div class="preferences-options">
+                @if (!string.IsNullOrEmpty(ContactName))
+                {
+                    <p>@ContactName</p>
+                }
+                @if (!string.IsNullOrEmpty(ContactEmail))
+                {
+                    <p>@ContactEmail</p>
+                }
+                @if (!string.IsNullOrEmpty(ContactPhone))
+                {
+                    <p>@ContactPhone</p>
+                }
+            </div>
+        }
+
+        <span class="settings-section-title">Fonctionnalités</span>
+        @if (_featureSections.Count == 0)
+        {
+            <div class="preferences-options">
+                <p class="empty">Aucune fonctionnalité listée.</p>
+            </div>
+        }
+        else
+        {
+            @foreach (var section in _featureSections)
+            {
+                <span class="settings-subsection-title">@section.Name</span>
+                <div class="preferences-options">
+                    <ul>
+                        @foreach (var feature in section.Features)
+                        {
+                            <li>@feature</li>
+                        }
+                    </ul>
+                </div>
+            }
+        }
+    </div>
+}
+
+@code {
+    // Constantes en dur (issue #97) : valeurs statiques rares à changer, pas connues à
+    // l'implémentation — chaque champ masqué individuellement s'il est vide.
+    private const string ContactName = "";
+    private const string ContactEmail = "";
+    private const string ContactPhone = "";
+
+    private static bool HasContactInfo =>
+        !string.IsNullOrEmpty(ContactName) || !string.IsNullOrEmpty(ContactEmail) || !string.IsNullOrEmpty(ContactPhone);
+
+    private string _versionLabel = "";
+    private IReadOnlyList<FeatureSection> _featureSections = [];
+
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
+    {
+        _versionLabel = await AppVersionService.LoadLabelAsync();
+        _featureSections = await AppFeaturesService.LoadFeaturesAsync();
+    }
+}
