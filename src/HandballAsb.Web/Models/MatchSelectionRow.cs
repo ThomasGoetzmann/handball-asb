@@ -19,8 +19,10 @@ public class MatchSelectionRow : BaseModel
     [Column("response_id")]
     public Guid ResponseId { get; set; }
 
+    // Nullable : mis à NULL par l'Anonymisation RGPD d'une Saison passée (issue #131,
+    // CONTEXT.md § Anonymisation) — jamais NULL pour une Sélection fraîchement créée.
     [Column("selected_by")]
-    public Guid SelectedBy { get; set; }
+    public Guid? SelectedBy { get; set; }
 
     [Column("selected_at")]
     public DateTime SelectedAt { get; set; }
