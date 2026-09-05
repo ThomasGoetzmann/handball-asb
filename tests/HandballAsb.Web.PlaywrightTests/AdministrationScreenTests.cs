@@ -72,4 +72,25 @@ public sealed class AdministrationScreenTests(TrainingScreenFixture fixture)
             await page.Context.CloseAsync();
         }
     }
+
+    [Fact]
+    public async Task AdministrationPage_ShowsAnonymizationSection()
+    {
+        // Arrange : Anonymisation RGPD (issue #117), déplacée de l'écran Équipe vers Administration
+        // (issue #121) — réservée à l'Admin, la page elle-même n'est déjà accessible qu'à lui.
+        var page = await fixture.LoginAsync(AdminEmail);
+        try
+        {
+            // Act
+            await page.Locator("button.gear-button").ClickAsync();
+            await page.Locator(".settings-menu button:has-text('Administration')").ClickAsync();
+
+            // Assert
+            await Assertions.Expect(page.Locator(".section-heading:has-text('Anonymisation')")).ToBeVisibleAsync();
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
 }

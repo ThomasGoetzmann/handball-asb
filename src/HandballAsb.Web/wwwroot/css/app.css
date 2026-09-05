@@ -683,6 +683,36 @@ body {
     text-align: left;
 }
 
+/* Lignes Utilisateur/Joueur de l'écran Équipe : espace vertical réduit par rapport au reste du
+   tableau (retour utilisateur), une ligne par personne doit rester compacte. */
+.members-table tbody tr.member-row td {
+    padding-top: 3px;
+    padding-bottom: 3px;
+}
+
+/* Boutons de tri des colonnes (écran Statistiques, issue #121) : rendu comme un simple en-tête
+   cliquable, pas comme un bouton classique. */
+.sort-button {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-weight: inherit;
+    color: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+/* Écran Statistiques (issue #121) : colonnes resserrées sur leur contenu (le nom le plus long,
+   des en-têtes courts) plutôt qu'étirées sur toute la largeur comme .members-table par défaut. */
+.attendance-stats-table {
+    width: auto;
+}
+
+.attendance-stats-table td {
+    white-space: nowrap;
+}
+
 .blocked-badge {
     align-self: flex-start;
     padding: 3px 10px;

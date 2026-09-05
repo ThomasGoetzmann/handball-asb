@@ -2,8 +2,11 @@
 @layout AppLayout
 @inherits AuthenticatedPageBase
 @using HandballAsb.Web.Administration
+@using HandballAsb.Web.Members
 @inject TriggerScraperClient TriggerScraperClient
 @inject ScraperRunService ScraperRunService
+@inject MembersService MembersService
+@inject SeasonAnonymizationClient SeasonAnonymizationClient
 
 @if (Authenticated is null)
 {
@@ -41,6 +44,59 @@ else
             @(_triggering ? "Lancement…" : "Relancer l'import FFHB")
         </button>
     </div>
+
+    <h3 class="section-heading">Anonymisation RGPD des Saisons passées</h3>
+
+    @if (_anonymizationError is not null)
+    {
+        <p class="error">@_anonymizationError</p>
+    }
+
+    @if (_seasonAnonymizations.Count == 0)
+    {
+        <p class="empty">Aucune Saison passée entièrement écoulée pour l'instant.</p>
+    }
+    else
+    {
+        <table class="members-table">
+            <thead>
+                <tr>
+                    <th>Saison</th>
+                    <th>Réponses identifiées restantes</th>
+                    <th>Dernière anonymisation</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var season in _seasonAnonymizations)
+                {
+                    <tr class="season-anonymization-row">
+                        <td>@SeasonLabel(season.SeasonStartDate)</td>
+                        <td>@season.PendingResponseCount</td>
+                        <td>
+                            @if (season.LastPerformedAt is { } performedAt)
+                            {
+                                @($"{performedAt:dd/MM/yyyy} par {season.LastPerformedByDisplayName}")
+                            }
+                            else
+                            {
+                                <span class="empty">Jamais</span>
+                            }
+                        </td>
+                        <td>
+                            @if (season.PendingResponseCount > 0)
+                            {
+                                <button type="button" class="block-toggle" disabled="@_anonymizing"
+                                        @onclick="() => AnonymizeSeasonAsync(season.SeasonStartDate)">
+                                    Anonymiser
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
 }
 
 @code {
@@ -49,9 +105,14 @@ else
     private string? _error;
     private DateTime? _lastSuccessfulRunAt;
 
+    private IReadOnlyList<SeasonAnonymizationSummary> _seasonAnonymizations = [];
+    private bool _anonymizing;
+    private string? _anonymizationError;
+
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
         _lastSuccessfulRunAt = await ScraperRunService.GetLastSuccessfulRunAtAsync();
+        _seasonAnonymizations = await MembersService.LoadSeasonAnonymizationSummariesAsync();
     }
 
     private async Task TriggerScraperAsync()
@@ -73,6 +134,29 @@ else
         finally
         {
             _triggering = false;
+        }
+    }
+
+    private static string SeasonLabel(DateTime seasonStartDate) => $"{seasonStartDate.Year}-{seasonStartDate.Year + 1}";
+
+    private async Task AnonymizeSeasonAsync(DateTime seasonStartDate)
+    {
+        _anonymizationError = null;
+        _anonymizing = true;
+        try
+        {
+            var result = await SeasonAnonymizationClient.AnonymizeAsync(seasonStartDate);
+            if (!result.Ok)
+            {
+                _anonymizationError = result.Error;
+                return;
+            }
+
+            _seasonAnonymizations = await MembersService.LoadSeasonAnonymizationSummariesAsync();
+        }
+        finally
+        {
+            _anonymizing = false;
         }
     }
 }
