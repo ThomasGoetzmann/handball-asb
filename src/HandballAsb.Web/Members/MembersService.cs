@@ -180,4 +180,81 @@ public sealed class MembersService
                 break;
         }
     }
+
+    /// <summary>
+    /// Charge et assemble les Saisons éligibles pour la section Anonymisation RGPD de l'écran
+    /// Membres (issue #117) — voir <see cref="BuildSeasonAnonymizationSummaries"/>.
+    /// </summary>
+    public async Task<IReadOnlyList<SeasonAnonymizationSummary>> LoadSeasonAnonymizationSummariesAsync()
+    {
+        var trainings = (await _client.From<TrainingRow>().Get()).Models;
+        var matches = (await _client.From<MatchRow>().Get()).Models;
+        var responses = (await _client.From<ResponseRow>().Get()).Models;
+        var audits = (await _client.From<SeasonAnonymizationRow>().Get()).Models;
+        var users = await LoadAllUsersAsync();
+
+        return BuildSeasonAnonymizationSummaries(trainings, matches, responses, audits, users, DateTime.UtcNow);
+    }
+
+    /// <summary>
+    /// Construit la liste des Saisons passées entièrement écoulées (jamais la Saison en cours,
+    /// CONTEXT.md § Anonymisation) pour la section Anonymisation RGPD de l'écran Membres : une ligne
+    /// par Saison ayant soit une Réponse encore identifiée, soit un historique d'exécution — triées
+    /// de la plus récente à la plus ancienne. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static List<SeasonAnonymizationSummary> BuildSeasonAnonymizationSummaries(
+        IReadOnlyList<TrainingRow> trainings,
+        IReadOnlyList<MatchRow> matches,
+        IReadOnlyList<ResponseRow> responses,
+        IReadOnlyList<SeasonAnonymizationRow> audits,
+        IReadOnlyList<UserRow> users,
+        DateTime now)
+    {
+        var startsAtByTrainingId = trainings.ToDictionary(t => t.Id, t => t.StartsAt);
+        var startsAtByMatchId = matches
+            .Where(m => m.StartsAt is not null)
+            .ToDictionary(m => m.Id, m => m.StartsAt!.Value);
+        var displayNameByUserId = users.ToDictionary(u => u.Id, u => u.DisplayName);
+
+        var pendingCountBySeason = new Dictionary<DateTime, int>();
+        foreach (var response in responses)
+        {
+            if (response.UserId is null)
+            {
+                continue;
+            }
+
+            // La FK training_id/match_id garantit que le Rdv référencé existe dans la liste chargée.
+            var rdvStartsAt = response.TrainingId is { } trainingId
+                ? startsAtByTrainingId[trainingId]
+                : startsAtByMatchId[response.MatchId!.Value];
+
+            var seasonStartDate = Season.StartDateFor(rdvStartsAt);
+            if (!Season.IsFullyElapsed(seasonStartDate, now))
+            {
+                continue;
+            }
+
+            pendingCountBySeason[seasonStartDate] = pendingCountBySeason.GetValueOrDefault(seasonStartDate) + 1;
+        }
+
+        var lastAuditBySeason = audits
+            .GroupBy(a => a.SeasonStartDate)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.PerformedAt).First());
+
+        var seasonStartDates = pendingCountBySeason.Keys.Union(lastAuditBySeason.Keys);
+
+        return seasonStartDates
+            .OrderByDescending(s => s)
+            .Select(seasonStartDate =>
+            {
+                var lastAudit = lastAuditBySeason.GetValueOrDefault(seasonStartDate);
+                return new SeasonAnonymizationSummary(
+                    seasonStartDate,
+                    pendingCountBySeason.GetValueOrDefault(seasonStartDate),
+                    lastAudit?.PerformedAt,
+                    lastAudit is null ? null : displayNameByUserId.GetValueOrDefault(lastAudit.PerformedBy));
+            })
+            .ToList();
+    }
 }

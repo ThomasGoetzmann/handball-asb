@@ -383,7 +383,9 @@ public sealed class MatchService
                 byMatch[matchId] = byUser;
             }
 
-            byUser[response.UserId] = response.Value;
+            // UserId non-null : n'agit que sur des Matchs à venir (LoadUpcomingAsync), jamais
+            // anonymisés (issue #117, réservé aux Saisons passées).
+            byUser[response.UserId!.Value] = response.Value;
         }
 
         return byMatch;
