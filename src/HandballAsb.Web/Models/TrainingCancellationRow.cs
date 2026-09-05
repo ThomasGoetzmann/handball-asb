@@ -27,4 +27,7 @@ public class TrainingCancellationRow : BaseModel
 
     [Column("created_by")]
     public Guid CreatedBy { get; set; }
+
+    [Column("created_at", ignoreOnInsert: true)]
+    public DateTime CreatedAt { get; set; }
 }

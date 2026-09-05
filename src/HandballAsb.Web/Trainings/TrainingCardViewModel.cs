@@ -17,4 +17,5 @@ public sealed record TrainingCardViewModel(
     IReadOnlyList<string> PresentNames,
     IReadOnlyList<string> AbsentNames,
     IReadOnlyList<string> UnknownNames,
-    string? MyResponse);
+    string? MyResponse,
+    string? CancellationReason);
