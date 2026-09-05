@@ -19,6 +19,7 @@ var runner = new ScraperRunner(
     new FfhbHtmlClient(http),
     new FfhbIcsClient(http),
     new SupabaseMatchRepository(supabase),
+    new SupabaseScraperRunRepository(supabase),
     ScraperOptions.Betschdorf);
 
 await runner.RunAsync();

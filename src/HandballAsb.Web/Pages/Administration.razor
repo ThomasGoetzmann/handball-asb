@@ -3,6 +3,7 @@
 @inherits AuthenticatedPageBase
 @using HandballAsb.Web.Administration
 @inject TriggerScraperClient TriggerScraperClient
+@inject ScraperRunService ScraperRunService
 
 @if (Authenticated is null)
 {
@@ -27,6 +28,15 @@ else
             <p class="confirmation">Import lancé. Patiente environ 5 minutes avant de rafraîchir la page Matchs.</p>
         }
 
+        @if (_lastSuccessfulRunAt is { } lastSuccessfulRunAt)
+        {
+            <p class="empty">Dernière mise à jour réussie à partir de FFHB le @lastSuccessfulRunAt.ToLocalTime().ToString("dd/MM/yyyy à HH:mm").</p>
+        }
+        else
+        {
+            <p class="empty">Aucune mise à jour FFHB réussie pour l'instant.</p>
+        }
+
         <button type="button" disabled="@_triggering" @onclick="TriggerScraperAsync">
             @(_triggering ? "Lancement…" : "Relancer l'import FFHB")
         </button>
@@ -37,6 +47,12 @@ else
     private bool _triggering;
     private bool _confirmationVisible;
     private string? _error;
+    private DateTime? _lastSuccessfulRunAt;
+
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
+    {
+        _lastSuccessfulRunAt = await ScraperRunService.GetLastSuccessfulRunAtAsync();
+    }
 
     private async Task TriggerScraperAsync()
     {
