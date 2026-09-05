@@ -1,6 +1,7 @@
 @using System.Globalization
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Trainings
+@inject MatchSelectionClipboard MatchSelectionClipboard
 
 <div class="card @(Match.Cancelled ? "muted" : "")">
     @if (Match.StartsAt is not null && !Match.Cancelled)
@@ -40,41 +41,55 @@
        Matchs manuels ; "Annuler" reste ouvert quel que soit le source. *@
     @if (!Match.Cancelled && IsCoachOrAdmin)
     {
-        <div class="card-menu">
-            <button type="button" class="menu-trigger" @onclick="() => _menuOpen = !_menuOpen" title="Actions">
-                <i class="bi bi-three-dots"></i>
-            </button>
-            @if (_menuOpen)
+        <div class="card-actions">
+            @if (Match.StartsAt is not null)
             {
-                <div class="menu-backdrop" @onclick="CloseMenu"></div>
-                @if (_confirmingDelete)
-                {
-                    <div class="menu-dropdown menu-confirm">
-                        <p>Supprimer définitivement ce Match ?</p>
-                        <div class="menu-confirm-actions">
-                            <button type="button" disabled="@_sending" @onclick="DeleteAsync">Confirmer</button>
-                            <button type="button" @onclick="() => _confirmingDelete = false">Annuler</button>
-                        </div>
-                    </div>
-                }
-                else
-                {
-                    <div class="menu-dropdown">
-                        <button type="button" class="menu-item" @onclick="EditAsync">
-                            <i class="bi bi-pencil"></i> Modifier ce Match
-                        </button>
-                        <button type="button" class="menu-item icon-x" disabled="@_sending" @onclick="CancelViaMenuAsync">
-                            <i class="bi bi-x-lg"></i> Annuler ce Match
-                        </button>
-                        @if (Match.Source == "manual")
-                        {
-                            <button type="button" class="menu-item danger" @onclick="() => _confirmingDelete = true">
-                                <i class="bi bi-trash"></i> Supprimer ce Match
-                            </button>
-                        }
-                    </div>
-                }
+                <a class="select-players-btn" href="@($"/matchs/{Match.MatchId}/selection")">
+                    <i class="bi bi-check2-square"></i> Sélectionner les joueurs
+                </a>
             }
+            <div class="card-menu">
+                <button type="button" class="menu-trigger" @onclick="() => _menuOpen = !_menuOpen" title="Actions">
+                    <i class="bi bi-three-dots"></i>
+                </button>
+                @if (_menuOpen)
+                {
+                    <div class="menu-backdrop" @onclick="CloseMenu"></div>
+                    @if (_confirmingDelete)
+                    {
+                        <div class="menu-dropdown menu-confirm">
+                            <p>Supprimer définitivement ce Match ?</p>
+                            <div class="menu-confirm-actions">
+                                <button type="button" disabled="@_sending" @onclick="DeleteAsync">Confirmer</button>
+                                <button type="button" @onclick="() => _confirmingDelete = false">Annuler</button>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="menu-dropdown">
+                            <button type="button" class="menu-item" @onclick="EditAsync">
+                                <i class="bi bi-pencil"></i> Modifier ce Match
+                            </button>
+                            @if (Match.PresentPlayers.Any(p => p.Selected))
+                            {
+                                <button type="button" class="menu-item" @onclick="CopySelectionAsync">
+                                    <i class="bi bi-clipboard"></i> @(_copied ? "Sélection copiée ✓" : "Copier la Sélection")
+                                </button>
+                            }
+                            <button type="button" class="menu-item icon-x" disabled="@_sending" @onclick="CancelViaMenuAsync">
+                                <i class="bi bi-x-lg"></i> Annuler ce Match
+                            </button>
+                            @if (Match.Source == "manual")
+                            {
+                                <button type="button" class="menu-item danger" @onclick="() => _confirmingDelete = true">
+                                    <i class="bi bi-trash"></i> Supprimer ce Match
+                                </button>
+                            }
+                        </div>
+                    }
+                }
+            </div>
         </div>
     }
 
@@ -87,13 +102,41 @@
         {
             <div class="breakdown">
                 <div class="present">
-                    <span class="count">@Match.PresentNames.Count présent@(Plural(Match.PresentNames.Count))</span>
-                    <ul>
-                        @foreach (var name in Match.PresentNames)
-                        {
-                            <li>@name</li>
-                        }
-                    </ul>
+                    <span class="count">@Match.PresentPlayers.Count présent@(Plural(Match.PresentPlayers.Count))</span>
+                    @if (Match.PresentPlayers.Any(p => p.Selected))
+                    {
+                        var selectedCount = Match.PresentPlayers.Count(p => p.Selected);
+                        var notSelectedCount = Match.PresentPlayers.Count - selectedCount;
+                        @* Scission Sélectionnés / non-sélectionnés dès qu'une Sélection existe pour ce
+                           Match (#118) — affichage plat inchangé sinon (branche else ci-dessous). *@
+                        <div class="selected-group">
+                            <span class="subcount">@selectedCount sélectionné@(Plural(selectedCount)):</span>
+                            <ul>
+                                @foreach (var player in Match.PresentPlayers.Where(p => p.Selected))
+                                {
+                                    <li><i class="bi bi-person-check-fill"></i>@player.Name</li>
+                                }
+                            </ul>
+                        </div>
+                        <div class="not-selected-group">
+                            <span class="subcount">@notSelectedCount non-sélectionné@(Plural(notSelectedCount))</span>
+                            <ul>
+                                @foreach (var player in Match.PresentPlayers.Where(p => !p.Selected))
+                                {
+                                    <li>@player.Name</li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                    else
+                    {
+                        <ul>
+                            @foreach (var player in Match.PresentPlayers)
+                            {
+                                <li>@player.Name</li>
+                            }
+                        </ul>
+                    }
                 </div>
                 <div class="absent">
                     <span class="count">@Match.AbsentNames.Count absent@(Plural(Match.AbsentNames.Count))</span>
@@ -118,7 +161,13 @@
         else
         {
             <div class="summary-line">
-                <span class="present-text">@Match.PresentNames.Count présent@(Plural(Match.PresentNames.Count))</span>,
+                <span class="present-text">
+                    @Match.PresentPlayers.Count présent@(Plural(Match.PresentPlayers.Count))
+                    @if (Match.PresentPlayers.Any(p => p.Selected))
+                    {
+                        <text> (@Match.PresentPlayers.Count(p => p.Selected) sélectionné@(Plural(Match.PresentPlayers.Count(p => p.Selected))))</text>
+                    }
+                </span>,
                 <span class="absent-text">@Match.AbsentNames.Count absent@(Plural(Match.AbsentNames.Count))</span>,
                 <span class="unknown-text">@Match.UnknownNames.Count sans réponse</span>
             </div>
@@ -187,10 +236,24 @@
     private bool _sending;
     private bool _menuOpen;
     private bool _confirmingDelete;
+    private bool _copied;
 
     private void ToggleExpanded() => _expanded = !_expanded;
 
     private static string Plural(int count) => count > 1 ? "s" : "";
+
+    // Reste dans le menu ⋯ (pas de fermeture immédiate) pour montrer la confirmation "Sélection
+    // copiée ✓" à même le libellé (variante C retenue, issue #90) — pas de nouveau pattern toast.
+    private async Task CopySelectionAsync()
+    {
+        var selectedNames = Match.PresentPlayers.Where(p => p.Selected).Select(p => p.Name).ToList();
+        await MatchSelectionClipboard.CopyAsync(Match.Opponent, Match.StartsAt!.Value, Match.Location, selectedNames);
+        _copied = true;
+        StateHasChanged();
+        await Task.Delay(2000);
+        _copied = false;
+        _menuOpen = false;
+    }
 
     private async Task RespondAsync(string value)
     {
