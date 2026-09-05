@@ -1,6 +1,14 @@
 namespace HandballAsb.Web.Matches;
 
 /// <summary>
+/// Un Présent au Match, avec son identité (issue #118) — nécessaire pour cocher/décocher sa
+/// Sélection sur <c>/matchs/{id}/selection</c> et pour scinder le breakdown "Présents" en
+/// Sélectionnés / non-sélectionnés sur <see cref="Components.Matches.MatchCard"/>. SelectedAt
+/// (null si non sélectionné) ordonne l'affichage de la pastille de rang sur l'écran de Sélection.
+/// </summary>
+public sealed record PresentPlayer(Guid UserId, Guid ResponseId, string Name, bool Selected, DateTime? SelectedAt);
+
+/// <summary>
 /// Une carte Match affichée à l'écran, avec les Réponses agrégées (spec §7.1, issue #22).
 /// Contrairement à l'Entraînement, un Match est toujours une ligne réelle (seed ou scraper,
 /// jamais généré côté client) : pas d'équivalent occurrence virtuelle, donc pas de MatchId nul.
@@ -20,7 +28,7 @@ public sealed record MatchCardViewModel(
     double? LocationLon,
     string Source,
     bool Cancelled,
-    IReadOnlyList<string> PresentNames,
+    IReadOnlyList<PresentPlayer> PresentPlayers,
     IReadOnlyList<string> AbsentNames,
     IReadOnlyList<string> UnknownNames,
     string? MyResponse);

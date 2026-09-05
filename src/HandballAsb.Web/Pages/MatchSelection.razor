@@ -1,0 +1,216 @@
+@page "/matchs/{MatchId:guid}/selection"
+@layout AppLayout
+@inherits AuthenticatedPageBase
+@using HandballAsb.Web.Auth
+@using HandballAsb.Web.Matches
+@using HandballAsb.Web.Models
+@using HandballAsb.Web.Trainings
+@inject MatchService MatchService
+@inject TrainingService TrainingService
+@inject MatchSelectionClipboard MatchSelectionClipboard
+
+@if (Authenticated is null || _loading)
+{
+    <p>Chargement…</p>
+}
+else if (_match is not null)
+{
+    <div class="panel-header">
+        <a href="/matchs" class="back">← Retour</a>
+        <b>Sélection – @(_match.Opponent ?? "Adversaire à confirmer")</b>
+        <span></span>
+    </div>
+
+    @if (_actionError is not null)
+    {
+        <p class="error">@_actionError</p>
+    }
+
+    @if (_readOnly)
+    {
+        <p class="selection-readonly">Ce Match est passé : la Sélection n'est plus modifiable.</p>
+    }
+
+    <p class="selection-count">
+        <span class="selection-count-highlight">
+            @_players.Count(p => p.Selected) sélectionné@(Plural(_players.Count(p => p.Selected)))
+        </span>
+        sur @_players.Count présent@(Plural(_players.Count))
+    </p>
+
+    @if (_players.Count == 0)
+    {
+        <p class="empty">Aucun Présent pour ce Match.</p>
+    }
+    else
+    {
+        <div class="selection-actions">
+            <button type="button" disabled="@(_readOnly || _players.All(p => p.Selected))" @onclick="SelectAllAsync">
+                <i class="bi bi-check-all"></i> Tous
+            </button>
+            <button type="button" disabled="@(_readOnly || _players.All(p => !p.Selected))" @onclick="DeselectAllAsync">
+                <i class="bi bi-x-circle"></i> Aucun
+            </button>
+            @if (_players.Any(p => p.Selected))
+            {
+                <button type="button" @onclick="CopySelectionAsync">
+                    <i class="bi bi-clipboard"></i> @(_copied ? "Sélection copiée ✓" : "Copier la Sélection")
+                </button>
+            }
+        </div>
+
+        <ul class="selection-list">
+            @foreach (var player in _players)
+            {
+                <li>
+                    <label>
+                        <input type="checkbox" checked="@player.Selected" disabled="@_readOnly"
+                               @onchange="@(e => ToggleAsync(player, (bool)e.Value!))" />
+                        @if (RankOf(player) is { } rank)
+                        {
+                            <span class="selection-rank">@rank</span>
+                        }
+                        @player.Name
+                    </label>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid MatchId { get; set; }
+
+    private bool _loading = true;
+    private MatchRow? _match;
+    private bool _readOnly;
+    private Guid _currentUserId;
+    private string? _actionError;
+    private List<PresentPlayer> _players = [];
+    private bool _copied;
+
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
+    {
+        var match = await MatchService.LoadMatchAsync(MatchId);
+        if (match is null || !MatchService.CanAccessSelectionScreen(match.Cancelled, match.StartsAt))
+        {
+            NavigationManager.NavigateTo("/matchs", replace: true);
+            return;
+        }
+
+        if (!await TrainingService.IsCoachOrAdminAsync(match.TeamId, authenticated.UserId))
+        {
+            NavigationManager.NavigateTo("/matchs", replace: true);
+            return;
+        }
+
+        _match = match;
+        _currentUserId = authenticated.UserId;
+        _readOnly = MatchService.IsSelectionReadOnly(match.StartsAt!.Value, DateTime.UtcNow);
+        _players = (await MatchService.LoadPresentPlayersAsync(MatchId, match.TeamId)).ToList();
+        _loading = false;
+    }
+
+    private static string Plural(int count) => count > 1 ? "s" : "";
+
+    // Rang de Sélection (1er, 2e, ...) : indique à l'Entraîneur le combientième Joueur il est en
+    // train de sélectionner. Basé sur SelectedAt, pas sur l'ordre d'affichage — recalculé à chaque
+    // rendu, la liste reste petite (effectif d'une Équipe).
+    private int? RankOf(PresentPlayer player) =>
+        player.Selected
+            ? _players.Where(p => p.Selected).OrderBy(p => p.SelectedAt).ToList().FindIndex(p => p.UserId == player.UserId) + 1
+            : null;
+
+    private async Task ToggleAsync(PresentPlayer player, bool selected)
+    {
+        if (_readOnly)
+        {
+            return;
+        }
+
+        _actionError = null;
+        var index = _players.IndexOf(player);
+        try
+        {
+            await MatchService.SetSelectedAsync(player.ResponseId, selected, _currentUserId);
+            _players[index] = player with { Selected = selected, SelectedAt = selected ? DateTime.UtcNow : null };
+        }
+        catch (Exception)
+        {
+            _actionError = "Impossible de modifier la Sélection.";
+        }
+    }
+
+    // Sélectionne d'un coup tous les Présents pas encore sélectionnés — dans l'ordre d'affichage
+    // (roster), horodatage croissant par tick pour garder cet ordre stable dans la pastille de rang.
+    private async Task SelectAllAsync()
+    {
+        if (_readOnly)
+        {
+            return;
+        }
+
+        _actionError = null;
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < _players.Count; i++)
+        {
+            if (_players[i].Selected)
+            {
+                continue;
+            }
+
+            try
+            {
+                await MatchService.SetSelectedAsync(_players[i].ResponseId, true, _currentUserId);
+                _players[i] = _players[i] with { Selected = true, SelectedAt = now.AddTicks(i) };
+            }
+            catch (Exception)
+            {
+                _actionError = "Impossible de sélectionner tous les Joueurs.";
+                break;
+            }
+        }
+    }
+
+    // Même MatchSelectionClipboard que le menu ⋯ de MatchCard.razor — un seul point d'entrée pour
+    // le gabarit de texte et l'appel presse-papier (#90/#119).
+    private async Task CopySelectionAsync()
+    {
+        var selectedNames = _players.Where(p => p.Selected).Select(p => p.Name).ToList();
+        await MatchSelectionClipboard.CopyAsync(_match!.Opponent, _match.StartsAt!.Value, _match.Location, selectedNames);
+        _copied = true;
+        StateHasChanged();
+        await Task.Delay(2000);
+        _copied = false;
+    }
+
+    // Opposé de SelectAllAsync : retire d'un coup tous les Présents actuellement sélectionnés.
+    private async Task DeselectAllAsync()
+    {
+        if (_readOnly)
+        {
+            return;
+        }
+
+        _actionError = null;
+        for (var i = 0; i < _players.Count; i++)
+        {
+            if (!_players[i].Selected)
+            {
+                continue;
+            }
+
+            try
+            {
+                await MatchService.SetSelectedAsync(_players[i].ResponseId, false, _currentUserId);
+                _players[i] = _players[i] with { Selected = false, SelectedAt = null };
+            }
+            catch (Exception)
+            {
+                _actionError = "Impossible de désélectionner tous les Joueurs.";
+                break;
+            }
+        }
+    }
+}

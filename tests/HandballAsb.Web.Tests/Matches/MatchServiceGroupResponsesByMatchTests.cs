@@ -28,7 +28,22 @@ public class MatchServiceGroupResponsesByMatchTests
         var grouped = MatchService.GroupResponsesByMatch([Response(matchId, joueur, "present")]);
 
         // Assert
-        Assert.Equal("present", grouped[matchId][joueur]);
+        Assert.Equal("present", grouped[matchId][joueur].Value);
+    }
+
+    [Fact]
+    public void ConserveLIdDeLaReponsePourRetrouverSaSelection()
+    {
+        // Arrange
+        var matchId = Guid.NewGuid();
+        var joueur = Guid.NewGuid();
+        var response = Response(matchId, joueur, "present");
+
+        // Act
+        var grouped = MatchService.GroupResponsesByMatch([response]);
+
+        // Assert
+        Assert.Equal(response.Id, grouped[matchId][joueur].ResponseId);
     }
 
     [Fact]

@@ -788,9 +788,32 @@ body {
 /* Menu secondaire (Entraîneur/Admin) sur une carte Entraînement non annulée : à l'écart du
    chevron pour éviter les clics accidentels (issue #71). Prototype des 3 placements comparés
    sur la branche prototype/issue-71-cancel-button-placement. */
+.card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
+
 .card-menu {
     position: relative;
-    margin-top: 8px;
+}
+
+/* "Sélectionner les joueurs" (#118/#119) : bouton à part, à gauche du menu ⋯, pas une entrée du
+   menu — assez fréquent pour mériter un accès direct depuis la carte. */
+.select-players-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius);
+    padding: 0 10px;
+    height: 28px;
+    font-size: 13px;
+    background: var(--bg);
+    color: var(--ink);
+    text-decoration: none;
+    cursor: pointer;
 }
 
 .card .menu-trigger {
@@ -845,6 +868,117 @@ body {
 
 .restore-row {
     margin-top: 8px;
+}
+
+/* Sous-scission Sélectionnés / non-sélectionnés du breakdown "Présents" (#118), dès qu'une
+   Sélection existe pour le Match — voir MatchCard.razor. Marge plus large avant le second groupe
+   (plutôt qu'entre les deux <ul>) pour bien les distinguer visuellement d'un coup d'œil. */
+.selected-group {
+    margin-top: 4px;
+}
+
+.not-selected-group {
+    margin-top: 14px;
+}
+
+.breakdown .subcount {
+    font-weight: 700;
+    display: block;
+    margin-bottom: 2px;
+}
+
+/* Noms légèrement en retrait avec une icône (#118), plutôt qu'une liste de texte brut. */
+.breakdown .present li {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-left: 6px;
+}
+
+.breakdown .present li i {
+    font-size: 10px;
+    color: var(--muted);
+}
+
+/* Écran de Sélection routé (/matchs/{id}/selection, #118). */
+.selection-count {
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+/* Même traitement que .selection-rank (fond --accent) pour rattacher visuellement le compte au
+   nombre de Sélectionnés déjà mis en évidence joueur par joueur. */
+.selection-count-highlight {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+}
+
+.selection-readonly {
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: var(--muted);
+    font-style: italic;
+}
+
+.selection-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.selection-list li {
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+.selection-list label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.selection-actions {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.selection-actions button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--ink);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+/* Pastille de rang (#119) : le combientième Joueur sélectionné, entre la case et le nom. */
+.selection-rank {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
 }
 
 .restore-row button {

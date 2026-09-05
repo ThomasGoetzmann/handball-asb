@@ -1,3 +1,4 @@
+using System.Globalization;
 using HandballAsb.Web.Models;
 using HandballAsb.Web.Trainings;
 using Microsoft.Extensions.Logging;
@@ -72,24 +73,30 @@ public sealed class MatchService
         var displayNameByUserId = usersTask.Result.Models.ToDictionary(u => u.Id, u => u.DisplayName);
         var responsesByMatch = GroupResponsesByMatch(responsesTask.Result);
 
+        // Sélections des Réponses ci-dessus (#119) — connu seulement une fois les Réponses chargées,
+        // donc après le WhenAll plutôt que parti en parallèle avec lui.
+        var responseIds = responsesTask.Result.Select(r => r.Id).ToList();
+        var selectedAtByResponseId = await LoadSelectedAtByResponseIdAsync(responseIds);
+
         var cards = new List<MatchCardViewModel>();
         foreach (var match in matches)
         {
             var responsesByUserId = responsesByMatch.GetValueOrDefault(match.Id) ?? [];
 
-            var present = new List<string>();
+            var present = new List<PresentPlayer>();
             var absent = new List<string>();
             var unknown = new List<string>();
             foreach (var userId in activePlayerUserIds)
             {
                 var name = displayNameByUserId.GetValueOrDefault(userId, "?");
-                if (!responsesByUserId.TryGetValue(userId, out var value))
+                if (!responsesByUserId.TryGetValue(userId, out var response))
                 {
                     unknown.Add(name);
                 }
-                else if (value == "present")
+                else if (response.Value == "present")
                 {
-                    present.Add(name);
+                    var isSelected = selectedAtByResponseId.TryGetValue(response.ResponseId, out var selectedAt);
+                    present.Add(new PresentPlayer(userId, response.ResponseId, name, isSelected, isSelected ? selectedAt : null));
                 }
                 else
                 {
@@ -111,11 +118,29 @@ public sealed class MatchService
                 present,
                 absent,
                 unknown,
-                responsesByUserId.GetValueOrDefault(currentUserId)));
+                responsesByUserId.TryGetValue(currentUserId, out var myResponse) ? myResponse.Value : null));
         }
 
         _upcomingCache = (teamId, currentUserId, horizon, DateTime.UtcNow, cards);
         return cards;
+    }
+
+    /// <summary>
+    /// Date de Sélection (#119) par Réponse déjà Sélectionnée, parmi celles données — une seule
+    /// requête batchée plutôt qu'une par Réponse. SelectedAt sert à ordonner l'affichage de la
+    /// pastille de rang sur l'écran de Sélection.
+    /// </summary>
+    private async Task<Dictionary<Guid, DateTime>> LoadSelectedAtByResponseIdAsync(IReadOnlyList<Guid> responseIds)
+    {
+        if (responseIds.Count == 0)
+        {
+            return [];
+        }
+
+        var selections = await _client.From<MatchSelectionRow>()
+            .Filter(s => s.ResponseId, Constants.Operator.In, responseIds.ToList())
+            .Get();
+        return selections.Models.ToDictionary(s => s.ResponseId, s => s.SelectedAt);
     }
 
     /// <summary>
@@ -263,6 +288,73 @@ public sealed class MatchService
         {
             existing.Value = value;
             await _client.From<ResponseRow>().Where(r => r.Id == existing.Id).Update(existing);
+
+            // Réponse → Absent : la Sélection éventuelle disparaît avec elle (#89), par code
+            // applicatif — la ligne `response` n'est pas supprimée ici, contrairement au cas
+            // Sans réponse (CancelResponseAsync) où le FK ON DELETE CASCADE suffit.
+            if (value == "absent")
+            {
+                await _client.From<MatchSelectionRow>().Where(s => s.ResponseId == existing.Id).Delete();
+            }
+        }
+
+        _upcomingCache = null;
+    }
+
+    /// <summary>
+    /// Présents au Match donné, avec leur état de Sélection (#118/#119) — indépendant du cache de
+    /// <see cref="LoadUpcomingAsync"/> (doit fonctionner même pour un Match passé, hors de l'horizon
+    /// affiché sur l'écran Match).
+    /// </summary>
+    public async Task<IReadOnlyList<PresentPlayer>> LoadPresentPlayersAsync(Guid matchId, Guid teamId)
+    {
+        var membershipsTask = _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get();
+        var usersTask = _client.From<UserRow>().Get();
+        var responsesTask = _client.From<ResponseRow>().Where(r => r.MatchId == matchId).Get();
+        await Task.WhenAll(membershipsTask, usersTask, responsesTask);
+
+        var activePlayerUserIds = membershipsTask.Result.Models
+            .Where(m => m.Role == "player" && m.EndDate is null)
+            .Select(m => m.UserId)
+            .ToHashSet();
+        var displayNameByUserId = usersTask.Result.Models.ToDictionary(u => u.Id, u => u.DisplayName);
+        var presentResponses = responsesTask.Result.Models
+            .Where(r => r.Value == "present" && activePlayerUserIds.Contains(r.UserId!.Value))
+            .ToList();
+
+        var selectedAtByResponseId = await LoadSelectedAtByResponseIdAsync(presentResponses.Select(r => r.Id).ToList());
+
+        return presentResponses
+            .Select(r =>
+            {
+                var isSelected = selectedAtByResponseId.TryGetValue(r.Id, out var selectedAt);
+                return new PresentPlayer(
+                    r.UserId!.Value,
+                    r.Id,
+                    displayNameByUserId.GetValueOrDefault(r.UserId!.Value, "?"),
+                    isSelected,
+                    isSelected ? selectedAt : null);
+            })
+            .ToList();
+    }
+
+    /// <summary>
+    /// Coche/décoche un Présent dans la Sélection (#118) — écriture immédiate en base, pas de
+    /// brouillon, une ligne `match_selection` par Réponse Présent sélectionnée.
+    /// </summary>
+    public async Task SetSelectedAsync(Guid responseId, bool selected, Guid currentUserId)
+    {
+        if (selected)
+        {
+            await _client.From<MatchSelectionRow>().Insert(new MatchSelectionRow
+            {
+                ResponseId = responseId,
+                SelectedBy = currentUserId,
+            });
+        }
+        else
+        {
+            await _client.From<MatchSelectionRow>().Where(s => s.ResponseId == responseId).Delete();
         }
 
         _upcomingCache = null;
@@ -367,13 +459,19 @@ public sealed class MatchService
             .ToList();
 
     /// <summary>
+    /// Réponse résumée pour l'affichage carte Match : la valeur (spec CONTEXT.md) et l'id de la
+    /// ligne `response`, nécessaire pour retrouver sa Sélection éventuelle (`match_selection.response_id`, #119).
+    /// </summary>
+    internal readonly record struct ResponseSummary(Guid ResponseId, string Value);
+
+    /// <summary>
     /// Regroupe les Réponses par Match puis par Utilisateur (une requête batchée plutôt qu'une
     /// par Match, voir <see cref="LoadUpcomingAsync"/>). Pure — testée directement en unitaire.
     /// </summary>
-    internal static Dictionary<Guid, Dictionary<Guid, string>> GroupResponsesByMatch(
+    internal static Dictionary<Guid, Dictionary<Guid, ResponseSummary>> GroupResponsesByMatch(
         IReadOnlyList<ResponseRow> responses)
     {
-        var byMatch = new Dictionary<Guid, Dictionary<Guid, string>>();
+        var byMatch = new Dictionary<Guid, Dictionary<Guid, ResponseSummary>>();
         foreach (var response in responses)
         {
             var matchId = response.MatchId!.Value;
@@ -385,10 +483,53 @@ public sealed class MatchService
 
             // UserId non-null : n'agit que sur des Matchs à venir (LoadUpcomingAsync), jamais
             // anonymisés (issue #117, réservé aux Saisons passées).
-            byUser[response.UserId!.Value] = response.Value;
+            byUser[response.UserId!.Value] = new ResponseSummary(response.Id, response.Value);
         }
 
         return byMatch;
+    }
+
+    /// <summary>
+    /// Écran de Sélection (#118) accessible : Match daté et non annulé — sinon redirection vers
+    /// <c>/matchs</c>. Le Rôle Entraîneur/Admin est vérifié à part (<see cref="TrainingService.IsCoachOrAdminAsync"/>),
+    /// pas une propriété du Match. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static bool CanAccessSelectionScreen(bool cancelled, DateTime? startsAt) =>
+        !cancelled && startsAt is not null;
+
+    /// <summary>
+    /// La Sélection est-elle figée (#89) ? Vrai une fois le Match passé — même logique que les
+    /// Réponses/Entraînements passés. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static bool IsSelectionReadOnly(DateTime startsAt, DateTime now) => startsAt <= now;
+
+    /// <summary>
+    /// Texte copié pour le partage WhatsApp de la Sélection (variante C retenue, issue #90) — en-tête
+    /// sobre (adversaire, date/heure, lieu) puis liste numérotée des Sélectionnés. StartsAtParis est
+    /// déjà converti à l'heure de Paris par l'appelant (même convention que MatchCard.FormatDate).
+    /// Pure — testée directement en unitaire.
+    /// </summary>
+    internal static string BuildSelectionCopyText(
+        string? opponent, DateTime startsAtParis, string? location, IReadOnlyList<string> selectedNames)
+    {
+        var culture = CultureInfo.GetCultureInfo("fr-FR");
+        var dayName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("dddd", culture));
+        var monthName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("MMMM", culture));
+
+        var lines = new List<string>
+        {
+            $"Sélection – Match vs {opponent ?? "Adversaire à confirmer"}",
+            $"{dayName} {startsAtParis.Day} {monthName}, {startsAtParis:HH}h{startsAtParis:mm}",
+        };
+        if (location is not null)
+        {
+            lines.Add(location);
+        }
+
+        lines.Add("");
+        lines.AddRange(selectedNames.Select((name, index) => $"{index + 1}. {name}"));
+
+        return string.Join('\n', lines);
     }
 
     /// <summary>
