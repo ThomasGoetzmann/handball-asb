@@ -61,6 +61,45 @@ public class FfhbIcsParserTests
     }
 
     [Fact]
+    public void Parse_reads_latitude_and_longitude_from_geo()
+    {
+        // Arrange — SampleIcs (champ de classe)
+
+        // Act
+        var events = FfhbIcsParser.Parse(SampleIcs);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(48.95668, Assert.Single(events).Lat),
+            () => Assert.Equal(7.63605, Assert.Single(events).Lon));
+    }
+
+    [Fact]
+    public void Parse_leaves_lat_and_lon_null_when_geo_is_absent()
+    {
+        // Arrange
+        const string icsWithoutGeo = """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            BEGIN:VEVENT
+            UID:2879477
+            DTSTART;TZID=Europe/Paris:20260912T200000
+            SUMMARY:VOSGES DU NORD SM1 vs BETSCHDORF SM1
+            URL:https://www.ffhandball.fr/competitions/saison-2026-2027-22/departemental/67-02-2e-division-territoriale-masculins-32548/poule-191123/rencontre-2659019/
+            END:VEVENT
+            END:VCALENDAR
+            """;
+
+        // Act
+        var events = FfhbIcsParser.Parse(icsWithoutGeo);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Null(Assert.Single(events).Lat),
+            () => Assert.Null(Assert.Single(events).Lon));
+    }
+
+    [Fact]
     public void Parse_ignores_events_without_a_usable_match_sheet_url()
     {
         // Arrange

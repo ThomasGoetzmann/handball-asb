@@ -25,7 +25,7 @@
     @if (Match.Location is not null)
     {
         <div class="where">
-            <i class="bi bi-geo-alt-fill"></i> <a href="@MapsUrl(Match.Location)" target="_blank" rel="noopener">@Match.Location</a>
+            <i class="bi bi-geo-alt-fill"></i> <a href="@MapsUrl(Match.Location, Match.LocationLat, Match.LocationLon)" target="_blank" rel="noopener">@Match.Location</a>
         </div>
     }
 
@@ -285,6 +285,10 @@
         return $"{startsAtParis:HH}h{startsAtParis:mm}";
     }
 
-    private static string MapsUrl(string location) =>
-        $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(location)}";
+    // GPS FFHB (champ GEO, issue #113) prioritaire quand disponible — plus précis qu'une recherche
+    // texte sur le nom de la salle. Fallback texte sinon (Matchs manuels, ou pas encore back-fillés).
+    private static string MapsUrl(string location, double? lat, double? lon) =>
+        lat is not null && lon is not null
+            ? $"https://www.google.com/maps/search/?api=1&query={lat.Value.ToString(CultureInfo.InvariantCulture)},{lon.Value.ToString(CultureInfo.InvariantCulture)}"
+            : $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(location)}";
 }

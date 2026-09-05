@@ -29,7 +29,9 @@ public static class FfhbIcsParser
             events.Add(new FfhbIcsEvent(
                 ExtRencontreId: extRencontreId,
                 StartUtc: new DateTimeOffset(calendarEvent.Start.AsUtc, TimeSpan.Zero),
-                Location: string.IsNullOrWhiteSpace(calendarEvent.Location) ? null : calendarEvent.Location));
+                Location: string.IsNullOrWhiteSpace(calendarEvent.Location) ? null : calendarEvent.Location,
+                Lat: calendarEvent.GeographicLocation?.Latitude,
+                Lon: calendarEvent.GeographicLocation?.Longitude));
         }
 
         return events;

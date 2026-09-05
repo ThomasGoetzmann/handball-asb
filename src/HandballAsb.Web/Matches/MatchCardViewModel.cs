@@ -16,6 +16,8 @@ public sealed record MatchCardViewModel(
     string? Opponent,
     bool? IsHome,
     string? Location,
+    double? LocationLat,
+    double? LocationLon,
     string Source,
     bool Cancelled,
     IReadOnlyList<string> PresentNames,

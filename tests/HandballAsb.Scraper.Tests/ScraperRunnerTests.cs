@@ -100,6 +100,24 @@ public class ScraperRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_enriches_matching_rencontre_with_ics_lat_and_lon()
+    {
+        // Arrange
+        var (competition, htmlClient) = SingleCompetitionWithOneJournee("SM1", Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1"));
+        var icsClient = new FakeIcsClient([new FfhbIcsEvent("A1", DateTimeOffset.UtcNow, "GYMNASE DE MONTROUGE", Lat: 48.95668, Lon: 7.63605)]);
+        var matchRepository = new FakeMatchRepository();
+        var runner = CreateRunner(competition, htmlClient, icsClient, matchRepository);
+
+        // Act
+        await runner.RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(48.95668, matchRepository.Upserted.Single().LocationLat),
+            () => Assert.Equal(7.63605, matchRepository.Upserted.Single().LocationLon));
+    }
+
+    [Fact]
     public async Task RunAsync_upserts_matches_with_source_ffhb_scraping()
     {
         // Arrange

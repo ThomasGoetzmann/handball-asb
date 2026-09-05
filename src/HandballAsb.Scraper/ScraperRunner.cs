@@ -87,6 +87,8 @@ public sealed class ScraperRunner(
                 Opponent = match.Opponent,
                 IsHome = match.IsHome,
                 Location = match.Location,
+                LocationLat = match.Lat,
+                LocationLon = match.Lon,
                 ExtMatchId = match.ExtMatchId,
                 Source = "ffhb_scraping",
             })
