@@ -196,6 +196,11 @@ body {
     text-align: center;
 }
 
+.app-shell .confirmation {
+    color: var(--present-text);
+    text-align: center;
+}
+
 .tab-bar {
     position: fixed;
     left: 0;

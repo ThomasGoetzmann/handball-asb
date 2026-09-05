@@ -21,6 +21,7 @@ public sealed class ScraperRunner(
     IFfhbHtmlClient htmlClient,
     IFfhbIcsClient icsClient,
     IMatchRepository matchRepository,
+    IScraperRunRepository scraperRunRepository,
     ScraperOptions options,
     TimeSpan? requestSpacing = null)
 {
@@ -31,6 +32,8 @@ public sealed class ScraperRunner(
     public async Task RunAsync(CancellationToken cancellationToken = default)
     {
         var competitions = await competitionRepository.GetAllAsync(cancellationToken);
+        var totalUpserted = 0;
+        var anyFailure = false;
         foreach (var competition in competitions)
         {
             if (competition.FfhbUrl is null)
@@ -41,17 +44,22 @@ public sealed class ScraperRunner(
 
             try
             {
-                await ScrapeCompetitionAsync(competition, cancellationToken);
+                totalUpserted += await ScrapeCompetitionAsync(competition, cancellationToken);
             }
             catch (Exception ex)
             {
                 // Une compétition en échec ne doit pas empêcher le scraping des autres.
+                anyFailure = true;
                 Console.Error.WriteLine($"Échec du scraping de « {competition.Label} » ({competition.FfhbUrl}) : {ex.Message}");
             }
         }
+
+        // Une Compétition sans ffhb_url (ignorée ci-dessus) ne compte pas comme un échec : c'est
+        // une config manquante assumée, pas un aléa de scraping (issue #120).
+        await scraperRunRepository.RecordAsync(!anyFailure, totalUpserted, cancellationToken);
     }
 
-    private async Task ScrapeCompetitionAsync(CompetitionRow competition, CancellationToken cancellationToken)
+    private async Task<int> ScrapeCompetitionAsync(CompetitionRow competition, CancellationToken cancellationToken)
     {
         var icsEventsByExtRencontreId = await FetchIcsEventsAsync(competition, cancellationToken);
         var rencontres = await FetchAllRencontresAsync(competition, cancellationToken);
@@ -113,6 +121,7 @@ public sealed class ScraperRunner(
         }
 
         Console.WriteLine($"{rowsToUpsert.Count} Match(s) upserté(s) pour « {competition.Label} ».");
+        return rowsToUpsert.Count;
     }
 
     /// <summary>

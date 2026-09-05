@@ -140,7 +140,8 @@ public class ScraperRunnerTests
         var (withUrl, htmlClient) = SingleCompetitionWithOneJournee("SM1", Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1"));
         var matchRepository = new FakeMatchRepository();
         var runner = new ScraperRunner(
-            new FakeCompetitionRepository([withoutUrl, withUrl]), htmlClient, new FakeIcsClient([]), matchRepository, ScraperOptions.Betschdorf, TimeSpan.Zero);
+            new FakeCompetitionRepository([withoutUrl, withUrl]), htmlClient, new FakeIcsClient([]), matchRepository,
+            new FakeScraperRunRepository(), ScraperOptions.Betschdorf, TimeSpan.Zero);
 
         // Act
         await runner.RunAsync(TestContext.Current.CancellationToken);
@@ -239,17 +240,75 @@ public class ScraperRunnerTests
         Assert.Equal("A1", Assert.Single(matchRepository.Upserted).ExtMatchId);
     }
 
+    [Fact]
+    public async Task RunAsync_records_a_successful_run_with_the_total_upserted_match_count()
+    {
+        // Arrange — deux Compétitions, chacune avec un Match : le compte total doit les cumuler.
+        var (competitionA, htmlClientA) = SingleCompetitionWithOneJournee("SM1", Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1"));
+        var competitionB = new CompetitionRow { TeamId = Guid.NewGuid(), FfhbUrl = "https://x/comp-99999/", Label = "SM2" };
+        var htmlClient = new FakeHtmlClient(new Dictionary<string, RencontreListPayload>(htmlClientA.PayloadsByUrl)
+        {
+            ["https://x/comp-99999/"] = new("999", 1, []),
+            ["https://x/comp-99999/poule-999/journee-1/"] = new("999", 1, [Rencontre("B1", "BETSCHDORF SM2", "HBC RHENAN SM2")]),
+        });
+        var matchRepository = new FakeMatchRepository();
+        var scraperRunRepository = new FakeScraperRunRepository();
+        var runner = CreateRunner([competitionA, competitionB], htmlClient, new FakeIcsClient([]), matchRepository, scraperRunRepository);
+
+        // Act
+        await runner.RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal((true, 2), scraperRunRepository.Recorded);
+    }
+
+    [Fact]
+    public async Task RunAsync_records_the_run_as_failed_when_a_competition_fails_entirely()
+    {
+        // Arrange
+        var failing = new CompetitionRow { TeamId = Guid.NewGuid(), FfhbUrl = "https://x/failing/", Label = "SM1" };
+        var scraperRunRepository = new FakeScraperRunRepository();
+        var runner = CreateRunner([failing], new FakeHtmlClient(new Dictionary<string, RencontreListPayload>()),
+            new FakeIcsClient([]), new FakeMatchRepository(), scraperRunRepository);
+
+        // Act
+        await runner.RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal((false, 0), scraperRunRepository.Recorded);
+    }
+
+    [Fact]
+    public async Task RunAsync_records_success_when_the_only_failure_is_a_competition_without_ffhb_url()
+    {
+        // Arrange — une Compétition sans ffhb_url est une config manquante assumée, pas un échec
+        // de scraping (issue #120) : ne doit pas faire basculer le run en échec.
+        var withoutUrl = new CompetitionRow { TeamId = Guid.NewGuid(), FfhbUrl = null, Label = "Coupe (pas encore configurée)" };
+        var (withUrl, htmlClient) = SingleCompetitionWithOneJournee("SM1", Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1"));
+        var scraperRunRepository = new FakeScraperRunRepository();
+        var runner = CreateRunner([withoutUrl, withUrl], htmlClient, new FakeIcsClient([]), new FakeMatchRepository(), scraperRunRepository);
+
+        // Act
+        await runner.RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal((true, 1), scraperRunRepository.Recorded);
+    }
+
     private static FfhbRencontre Rencontre(string extRencontreId, string equipe1, string equipe2) =>
         new(extRencontreId, Date: null, equipe1, equipe2);
 
     private static ScraperRunner CreateRunner(
-        CompetitionRow competition, FakeHtmlClient htmlClient, IFfhbIcsClient icsClient, FakeMatchRepository matchRepository) =>
-        CreateRunner([competition], htmlClient, icsClient, matchRepository);
+        CompetitionRow competition, FakeHtmlClient htmlClient, IFfhbIcsClient icsClient, FakeMatchRepository matchRepository,
+        FakeScraperRunRepository? scraperRunRepository = null) =>
+        CreateRunner([competition], htmlClient, icsClient, matchRepository, scraperRunRepository);
 
     // TimeSpan.Zero : aucune raison d'attendre pour de vrai entre deux requêtes dans un test.
     private static ScraperRunner CreateRunner(
-        IReadOnlyList<CompetitionRow> competitions, FakeHtmlClient htmlClient, IFfhbIcsClient icsClient, FakeMatchRepository matchRepository) =>
-        new(new FakeCompetitionRepository(competitions), htmlClient, icsClient, matchRepository, ScraperOptions.Betschdorf, TimeSpan.Zero);
+        IReadOnlyList<CompetitionRow> competitions, FakeHtmlClient htmlClient, IFfhbIcsClient icsClient, FakeMatchRepository matchRepository,
+        FakeScraperRunRepository? scraperRunRepository = null) =>
+        new(new FakeCompetitionRepository(competitions), htmlClient, icsClient, matchRepository,
+            scraperRunRepository ?? new FakeScraperRunRepository(), ScraperOptions.Betschdorf, TimeSpan.Zero);
 
     /// <summary>Une compétition sur une seule journée (poule à 1 journée), pour les scénarios qui n'ont pas besoin de plus.</summary>
     private static (CompetitionRow Competition, FakeHtmlClient HtmlClient) SingleCompetitionWithOneJournee(
@@ -322,6 +381,17 @@ public class ScraperRunnerTests
         public Task UpsertAsync(IReadOnlyList<MatchRow> matches, CancellationToken cancellationToken = default)
         {
             Upserted.AddRange(matches);
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeScraperRunRepository : IScraperRunRepository
+    {
+        public (bool Success, int MatchCount)? Recorded { get; private set; }
+
+        public Task RecordAsync(bool success, int matchCount, CancellationToken cancellationToken = default)
+        {
+            Recorded = (success, matchCount);
             return Task.CompletedTask;
         }
     }
