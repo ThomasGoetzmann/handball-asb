@@ -87,4 +87,30 @@ public class MatchServiceFilterByHorizonTests
         // Assert
         Assert.Equal(["SurLeCutoff"], filtered.Select(m => m.Opponent));
     }
+
+    [Fact]
+    public void ExcluLeMatchPasseQuelQueSoitLHorizon()
+    {
+        // Arrange
+        var passe = Match(Now.AddDays(-1), "Passe");
+
+        // Act
+        var filtered = MatchService.FilterByHorizon([passe], MatchDisplayHorizon.WholeSeason, Now);
+
+        // Assert
+        Assert.Empty(filtered);
+    }
+
+    [Fact]
+    public void ExcluLeMatchExactementSurMaintenant()
+    {
+        // Arrange
+        var surMaintenant = Match(Now, "SurMaintenant");
+
+        // Act
+        var filtered = MatchService.FilterByHorizon([surMaintenant], MatchDisplayHorizon.WholeSeason, Now);
+
+        // Assert
+        Assert.Empty(filtered);
+    }
 }
