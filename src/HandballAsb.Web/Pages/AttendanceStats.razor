@@ -1,0 +1,149 @@
+@page "/statistiques"
+@layout AppLayout
+@inherits AuthenticatedPageBase
+@using HandballAsb.Web.Members
+@using HandballAsb.Web.Models
+@inject MembersService MembersService
+
+@if (Authenticated is null)
+{
+    <p>Chargement…</p>
+}
+else
+{
+    <div class="panel-header">
+        <a href="/" class="back">← Retour</a>
+        <b>Statistiques</b>
+        <span></span>
+    </div>
+
+    @if (_teams.Count == 0)
+    {
+        <p class="empty">Aucune Équipe accessible.</p>
+    }
+
+    @foreach (var team in _teams)
+    {
+        <h3 class="section-heading">Taux de présence — @team.Name</h3>
+
+        @if (RowsFor(team.Id).Count == 0)
+        {
+            <p class="empty">Aucun Joueur actif sur cette Équipe.</p>
+        }
+        else
+        {
+            <table class="members-table attendance-stats-table">
+                <thead>
+                    <tr>
+                        <th>
+                            <button type="button" class="sort-button" title="Nom affiché"
+                                    @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.DisplayName)">
+                                Joueur@(SortIndicator(team.Id, AttendanceStatsSortColumn.DisplayName))
+                            </button>
+                        </th>
+                        <th>
+                            <button type="button" class="sort-button"
+                                    title="Taux de présence aux Entraînements passés de la Saison (Présent / total, Entraînements annulés exclus)"
+                                    @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.AttendanceRate)">
+                                Présence@(SortIndicator(team.Id, AttendanceStatsSortColumn.AttendanceRate))
+                            </button>
+                        </th>
+                        <th>
+                            <button type="button" class="sort-button"
+                                    title="A répondu (Présent ou Absent) aux Entraînements et Matchs passés de la Saison, Rdv annulés exclus"
+                                    @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.ReliabilityRate)">
+                                Fiabilité@(SortIndicator(team.Id, AttendanceStatsSortColumn.ReliabilityRate))
+                            </button>
+                        </th>
+                        <th>
+                            <button type="button" class="sort-button" title="Nombre de Sélections sur les Matchs de la Saison"
+                                    @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.SelectionCount)">
+                                Sélections@(SortIndicator(team.Id, AttendanceStatsSortColumn.SelectionCount))
+                            </button>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var stats in RowsFor(team.Id))
+                    {
+                        <tr class="attendance-stats-row">
+                            <td>@stats.DisplayName</td>
+                            <td title="@($"{stats.PresentTrainingCount} Entraînement(s) Présent sur {stats.TotalTrainingCount} passé(s) cette Saison")">
+                                @RateLabel(stats.PresentTrainingCount, stats.TotalTrainingCount)
+                            </td>
+                            <td title="@($"A répondu à {stats.RespondedRdvCount} Rdv (Entraînement + Match) sur {stats.TotalRdvCount} passé(s) cette Saison")">
+                                @RateLabel(stats.RespondedRdvCount, stats.TotalRdvCount)
+                            </td>
+                            <td title="@($"{stats.SelectionCount} Sélection(s) sur les Matchs de la Saison")">
+                                @stats.SelectionCount
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    }
+}
+
+@code {
+    private IReadOnlyList<TeamRow> _teams = [];
+    private Dictionary<Guid, IReadOnlyList<AttendanceStatsRow>> _statsByTeamId = [];
+    private Dictionary<Guid, (AttendanceStatsSortColumn Column, bool Descending)> _sortByTeamId = [];
+
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
+    {
+        var allTeams = await MembersService.LoadTeamsAsync();
+        var allMembers = await MembersService.LoadMemberRowsAsync(allTeams);
+        var viewer = allMembers.FirstOrDefault(m => m.UserId == authenticated.UserId);
+        var isAdmin = viewer?.IsAdmin ?? false;
+
+        // Une section par Équipe, réservée à son Entraîneur ou à l'Admin (résolution #95) : jamais
+        // à un Joueur simple, même pour lui-même.
+        _teams = allTeams
+            .Where(team => isAdmin || viewer?.TeamRoles.Any(tr => tr.TeamId == team.Id && tr.IsCoach) == true)
+            .ToList();
+
+        _statsByTeamId = new Dictionary<Guid, IReadOnlyList<AttendanceStatsRow>>();
+        foreach (var team in _teams)
+        {
+            _statsByTeamId[team.Id] = await MembersService.LoadAttendanceStatsAsync(team.Id);
+        }
+    }
+
+    private List<AttendanceStatsRow> RowsFor(Guid teamId)
+    {
+        var rows = _statsByTeamId.GetValueOrDefault(teamId, []);
+        var (column, descending) = _sortByTeamId.GetValueOrDefault(teamId, (AttendanceStatsSortColumn.DisplayName, false));
+        return AttendanceStatsSorter.Sort(rows, column, descending);
+    }
+
+    private void ToggleSort(Guid teamId, AttendanceStatsSortColumn column)
+    {
+        var (currentColumn, currentDescending) = _sortByTeamId.GetValueOrDefault(teamId, (AttendanceStatsSortColumn.DisplayName, false));
+        _sortByTeamId[teamId] = currentColumn == column
+            ? (column, !currentDescending)
+            : (column, false);
+    }
+
+    private string SortIndicator(Guid teamId, AttendanceStatsSortColumn column)
+    {
+        var (currentColumn, descending) = _sortByTeamId.GetValueOrDefault(teamId, (AttendanceStatsSortColumn.DisplayName, false));
+        if (currentColumn != column)
+        {
+            return string.Empty;
+        }
+
+        return descending ? " ▼" : " ▲";
+    }
+
+    private static string RateLabel(int numerator, int denominator)
+    {
+        if (denominator == 0)
+        {
+            return "—";
+        }
+
+        var percentage = 100 * numerator / denominator;
+        return $"{percentage} % ({numerator}/{denominator})";
+    }
+}

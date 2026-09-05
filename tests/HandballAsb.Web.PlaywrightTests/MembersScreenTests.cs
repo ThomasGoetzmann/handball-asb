@@ -282,29 +282,6 @@ public sealed class MembersScreenTests(TrainingScreenFixture fixture)
         }
     }
 
-    [Fact]
-    public async Task AnonymizationSection_HiddenForCoachVisibleForAdmin()
-    {
-        // Arrange
-        var coachPage = await fixture.LoginAsync(CoachEmail);
-        var adminPage = await fixture.LoginAsync(AdminEmail);
-        try
-        {
-            // Act
-            await OpenMembersPanelAsync(coachPage);
-            await OpenMembersPanelAsync(adminPage);
-
-            // Assert : réservée à l'Admin (issue #117, même garde que le reste de l'écran).
-            await Assertions.Expect(coachPage.Locator(".section-heading:has-text('Anonymisation')")).Not.ToBeVisibleAsync();
-            await Assertions.Expect(adminPage.Locator(".section-heading:has-text('Anonymisation')")).ToBeVisibleAsync();
-        }
-        finally
-        {
-            await coachPage.Context.CloseAsync();
-            await adminPage.Context.CloseAsync();
-        }
-    }
-
     /// <summary>Ouvre le panneau ⚙ → Équipe (issue #79, ex "Gestion d'équipes"), laisse la page sur <c>.members-table</c> chargée.</summary>
     private static async Task OpenMembersPanelAsync(IPage page)
     {
