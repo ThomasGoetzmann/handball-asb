@@ -130,6 +130,10 @@ else
                 $"Impossible de se marquer {valueLabel}. Ton utilisateur n'est pas configuré " +
                 $"en tant que 'Joueur' pour l'équipe {ex.TeamName}.";
         }
+        catch (RdvFinishedException)
+        {
+            _actionError = "Impossible d'enregistrer la réponse : cet Entraînement est déjà terminé.";
+        }
         catch (Exception)
         {
             _actionError = "Impossible d'enregistrer la réponse.";
@@ -138,10 +142,24 @@ else
 
     private async Task CancelResponseAsync(TrainingCardViewModel occurrence)
     {
-        if (occurrence.TrainingId is { } trainingId && _userId is { } userId)
+        if (occurrence.TrainingId is not { } trainingId || _userId is not { } userId)
         {
-            await TrainingService.CancelResponseAsync(trainingId, userId);
+            return;
+        }
+
+        _actionError = null;
+        try
+        {
+            await TrainingService.CancelResponseAsync(trainingId, occurrence.EndsAt, userId);
             await ReloadAsync();
+        }
+        catch (RdvFinishedException)
+        {
+            _actionError = "Impossible d'annuler la réponse : cet Entraînement est déjà terminé.";
+        }
+        catch (Exception)
+        {
+            _actionError = "Impossible d'annuler la réponse.";
         }
     }
 

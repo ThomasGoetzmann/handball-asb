@@ -144,7 +144,7 @@ else
         _actionError = null;
         try
         {
-            await MatchService.RespondAsync(teamId, payload.Match.MatchId, userId, payload.Value);
+            await MatchService.RespondAsync(teamId, payload.Match.MatchId, payload.Match.StartsAt, userId, payload.Value);
             await ReloadAsync();
         }
         catch (NotAPlayerException ex)
@@ -153,6 +153,10 @@ else
             _actionError =
                 $"Impossible de se marquer {valueLabel}. Ton utilisateur n'est pas configuré " +
                 $"en tant que 'Joueur' pour l'équipe {ex.TeamName}.";
+        }
+        catch (RdvFinishedException)
+        {
+            _actionError = "Impossible d'enregistrer la réponse : ce Match est déjà terminé.";
         }
         catch (Exception)
         {
@@ -167,8 +171,20 @@ else
             return;
         }
 
-        await MatchService.CancelResponseAsync(match.MatchId, userId);
-        await ReloadAsync();
+        _actionError = null;
+        try
+        {
+            await MatchService.CancelResponseAsync(match.MatchId, match.StartsAt, userId);
+            await ReloadAsync();
+        }
+        catch (RdvFinishedException)
+        {
+            _actionError = "Impossible d'annuler la réponse : ce Match est déjà terminé.";
+        }
+        catch (Exception)
+        {
+            _actionError = "Impossible d'annuler la réponse.";
+        }
     }
 
     private async Task CancelMatchAsync(Guid matchId)
