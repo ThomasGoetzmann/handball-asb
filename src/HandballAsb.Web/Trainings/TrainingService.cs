@@ -154,7 +154,8 @@ public sealed class TrainingService
 
     /// <summary>
     /// Répond Présent/Absent pour l'Utilisateur courant (self uniquement, #20).
-    /// Réservé au Rôle Joueur (voir <see cref="NotAPlayerException"/>) ;
+    /// Réservé au Rôle Joueur (voir <see cref="NotAPlayerException"/>) ; refusé une fois
+    /// l'Entraînement « Terminé » (voir <see cref="RdvFinishedException"/>, issue #138) ;
     /// matérialise l'Entraînement d'abord si l'occurrence est encore virtuelle (spec §4 étape 2).
     /// </summary>
     public async Task RespondAsync(Guid teamId, TrainingCardViewModel occurrence, Guid currentUserId, string value)
@@ -163,6 +164,11 @@ public sealed class TrainingService
         {
             var team = await _client.From<TeamRow>().Where(t => t.Id == teamId).Single();
             throw new NotAPlayerException(team?.Name ?? "?");
+        }
+
+        if (RdvVisibility.IsPast(occurrence.EndsAt, DateTime.UtcNow))
+        {
+            throw new RdvFinishedException();
         }
 
         var trainingId = occurrence.TrainingId
@@ -242,9 +248,17 @@ public sealed class TrainingService
         _upcomingCache = null;
     }
 
-    /// <summary>Annule sa propre Réponse — supprime la ligne (spec CONTEXT.md, pas de statut "annulé").</summary>
-    public async Task CancelResponseAsync(Guid trainingId, Guid currentUserId)
+    /// <summary>
+    /// Annule sa propre Réponse — supprime la ligne (spec CONTEXT.md, pas de statut "annulé").
+    /// Refusé une fois l'Entraînement « Terminé » (<see cref="RdvFinishedException"/>, issue #138).
+    /// </summary>
+    public async Task CancelResponseAsync(Guid trainingId, DateTime endsAt, Guid currentUserId)
     {
+        if (RdvVisibility.IsPast(endsAt, DateTime.UtcNow))
+        {
+            throw new RdvFinishedException();
+        }
+
         await _client.From<ResponseRow>().Where(r => r.UserId == currentUserId && r.TrainingId == trainingId).Delete();
         _upcomingCache = null;
     }

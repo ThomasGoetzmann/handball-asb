@@ -263,15 +263,21 @@ public sealed class MatchService
 
     /// <summary>
     /// Répond Présent/Absent pour l'Utilisateur courant (self uniquement, comme #20).
-    /// Réservé au Rôle Joueur (voir <see cref="NotAPlayerException"/>) ; un Match n'a jamais besoin
+    /// Réservé au Rôle Joueur (voir <see cref="NotAPlayerException"/>) ; refusé une fois le Match
+    /// « Terminé » (<see cref="RdvFinishedException"/>, issue #138) ; un Match n'a jamais besoin
     /// d'être matérialisé au préalable, contrairement à l'Entraînement — la ligne existe déjà.
     /// </summary>
-    public async Task RespondAsync(Guid teamId, Guid matchId, Guid currentUserId, string value)
+    public async Task RespondAsync(Guid teamId, Guid matchId, DateTime? startsAt, Guid currentUserId, string value)
     {
         if (!await IsActivePlayerAsync(teamId, currentUserId))
         {
             var team = await _client.From<TeamRow>().Where(t => t.Id == teamId).Single();
             throw new NotAPlayerException(team?.Name ?? "?");
+        }
+
+        if (startsAt is { } s && RdvVisibility.IsPast(s, DateTime.UtcNow))
+        {
+            throw new RdvFinishedException();
         }
 
         var existing = await _client.From<ResponseRow>()
@@ -410,9 +416,17 @@ public sealed class MatchService
         _upcomingCache = null;
     }
 
-    /// <summary>Annule sa propre Réponse — supprime la ligne (spec CONTEXT.md, pas de statut "annulé").</summary>
-    public async Task CancelResponseAsync(Guid matchId, Guid currentUserId)
+    /// <summary>
+    /// Annule sa propre Réponse — supprime la ligne (spec CONTEXT.md, pas de statut "annulé").
+    /// Refusé une fois le Match « Terminé » (<see cref="RdvFinishedException"/>, issue #138).
+    /// </summary>
+    public async Task CancelResponseAsync(Guid matchId, DateTime? startsAt, Guid currentUserId)
     {
+        if (startsAt is { } s && RdvVisibility.IsPast(s, DateTime.UtcNow))
+        {
+            throw new RdvFinishedException();
+        }
+
         await _client.From<ResponseRow>().Where(r => r.UserId == currentUserId && r.MatchId == matchId).Delete();
         _upcomingCache = null;
     }
