@@ -458,7 +458,7 @@ public sealed class TrainingService
 
                 var startsAtParis = date + slot.StartTime;
                 var endsAtParis = date + slot.EndTime;
-                if (startsAtParis <= nowParis)
+                if (RdvVisibility.IsPast(startsAtParis, nowParis))
                 {
                     continue;
                 }
@@ -496,7 +496,7 @@ public sealed class TrainingService
             }
 
             var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(training.StartsAt, ParisTimeZone);
-            if (startsAtParis <= nowParis || startsAtParis.Date > horizonEndDateParis)
+            if (RdvVisibility.IsPast(startsAtParis, nowParis) || startsAtParis.Date > horizonEndDateParis)
             {
                 continue;
             }

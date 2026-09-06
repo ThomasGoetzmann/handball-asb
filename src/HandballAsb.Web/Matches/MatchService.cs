@@ -534,9 +534,10 @@ public sealed class MatchService
 
     /// <summary>
     /// Ne garde que les Matchs dans l'horizon choisi (Préférences ⚙, spec §7.1), et exclut le Match
-    /// passé (issue #116) — même traitement que l'Entraînement (CONTEXT.md), borne basse continue,
-    /// indépendante de l'horizon et de toute notion de Saison. Un Match sans date encore fixée reste
-    /// toujours affiché : ni la borne basse ni l'horizon ne s'appliquent aux Matchs non datés.
+    /// passé (issue #116) via <see cref="RdvVisibility.IsPast"/>, partagée avec l'Entraînement
+    /// (issue #136) — borne basse continue, indépendante de l'horizon et de toute notion de Saison.
+    /// Un Match sans date encore fixée reste toujours affiché : ni la borne basse ni l'horizon ne
+    /// s'appliquent aux Matchs non datés.
     /// Pure — testée directement en unitaire.
     /// </summary>
     internal static List<MatchRow> FilterByHorizon(
@@ -553,7 +554,7 @@ public sealed class MatchService
         };
 
         return matches
-            .Where(m => m.StartsAt is null || m.StartsAt > now)
+            .Where(m => m.StartsAt is null || !RdvVisibility.IsPast(m.StartsAt.Value, now))
             .Where(m => m.StartsAt is null || cutoff is null || m.StartsAt <= cutoff)
             .ToList();
     }
