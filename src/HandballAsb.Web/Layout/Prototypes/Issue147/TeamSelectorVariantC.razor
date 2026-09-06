@@ -1,0 +1,28 @@
+@* PROTOTYPE (issue #147) — Variante C : pas de contrôle en en-tête du tout, le sélecteur devient
+   une section du sous-menu ⚙ existant (réutilise .settings-section-title / .settings-menu button,
+   #79). Hypothèse la moins visible des trois : teste si "changer d'Équipe" est un geste assez rare
+   pour vivre dans les réglages plutôt que dans l'en-tête. À insérer tel quel à l'intérieur du
+   <div class="settings-menu"> de AppLayout — ce composant ne rend pas son propre conteneur. *@
+<span class="settings-section-title">Équipe</span>
+<button type="button" class="@(SelectedTeamId is null ? "active" : "")" @onclick="() => Choose(null)">
+    <i class="bi bi-people-fill"></i>Toutes équipes
+</button>
+@foreach (var team in Teams)
+{
+    <button type="button" class="@(SelectedTeamId == team.TeamId ? "active" : "")" @onclick="() => Choose(team.TeamId)">
+        <i class="bi bi-shield"></i>@team.Name
+    </button>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Issue147TeamOption> Teams { get; set; } = Array.Empty<Issue147TeamOption>();
+
+    [Parameter]
+    public Guid? SelectedTeamId { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid?> OnSelect { get; set; }
+
+    private async Task Choose(Guid? teamId) => await OnSelect.InvokeAsync(teamId);
+}

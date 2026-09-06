@@ -1,0 +1,58 @@
+@* PROTOTYPE — throwaway, jamais mergé (voir skill prototype). Barre flottante bas d'écran pour
+   basculer entre variantes via ?variant=, visible en Debug uniquement. Générique : réutilisée par
+   n'importe quel prototype de ce repo (voir issue-79), pas spécifique à #147. *@
+@using Microsoft.AspNetCore.Components.Web
+@inject NavigationManager NavigationManager
+
+<div class="prototype-switcher" tabindex="0" @onkeydown="OnKeyDown">
+    <button type="button" @onclick="Previous" title="Variante précédente">←</button>
+    <span class="prototype-switcher-label">@Current — @CurrentLabel</span>
+    <button type="button" @onclick="Next" title="Variante suivante">→</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<(string Key, string Name)> Variants { get; set; } = Array.Empty<(string, string)>();
+
+    [Parameter, EditorRequired]
+    public string Current { get; set; } = string.Empty;
+
+    private string CurrentLabel => Variants.FirstOrDefault(v => v.Key == Current).Name ?? "?";
+
+    private void Previous() => Move(-1);
+
+    private void Next() => Move(1);
+
+    private void Move(int delta)
+    {
+        var index = Variants.ToList().FindIndex(v => v.Key == Current);
+        if (index < 0)
+        {
+            index = 0;
+        }
+
+        var nextIndex = ((index + delta) % Variants.Count + Variants.Count) % Variants.Count;
+        SetVariant(Variants[nextIndex].Key);
+    }
+
+    private void SetVariant(string key)
+    {
+        var uri = new Uri(NavigationManager.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        query["variant"] = key;
+        var newUri = uri.GetLeftPart(UriPartial.Path) + "?" + query;
+        NavigationManager.NavigateTo(newUri);
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "ArrowLeft")
+        {
+            Previous();
+        }
+        else if (e.Key == "ArrowRight")
+        {
+            Next();
+        }
+    }
+}

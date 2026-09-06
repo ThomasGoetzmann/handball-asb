@@ -2,6 +2,7 @@
 @layout AppLayout
 @inherits AuthenticatedPageBase
 @using HandballAsb.Web.Components.Trainings
+@using HandballAsb.Web.Layout.Prototypes.Issue147
 @using HandballAsb.Web.Models
 @using HandballAsb.Web.Rdv
 @using HandballAsb.Web.Trainings
@@ -38,20 +39,53 @@ else
             </div>
         }
 
-        @if (_occurrences.Count == 0)
+        @* PROTOTYPE (issue #147) : TeamContext.Teams.Count <= 1 (dont TeamContext null, page hors
+           layout AppLayout comme les tests) reprend EXACTEMENT le rendu d'origine ci-dessous — la
+           preuve que le cas mono-Équipe reste visuellement inchangé (question ouverte du ticket). *@
+        @if (TeamContext is null || TeamContext.Teams.Count <= 1)
         {
-            <p class="empty">Aucun Entraînement à venir.</p>
+            @if (_occurrences.Count == 0)
+            {
+                <p class="empty">Aucun Entraînement à venir.</p>
+            }
+            else
+            {
+                <div class="card-list">
+                    @foreach (var occurrence in _occurrences)
+                    {
+                        <TrainingCard @key="occurrence.StartsAt" Occurrence="occurrence" IsCoachOrAdmin="_isCoachOrAdmin" IsPlayer="_isPlayer"
+                                      OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
+                                      OnQuickCancel="QuickCancelAsync" OnRestore="RestoreAsync" OnEdit="OpenEdit" OnDelete="DeleteAsync" />
+                    }
+                </div>
+            }
         }
         else
         {
-            <div class="card-list">
-                @foreach (var occurrence in _occurrences)
-                {
-                    <TrainingCard @key="occurrence.StartsAt" Occurrence="occurrence" IsCoachOrAdmin="_isCoachOrAdmin" IsPlayer="_isPlayer"
-                                  OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
-                                  OnQuickCancel="QuickCancelAsync" OnRestore="RestoreAsync" OnEdit="OpenEdit" OnDelete="DeleteAsync" />
-                }
-            </div>
+            @* PROTOTYPE (issue #147) : vue combinée — une ligne par Équipe/occurrence, pastille
+               d'Équipe, actions dérivées du rôle SUR CETTE LIGNE (jamais une équipe courante
+               globale, #146). Filtrée sur TeamContext.SelectedTeamId si un choix précis est fait. *@
+            var rows = BuildCombinedRows();
+            @if (rows.Count == 0)
+            {
+                <p class="empty">Aucun Entraînement à venir.</p>
+            }
+            else
+            {
+                <div class="card-list">
+                    @foreach (var row in rows)
+                    {
+                        <div class="issue147-row">
+                            <span class="issue147-team-badge">@row.TeamName</span>
+                            <TrainingCard @key="(row.TeamName, row.Occurrence.StartsAt)" Occurrence="row.Occurrence"
+                                          IsCoachOrAdmin="row.IsCoachOrAdmin" IsPlayer="row.IsPlayer"
+                                          OnRespond="@(p => row.IsFake ? FakeRowRespondAsync(p) : RespondAsync(p))"
+                                          OnCancelResponse="@(o => row.IsFake ? FakeRowCancelResponseAsync(o) : CancelResponseAsync(o))"
+                                          OnQuickCancel="QuickCancelAsync" OnRestore="RestoreAsync" OnEdit="OpenEdit" OnDelete="DeleteAsync" />
+                        </div>
+                    }
+                </div>
+            }
         }
     }
 
@@ -62,6 +96,15 @@ else
 }
 
 @code {
+    // PROTOTYPE (issue #147) : diffusé par AppLayout, décrit les Équipes de l'utilisateur (réelle +
+    // fausse 2e Équipe simulée) et le filtre choisi via le sélecteur.
+    [CascadingParameter]
+    public Issue147TeamContext? TeamContext { get; set; }
+
+    // PROTOTYPE (issue #147) : une ligne de la vue combinée — pastille d'Équipe + rôle propre à
+    // CETTE Équipe (jamais une "équipe courante" globale, #146).
+    private sealed record Issue147Row(string TeamName, TrainingCardViewModel Occurrence, bool IsPlayer, bool IsCoachOrAdmin, bool IsFake);
+
     private bool _loading = true;
     private string? _error;
     private string? _actionError;
@@ -73,6 +116,46 @@ else
     private PastRdvVisibilityPreference _pastVisibility;
     private bool _showEditor;
     private TrainingCardViewModel? _editingOccurrence;
+
+    // PROTOTYPE (issue #147) : mélange les occurrences réelles (Équipe SM) et fictives (FakeSecondTeam),
+    // filtrées sur TeamContext.SelectedTeamId si un choix précis a été fait, triées par date.
+    private List<Issue147Row> BuildCombinedRows()
+    {
+        var rows = new List<Issue147Row>();
+        if (TeamContext is not { } context)
+        {
+            return rows;
+        }
+
+        if (_teamId is { } teamId && (context.SelectedTeamId is null || context.SelectedTeamId == teamId))
+        {
+            rows.AddRange(_occurrences.Select(o => new Issue147Row("SM", o, _isPlayer, _isCoachOrAdmin, IsFake: false)));
+        }
+
+        if (context.SelectedTeamId is null || context.SelectedTeamId == FakeSecondTeam.TeamId)
+        {
+            var fakeOption = FakeSecondTeam.AsOption();
+            rows.AddRange(FakeSecondTeam.FakeTrainings()
+                .Select(o => new Issue147Row(FakeSecondTeam.TeamName, o, fakeOption.IsPlayer, fakeOption.IsCoachOrAdmin, IsFake: true)));
+        }
+
+        return rows.OrderBy(r => r.Occurrence.StartsAt).ToList();
+    }
+
+    // PROTOTYPE (issue #147) : la fausse 2e Équipe n'a pas de backend — répondre/annuler dessus ne
+    // fait rien de réel, juste un message explicite (règle du prototype : pas de vraie mutation sur
+    // des données fictives).
+    private Task FakeRowRespondAsync((TrainingCardViewModel Occurrence, string Value) _)
+    {
+        _actionError = "Donnée fictive (prototype #147) — pas de backend réel pour -13 Masculins.";
+        return Task.CompletedTask;
+    }
+
+    private Task FakeRowCancelResponseAsync(TrainingCardViewModel _)
+    {
+        _actionError = "Donnée fictive (prototype #147) — pas de backend réel pour -13 Masculins.";
+        return Task.CompletedTask;
+    }
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {

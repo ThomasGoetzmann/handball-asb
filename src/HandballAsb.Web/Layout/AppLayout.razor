@@ -1,5 +1,7 @@
 @inherits LayoutComponentBase
 @implements IDisposable
+@using HandballAsb.Web.Layout.Prototypes
+@using HandballAsb.Web.Layout.Prototypes.Issue147
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Theme
 @using HandballAsb.Web.Trainings
@@ -24,6 +26,12 @@
             <a class="user-name" href="/profil" title="Voir mon profil">
                 <i class="bi bi-person-circle"></i>@_displayName
             </a>
+            @* PROTOTYPE (issue #147) — Variante A uniquement, et seulement si 2+ Équipes actives
+               (sinon rien ne s'affiche : cas mono-Équipe inchangé, question ouverte du ticket). *@
+            @if (_variant == "A" && _teams.Count > 1)
+            {
+                <TeamSelectorVariantA Teams="_teams" SelectedTeamId="_selectedTeamId" OnSelect="SelectTeam" />
+            }
             @* Icône ⚙ toujours présente (spec §7.1), sous-menu réordonné avec une icône par entrée
                (issue #79) : Équipe, Statistiques et Annuler des Entraînements pour l'Entraîneur/Admin
                (issue #75, remplace Inviter ; Statistiques issue #121, sa propre entrée plutôt qu'une
@@ -37,6 +45,15 @@
                 @if (_settingsMenuOpen)
                 {
                     <div class="settings-menu">
+                        @* PROTOTYPE (issue #147) — Variante C uniquement : le sélecteur d'Équipe
+                           devient une section de ce sous-menu plutôt qu'un contrôle d'en-tête.
+                           Collision de libellé à noter : "Équipe" désigne déjà ci-dessous la
+                           gestion d'équipe (Membres/Adhésions), pas le choix parmi mes Équipes —
+                           observation du prototype, pas tranchée ici. *@
+                        @if (_variant == "C" && _teams.Count > 1)
+                        {
+                            <TeamSelectorVariantC Teams="_teams" SelectedTeamId="_selectedTeamId" OnSelect="SelectTeam" />
+                        }
                         @if (_isCoachOrAdmin)
                         {
                             <button type="button" @onclick="() => NavigateToMembers()"><i class="bi bi-people"></i>Équipe</button>
@@ -67,23 +84,73 @@
     }
     else
     {
-        @Body
+        @* PROTOTYPE (issue #147) — Variante B uniquement : bandeau dédié entre l'en-tête et le
+           contenu, plutôt qu'un contrôle logé dans l'en-tête (Variante A) ou les réglages
+           (Variante C). Diffusion du contexte Équipe aux pages Entraînement/Match par
+           CascadingValue : ce layout ne connaît pas leurs données, seulement la liste d'Équipes et
+           le filtre choisi (#146 : jamais une "équipe courante" globale pour les actions). *@
+        @if (_variant == "B" && _teams.Count > 1)
+        {
+            <TeamSelectorVariantB Teams="_teams" SelectedTeamId="_selectedTeamId" OnSelect="SelectTeam" />
+        }
+        <CascadingValue Value="_teamContext">
+            @Body
+        </CascadingValue>
     }
 
     <div class="tab-bar">
         <a href="/entrainements" class="@(_isTrainingTab ? "active" : "")"><i class="bi bi-stopwatch"></i>Entraînement</a>
         <a href="/matchs" class="@(_isMatchTab ? "active" : "")"><i class="bi bi-trophy"></i>Match</a>
     </div>
+
+    @* PROTOTYPE (issue #147) — visible seulement en Debug, jamais en Release/publié. *@
+    @if (ShowPrototypeSwitcher)
+    {
+        <Issue147MultiTeamToggle MultiTeam="_simulateMultiTeam" />
+        <PrototypeVariantSwitcher Variants="_variants" Current="_variant" />
+    }
 </div>
 
 @code {
     private Guid? _teamId;
     private bool _isCoachOrAdmin;
+    private bool _isPlayer;
     private bool _isAdmin;
     private bool _settingsMenuOpen;
     private string _displayName = string.Empty;
     private bool _isTrainingTab;
     private bool _isMatchTab;
+
+    // PROTOTYPE (issue #147) : placement du sélecteur d'Équipe, piloté par ?variant= comme #79.
+    private string _variant = "A";
+
+    private static readonly List<(string Key, string Name)> _variants = new()
+    {
+        ("A", "En-tête : pastille"),
+        ("B", "En-tête : bandeau"),
+        ("C", "Sous-menu ⚙"),
+    };
+
+    // PROTOTYPE (issue #147) : une seule Équipe réelle seedée localement (SM) — cette bascule
+    // injecte une fausse 2e Équipe (FakeSecondTeam) pour juger la vue combinée sans toucher au seed.
+    // ON par défaut (cas intéressant) ; OFF prouve qu'aucune variante ne change rien visuellement.
+    private bool _simulateMultiTeam = true;
+
+    private IReadOnlyList<Issue147TeamOption> _teams = Array.Empty<Issue147TeamOption>();
+    private Guid? _selectedTeamId;
+    private Issue147TeamContext _teamContext = new(Array.Empty<Issue147TeamOption>(), null);
+
+    private static bool ShowPrototypeSwitcher
+    {
+        get
+        {
+#if DEBUG
+            return true;
+#else
+            return false;
+#endif
+        }
+    }
 
     // Un @layout Blazor ne reçoit pas de paramètres de la page qu'il habille : contrairement à
     // l'ancien AppShell (composant enfant explicite), ce layout lit directement AuthSession et
@@ -95,6 +162,7 @@
         AuthSession.Changed += OnAuthSessionChanged;
         NavigationManager.LocationChanged += OnLocationChanged;
         UpdateTabState();
+        ReadPrototypeStateFromQuery();
 
         // Posé au chargement, pas seulement au changement (Préférences) : un thème sombre déjà
         // enregistré doit s'appliquer dès l'arrivée sur l'app, pas seulement après un nouveau choix.
@@ -108,6 +176,8 @@
     private void OnAuthSessionChanged(AuthSessionState state) => _ = InvokeAsync(() => HandleAuthStateAsync(state));
 
     // Une seule Équipe en v1 (spec §1) : résolue une fois, pas de filtre à proposer (spec §7.1).
+    // PROTOTYPE (issue #147) : construit aussi _teams/_teamContext (réel + fausse 2e Équipe
+    // simulée) pour les 3 variantes de sélecteur.
     private async Task HandleAuthStateAsync(AuthSessionState state)
     {
         if (state is AuthSessionState.Anonymous)
@@ -131,10 +201,51 @@
             if (_teamId is { } teamId)
             {
                 _isCoachOrAdmin = await TrainingService.IsCoachOrAdminAsync(teamId, authenticated.UserId);
+                _isPlayer = await TrainingService.IsActivePlayerAsync(teamId, authenticated.UserId);
             }
         }
 
+        RebuildTeamContext();
         StateHasChanged();
+    }
+
+    // PROTOTYPE (issue #147).
+    private void RebuildTeamContext()
+    {
+        var teams = new List<Issue147TeamOption>();
+        if (_teamId is { } teamId)
+        {
+            teams.Add(new Issue147TeamOption(teamId, "SM", _isPlayer, _isCoachOrAdmin));
+        }
+
+        if (_simulateMultiTeam)
+        {
+            teams.Add(FakeSecondTeam.AsOption());
+        }
+
+        _teams = teams;
+        if (_selectedTeamId is { } selected && teams.All(t => t.TeamId != selected))
+        {
+            _selectedTeamId = null;
+        }
+
+        _teamContext = new Issue147TeamContext(_teams, _selectedTeamId);
+    }
+
+    private void SelectTeam(Guid? teamId)
+    {
+        _selectedTeamId = teamId;
+        RebuildTeamContext();
+    }
+
+    // PROTOTYPE (issue #147) : lit ?variant= (A/B/C, comme #79) et ?multiTeam= (0/1).
+    private void ReadPrototypeStateFromQuery()
+    {
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(NavigationManager.Uri).Query);
+        var variant = query.Get("variant");
+        _variant = _variants.Exists(v => v.Key == variant) ? variant! : "A";
+        _simulateMultiTeam = query.Get("multiTeam") != "0";
+        RebuildTeamContext();
     }
 
     protected override void OnAfterRender(bool firstRender)
@@ -148,6 +259,7 @@
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         UpdateTabState();
+        ReadPrototypeStateFromQuery();
         StateHasChanged();
     }
 

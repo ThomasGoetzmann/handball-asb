@@ -3,6 +3,7 @@
 @inherits AuthenticatedPageBase
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Components.Matches
+@using HandballAsb.Web.Layout.Prototypes.Issue147
 @using HandballAsb.Web.Models
 @using HandballAsb.Web.Rdv
 @using HandballAsb.Web.Trainings
@@ -41,35 +42,83 @@ else
             </div>
         }
 
-        @if (_datedMatches.Count == 0 && _undatedMatches.Count == 0)
+        @* PROTOTYPE (issue #147) : TeamContext.Teams.Count <= 1 reprend EXACTEMENT le rendu
+           d'origine ci-dessous — preuve que le mono-Équipe reste visuellement inchangé. *@
+        @if (TeamContext is null || TeamContext.Teams.Count <= 1)
         {
-            <p class="empty">Aucun Match à venir.</p>
+            @if (_datedMatches.Count == 0 && _undatedMatches.Count == 0)
+            {
+                <p class="empty">Aucun Match à venir.</p>
+            }
+            else
+            {
+                @if (_datedMatches.Count > 0)
+                {
+                    <div class="card-list">
+                        @foreach (var match in _datedMatches)
+                        {
+                            <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
+                                       OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
+                                       OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
+                        }
+                    </div>
+                }
+
+                @if (_undatedMatches.Count > 0)
+                {
+                    <h3 class="section-heading">Date à confirmer</h3>
+                    <div class="card-list">
+                        @foreach (var match in _undatedMatches)
+                        {
+                            <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
+                                       OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
+                                       OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
+                        }
+                    </div>
+                }
+            }
         }
         else
         {
-            @if (_datedMatches.Count > 0)
+            @* PROTOTYPE (issue #147) : vue combinée — pastille d'Équipe, rôle par ligne (#146).
+               Les Matchs sans date fictifs ne sont pas modélisés (hors du périmètre de ce
+               prototype) : seule la liste datée est mélangée avec la fausse 2e Équipe. *@
+            var rows = BuildCombinedRows();
+            @if (rows.Count == 0 && _undatedMatches.Count == 0)
             {
-                <div class="card-list">
-                    @foreach (var match in _datedMatches)
-                    {
-                        <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
-                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
-                                   OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
-                    }
-                </div>
+                <p class="empty">Aucun Match à venir.</p>
             }
-
-            @if (_undatedMatches.Count > 0)
+            else
             {
-                <h3 class="section-heading">Date à confirmer</h3>
-                <div class="card-list">
-                    @foreach (var match in _undatedMatches)
-                    {
-                        <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
-                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
-                                   OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
-                    }
-                </div>
+                @if (rows.Count > 0)
+                {
+                    <div class="card-list">
+                        @foreach (var row in rows)
+                        {
+                            <div class="issue147-row">
+                                <span class="issue147-team-badge">@row.TeamName</span>
+                                <MatchCard @key="(row.TeamName, row.Match.MatchId)" Match="row.Match"
+                                           IsPlayer="row.IsPlayer" IsCoachOrAdmin="row.IsCoachOrAdmin"
+                                           OnRespond="@(p => row.IsFake ? FakeRowRespondAsync(p) : RespondAsync(p))"
+                                           OnCancelResponse="@(m => row.IsFake ? FakeRowCancelResponseAsync(m) : CancelResponseAsync(m))"
+                                           OnEdit="OpenEdit" OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
+                            </div>
+                        }
+                    </div>
+                }
+
+                @if (_undatedMatches.Count > 0)
+                {
+                    <h3 class="section-heading">Date à confirmer</h3>
+                    <div class="card-list">
+                        @foreach (var match in _undatedMatches)
+                        {
+                            <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
+                                       OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
+                                       OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
+                        }
+                    </div>
+                }
             }
         }
     }
@@ -81,6 +130,15 @@ else
 }
 
 @code {
+    // PROTOTYPE (issue #147) : diffusé par AppLayout, décrit les Équipes de l'utilisateur (réelle +
+    // fausse 2e Équipe simulée) et le filtre choisi via le sélecteur.
+    [CascadingParameter]
+    public Issue147TeamContext? TeamContext { get; set; }
+
+    // PROTOTYPE (issue #147) : une ligne de la vue combinée — pastille d'Équipe + rôle propre à
+    // CETTE Équipe (jamais une "équipe courante" globale, #146).
+    private sealed record Issue147Row(string TeamName, MatchCardViewModel Match, bool IsPlayer, bool IsCoachOrAdmin, bool IsFake);
+
     private bool _loading = true;
     private string? _error;
     private string? _actionError;
@@ -90,6 +148,46 @@ else
     private Guid? _userId;
     private bool _isPlayer;
     private bool _isCoachOrAdmin;
+
+    // PROTOTYPE (issue #147) : mélange les Matchs datés réels (Équipe SM) et fictifs (FakeSecondTeam),
+    // filtrés sur TeamContext.SelectedTeamId si un choix précis a été fait, triés par date.
+    private List<Issue147Row> BuildCombinedRows()
+    {
+        var rows = new List<Issue147Row>();
+        if (TeamContext is not { } context)
+        {
+            return rows;
+        }
+
+        if (_teamId is { } teamId && (context.SelectedTeamId is null || context.SelectedTeamId == teamId))
+        {
+            rows.AddRange(_datedMatches.Select(m => new Issue147Row("SM", m, _isPlayer, _isCoachOrAdmin, IsFake: false)));
+        }
+
+        if (context.SelectedTeamId is null || context.SelectedTeamId == FakeSecondTeam.TeamId)
+        {
+            var fakeOption = FakeSecondTeam.AsOption();
+            rows.AddRange(FakeSecondTeam.FakeMatches()
+                .Select(m => new Issue147Row(FakeSecondTeam.TeamName, m, fakeOption.IsPlayer, fakeOption.IsCoachOrAdmin, IsFake: true)));
+        }
+
+        return rows.OrderBy(r => r.Match.StartsAt).ToList();
+    }
+
+    // PROTOTYPE (issue #147) : la fausse 2e Équipe n'a pas de backend — répondre/annuler dessus ne
+    // fait rien de réel, juste un message explicite (règle du prototype : pas de vraie mutation sur
+    // des données fictives).
+    private Task FakeRowRespondAsync((MatchCardViewModel Match, string Value) _)
+    {
+        _actionError = "Donnée fictive (prototype #147) — pas de backend réel pour -13 Masculins.";
+        return Task.CompletedTask;
+    }
+
+    private Task FakeRowCancelResponseAsync(MatchCardViewModel _)
+    {
+        _actionError = "Donnée fictive (prototype #147) — pas de backend réel pour -13 Masculins.";
+        return Task.CompletedTask;
+    }
     private MatchDisplayHorizon _horizon;
     private PastRdvVisibilityPreference _pastVisibility;
     private bool _showEditor;

@@ -1,0 +1,33 @@
+.prototype-switcher {
+    position: fixed;
+    bottom: 78px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #ff3d81;
+    color: #fff;
+    border-radius: 999px;
+    padding: 6px 8px 6px 14px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+    font-size: 12px;
+}
+
+.prototype-switcher button {
+    background: rgba(255, 255, 255, .25);
+    border: none;
+    color: #fff;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+}
+
+.prototype-switcher-label {
+    white-space: nowrap;
+    font-weight: 600;
+}

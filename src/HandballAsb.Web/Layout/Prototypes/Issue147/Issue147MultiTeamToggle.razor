@@ -1,0 +1,23 @@
+@* PROTOTYPE (issue #147) — bascule ?multiTeam=1|0 : ON injecte la fausse 2e Équipe (cas intéressant,
+   valeur par défaut), OFF revient au mono-Équipe réel pour vérifier qu'aucune des 3 variantes ne
+   change quoi que ce soit visuellement dans ce cas (question ouverte du ticket). Séparée du
+   PrototypeVariantSwitcher générique : ce toggle est spécifique à #147, pas réutilisable tel quel. *@
+@inject NavigationManager NavigationManager
+
+<button type="button" class="issue147-multiteam-toggle" @onclick="Toggle">
+    2 Équipes simulées : @(MultiTeam ? "ON" : "OFF")
+</button>
+
+@code {
+    [Parameter, EditorRequired]
+    public bool MultiTeam { get; set; }
+
+    private void Toggle()
+    {
+        var uri = new Uri(NavigationManager.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        query["multiTeam"] = MultiTeam ? "0" : "1";
+        var newUri = uri.GetLeftPart(UriPartial.Path) + "?" + query;
+        NavigationManager.NavigateTo(newUri);
+    }
+}

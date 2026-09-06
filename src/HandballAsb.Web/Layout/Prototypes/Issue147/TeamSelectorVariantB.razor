@@ -1,0 +1,28 @@
+@* PROTOTYPE (issue #147) — Variante B : bandeau de chips dédié, toujours visible entre l'en-tête et
+   le contenu, plus proche du "filtre" (horizontalement scrollable si beaucoup d'Équipes) que du
+   sélecteur ponctuel de la Variante A. Occupe une ligne entière même quand replié sur "Toutes
+   équipes" — hypothèse volontairement opposée à la Variante A pour juger le coût visuel. *@
+<div class="issue147-selector-b">
+    <button type="button" class="@(SelectedTeamId is null ? "active" : "")" @onclick="() => Choose(null)">
+        Toutes équipes
+    </button>
+    @foreach (var team in Teams)
+    {
+        <button type="button" class="@(SelectedTeamId == team.TeamId ? "active" : "")" @onclick="() => Choose(team.TeamId)">
+            @team.Name
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Issue147TeamOption> Teams { get; set; } = Array.Empty<Issue147TeamOption>();
+
+    [Parameter]
+    public Guid? SelectedTeamId { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid?> OnSelect { get; set; }
+
+    private async Task Choose(Guid? teamId) => await OnSelect.InvokeAsync(teamId);
+}

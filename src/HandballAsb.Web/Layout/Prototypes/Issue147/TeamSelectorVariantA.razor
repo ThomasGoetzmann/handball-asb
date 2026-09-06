@@ -1,0 +1,48 @@
+@* PROTOTYPE (issue #147) — Variante A : pastille déroulante dans l'en-tête, entre le nom
+   d'utilisateur et l'icône ⚙. Visible uniquement si l'utilisateur a 2+ Équipes (sinon rien ne
+   s'affiche ici — cas mono-Équipe inchangé). *@
+<span class="issue147-selector-a">
+    <button type="button" class="issue147-pill" @onclick="ToggleOpen">
+        <i class="bi bi-people-fill"></i>@CurrentLabel
+        <i class="bi bi-chevron-down"></i>
+    </button>
+    @if (_open)
+    {
+        <div class="issue147-dropdown">
+            <button type="button" class="@(SelectedTeamId is null ? "active" : "")" @onclick="() => Choose(null)">
+                Toutes équipes
+            </button>
+            @foreach (var team in Teams)
+            {
+                <button type="button" class="@(SelectedTeamId == team.TeamId ? "active" : "")" @onclick="() => Choose(team.TeamId)">
+                    @team.Name
+                </button>
+            }
+        </div>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Issue147TeamOption> Teams { get; set; } = Array.Empty<Issue147TeamOption>();
+
+    [Parameter]
+    public Guid? SelectedTeamId { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid?> OnSelect { get; set; }
+
+    private bool _open;
+
+    private string CurrentLabel => SelectedTeamId is { } id
+        ? Teams.First(t => t.TeamId == id).Name
+        : "Toutes équipes";
+
+    private void ToggleOpen() => _open = !_open;
+
+    private async Task Choose(Guid? teamId)
+    {
+        _open = false;
+        await OnSelect.InvokeAsync(teamId);
+    }
+}
