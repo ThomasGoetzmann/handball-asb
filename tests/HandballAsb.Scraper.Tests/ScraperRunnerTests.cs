@@ -133,6 +133,33 @@ public class ScraperRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_upserts_journee_numero_and_estimated_window_from_the_competition_journees()
+    {
+        // Arrange — issue #158 : `poule.journees` (lu sur la page racine de la compétition) porte
+        // la fenêtre de dates de la Journée du Match, y compris pas encore daté.
+        var competition = new CompetitionRow { TeamId = Guid.NewGuid(), FfhbUrl = "https://x/comp-32548/", Label = "SM1" };
+        var journees = new List<FfhbJournee> { new(1, new DateTime(2026, 9, 11), new DateTime(2026, 9, 13)) };
+        var htmlClient = new FakeHtmlClient(new Dictionary<string, RencontreListPayload>
+        {
+            ["https://x/comp-32548/"] = new("191123", 1, journees, []),
+            ["https://x/comp-32548/poule-191123/journee-1/"] =
+                new("191123", 1, journees, [Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1", journeeNumero: 1)]),
+        });
+        var matchRepository = new FakeMatchRepository();
+        var runner = CreateRunner(competition, htmlClient, new FakeIcsClient([]), matchRepository);
+
+        // Act
+        await runner.RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var upserted = Assert.Single(matchRepository.Upserted);
+        Assert.Multiple(
+            () => Assert.Equal(1, upserted.JourneeNumero),
+            () => Assert.Equal(new DateTime(2026, 9, 11), upserted.EstimatedWindowStart),
+            () => Assert.Equal(new DateTime(2026, 9, 13), upserted.EstimatedWindowEnd));
+    }
+
+    [Fact]
     public async Task RunAsync_skips_competition_without_ffhb_url_but_still_processes_others()
     {
         // Arrange
@@ -175,8 +202,8 @@ public class ScraperRunnerTests
         var competition = new CompetitionRow { TeamId = Guid.NewGuid(), FfhbUrl = "https://x/comp-32548/", Label = "SM1" };
         var htmlClient = new FakeHtmlClient(new Dictionary<string, RencontreListPayload>
         {
-            ["https://x/comp-32548/"] = new("191123", 2, []),
-            ["https://x/comp-32548/poule-191123/journee-1/"] = new("191123", 2, [Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1")]),
+            ["https://x/comp-32548/"] = new("191123", 2, [], []),
+            ["https://x/comp-32548/poule-191123/journee-1/"] = new("191123", 2, [], [Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1")]),
             // Pas d'entrée pour journee-2 : FakeHtmlClient y lève une exception.
         });
         var matchRepository = new FakeMatchRepository();
@@ -197,7 +224,7 @@ public class ScraperRunnerTests
         var competition = new CompetitionRow { TeamId = Guid.NewGuid(), FfhbUrl = "https://x/comp-32548/", Label = "SM1" };
         var htmlClient = new FakeHtmlClient(new Dictionary<string, RencontreListPayload>
         {
-            ["https://x/comp-32548/"] = new("191123", 2, []),
+            ["https://x/comp-32548/"] = new("191123", 2, [], []),
             // Aucune journée stubée : les deux échouent.
         });
         var matchRepository = new FakeMatchRepository();
@@ -248,8 +275,8 @@ public class ScraperRunnerTests
         var competitionB = new CompetitionRow { TeamId = Guid.NewGuid(), FfhbUrl = "https://x/comp-99999/", Label = "SM2" };
         var htmlClient = new FakeHtmlClient(new Dictionary<string, RencontreListPayload>(htmlClientA.PayloadsByUrl)
         {
-            ["https://x/comp-99999/"] = new("999", 1, []),
-            ["https://x/comp-99999/poule-999/journee-1/"] = new("999", 1, [Rencontre("B1", "BETSCHDORF SM2", "HBC RHENAN SM2")]),
+            ["https://x/comp-99999/"] = new("999", 1, [], []),
+            ["https://x/comp-99999/poule-999/journee-1/"] = new("999", 1, [], [Rencontre("B1", "BETSCHDORF SM2", "HBC RHENAN SM2")]),
         });
         var matchRepository = new FakeMatchRepository();
         var scraperRunRepository = new FakeScraperRunRepository();
@@ -295,8 +322,8 @@ public class ScraperRunnerTests
         Assert.Equal((true, 1), scraperRunRepository.Recorded);
     }
 
-    private static FfhbRencontre Rencontre(string extRencontreId, string equipe1, string equipe2) =>
-        new(extRencontreId, Date: null, equipe1, equipe2);
+    private static FfhbRencontre Rencontre(string extRencontreId, string equipe1, string equipe2, int journeeNumero = 1) =>
+        new(extRencontreId, Date: null, equipe1, equipe2, journeeNumero);
 
     private static ScraperRunner CreateRunner(
         CompetitionRow competition, FakeHtmlClient htmlClient, IFfhbIcsClient icsClient, FakeMatchRepository matchRepository,
@@ -317,8 +344,8 @@ public class ScraperRunnerTests
         var competition = new CompetitionRow { TeamId = Guid.NewGuid(), FfhbUrl = "https://x/comp-32548/", Label = label };
         var htmlClient = new FakeHtmlClient(new Dictionary<string, RencontreListPayload>
         {
-            ["https://x/comp-32548/"] = new("191123", 1, []),
-            ["https://x/comp-32548/poule-191123/journee-1/"] = new("191123", 1, rencontres),
+            ["https://x/comp-32548/"] = new("191123", 1, [], []),
+            ["https://x/comp-32548/poule-191123/journee-1/"] = new("191123", 1, [], rencontres),
         });
         return (competition, htmlClient);
     }
@@ -329,9 +356,9 @@ public class ScraperRunnerTests
         var competition = new CompetitionRow { TeamId = Guid.NewGuid(), FfhbUrl = "https://x/comp-32548/", Label = label };
         var htmlClient = new FakeHtmlClient(new Dictionary<string, RencontreListPayload>
         {
-            ["https://x/comp-32548/"] = new("191123", 2, []),
-            ["https://x/comp-32548/poule-191123/journee-1/"] = new("191123", 2, [journee1Rencontre]),
-            ["https://x/comp-32548/poule-191123/journee-2/"] = new("191123", 2, [journee2Rencontre]),
+            ["https://x/comp-32548/"] = new("191123", 2, [], []),
+            ["https://x/comp-32548/poule-191123/journee-1/"] = new("191123", 2, [], [journee1Rencontre]),
+            ["https://x/comp-32548/poule-191123/journee-2/"] = new("191123", 2, [], [journee2Rencontre]),
         });
         return (competition, htmlClient);
     }

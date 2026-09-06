@@ -62,13 +62,13 @@ public sealed class ScraperRunner(
     private async Task<int> ScrapeCompetitionAsync(CompetitionRow competition, CancellationToken cancellationToken)
     {
         var icsEventsByExtRencontreId = await FetchIcsEventsAsync(competition, cancellationToken);
-        var rencontres = await FetchAllRencontresAsync(competition, cancellationToken);
+        var (rencontres, journees) = await FetchAllRencontresAsync(competition, cancellationToken);
 
         // IsClubTeam ne filtre que par nom de club (research §5.5), pas par Compétition : suffisant
         // en v1, où chaque poule (SM1, SM2) n'oppose jamais deux équipes du même club l'une à
         // l'autre. Une Coupe qui y exposerait un tel derby n'est pas couverte — à corriger à la
         // main via un Rdv manuel (spec §3.2) le cas échéant.
-        var scrapedMatches = MatchMapper.Map(options.ClubName, rencontres, icsEventsByExtRencontreId);
+        var scrapedMatches = MatchMapper.Map(options.ClubName, rencontres, icsEventsByExtRencontreId, journees);
         if (scrapedMatches.Count == 0)
         {
             // Rupture de schéma probable (aucun match du club sur aucune journée) plutôt qu'une
@@ -98,6 +98,9 @@ public sealed class ScraperRunner(
                 LocationLat = match.Lat,
                 LocationLon = match.Lon,
                 ExtMatchId = match.ExtMatchId,
+                JourneeNumero = match.JourneeNumero,
+                EstimatedWindowStart = match.EstimatedWindowStart,
+                EstimatedWindowEnd = match.EstimatedWindowEnd,
                 Source = "ffhb_scraping",
             })
             .ToList();
@@ -150,12 +153,15 @@ public sealed class ScraperRunner(
 
     /// <summary>
     /// Itère les 22 (en pratique) journées de la poule pour obtenir la liste complète des Matchs,
-    /// y compris ceux pas encore datés (research §5.2-A). Le nombre de journées et l'ext_pouleId
-    /// sont lus sur la page de compétition elle-même (pas de configuration à câbler par poule).
+    /// y compris ceux pas encore datés (research §5.2-A). Le nombre de journées, l'ext_pouleId et la
+    /// fenêtre de dates de chaque Journée (issue #158) sont lus sur la page de compétition
+    /// elle-même (pas de configuration à câbler par poule, et pas besoin de les relire à chaque
+    /// journée : `poule.journees` est identique sur n'importe quelle page de la compétition).
     /// Une journée en échec (aléa réseau) est journalisée et sautée plutôt que de faire échouer
     /// toute la Compétition — y compris l'enrichissement iCal déjà obtenu.
     /// </summary>
-    private async Task<IReadOnlyList<FfhbRencontre>> FetchAllRencontresAsync(CompetitionRow competition, CancellationToken cancellationToken)
+    private async Task<(IReadOnlyList<FfhbRencontre> Rencontres, IReadOnlyList<FfhbJournee> Journees)> FetchAllRencontresAsync(
+        CompetitionRow competition, CancellationToken cancellationToken)
     {
         var competitionUrl = competition.FfhbUrl!;
         var first = await htmlClient.FetchAsync(competitionUrl, cancellationToken);
@@ -192,6 +198,6 @@ public sealed class ScraperRunner(
             throw new FfhbScrapingException($"Les {first.JourneeCount} journée(s) de « {competition.Label} » ont toutes échoué.");
         }
 
-        return rencontresByExtRencontreId.Values.ToList();
+        return (rencontresByExtRencontreId.Values.ToList(), first.Journees);
     }
 }

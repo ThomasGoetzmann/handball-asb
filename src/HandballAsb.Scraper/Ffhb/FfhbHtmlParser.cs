@@ -44,11 +44,17 @@ public static class FfhbHtmlParser
 
         var extPouleId = RequireStringProperty(poule, "ext_pouleId");
 
-        // `journees` est elle-même une chaîne JSON imbriquée (research §1.2) — un tableau
-        // d'objets {journee_numero, date_debut, date_fin} dont seule la longueur nous intéresse ici.
+        // `journees` est elle-même une chaîne JSON imbriquée (research §1.2) — un tableau d'objets
+        // {journee_numero, date_debut, date_fin} : la fenêtre de dates de chaque journée de la
+        // saison, fixée par la FFHB même sans Match encore daté (Journée, CONTEXT.md, issue #158).
         var journeesJson = RequireStringProperty(poule, "journees");
         using var journeesDocument = JsonDocument.Parse(journeesJson);
-        var journeeCount = journeesDocument.RootElement.GetArrayLength();
+        var journees = journeesDocument.RootElement.EnumerateArray()
+            .Select(journee => new FfhbJournee(
+                Numero: RequireIntProperty(journee, "journee_numero"),
+                DateDebut: RequireDateProperty(journee, "date_debut"),
+                DateFin: RequireDateProperty(journee, "date_fin")))
+            .ToList();
 
         var rencontres = new List<FfhbRencontre>();
         if (root.TryGetProperty("rencontres", out var rencontresElement))
@@ -59,11 +65,12 @@ public static class FfhbHtmlParser
                     ExtRencontreId: RequireStringProperty(rencontre, "ext_rencontreId"),
                     Date: ParseDate(rencontre.GetProperty("date")),
                     Equipe1Libelle: RequireStringProperty(rencontre, "equipe1Libelle"),
-                    Equipe2Libelle: RequireStringProperty(rencontre, "equipe2Libelle")));
+                    Equipe2Libelle: RequireStringProperty(rencontre, "equipe2Libelle"),
+                    JourneeNumero: int.Parse(RequireStringProperty(rencontre, "journeeNumero"), CultureInfo.InvariantCulture)));
             }
         }
 
-        return new RencontreListPayload(extPouleId, journeeCount, rencontres);
+        return new RencontreListPayload(extPouleId, journees.Count, journees, rencontres);
     }
 
     private static DateTimeOffset? ParseDate(JsonElement dateElement)
@@ -87,5 +94,17 @@ public static class FfhbHtmlParser
     private static string RequireStringProperty(JsonElement element, string propertyName) =>
         element.TryGetProperty(propertyName, out var value) && value.GetString() is { } stringValue
             ? stringValue
+            : throw new FfhbScrapingException($"Propriété « {propertyName} » manquante ou nulle dans le JSON rencontre-list.");
+
+    // `journee_numero` (poule.journees) est un nombre JSON brut, contrairement à `journeeNumero`
+    // (rencontre) qui est une chaîne — deux composants FFHB différents, deux sérialisations.
+    private static int RequireIntProperty(JsonElement element, string propertyName) =>
+        element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.Number
+            ? value.GetInt32()
+            : throw new FfhbScrapingException($"Propriété « {propertyName} » manquante ou non numérique dans le JSON rencontre-list.");
+
+    private static DateTime RequireDateProperty(JsonElement element, string propertyName) =>
+        element.TryGetProperty(propertyName, out var value) && value.GetString() is { } stringValue
+            ? DateTime.ParseExact(stringValue, "yyyy-MM-dd", CultureInfo.InvariantCulture)
             : throw new FfhbScrapingException($"Propriété « {propertyName} » manquante ou nulle dans le JSON rencontre-list.");
 }
