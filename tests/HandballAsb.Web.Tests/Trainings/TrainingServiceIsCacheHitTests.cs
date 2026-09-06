@@ -1,3 +1,4 @@
+using HandballAsb.Web.Models;
 using HandballAsb.Web.Trainings;
 
 namespace HandballAsb.Web.Tests.Trainings;
@@ -11,16 +12,17 @@ public class TrainingServiceIsCacheHitTests
 {
     private static readonly Guid TeamId = Guid.NewGuid();
     private static readonly Guid UserId = Guid.NewGuid();
+    private const PastRdvVisibilityPreference PastVisibility = PastRdvVisibilityPreference.NextDay;
     private static readonly DateTime CachedAt = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
 
     [Fact]
-    public void MemeEquipeMemeUtilisateurDansLaFenetre_EstUnHit()
+    public void MemeEquipeMemeUtilisateurMemePastVisibilityDansLaFenetre_EstUnHit()
     {
         // Arrange
         var now = CachedAt.AddSeconds(29);
 
         // Act
-        var isHit = TrainingService.IsCacheHit(TeamId, UserId, CachedAt, TeamId, UserId, now);
+        var isHit = TrainingService.IsCacheHit(TeamId, UserId, PastVisibility, CachedAt, TeamId, UserId, PastVisibility, now);
 
         // Assert
         Assert.True(isHit);
@@ -33,7 +35,7 @@ public class TrainingServiceIsCacheHitTests
         var now = CachedAt.AddSeconds(30);
 
         // Act
-        var isHit = TrainingService.IsCacheHit(TeamId, UserId, CachedAt, TeamId, UserId, now);
+        var isHit = TrainingService.IsCacheHit(TeamId, UserId, PastVisibility, CachedAt, TeamId, UserId, PastVisibility, now);
 
         // Assert
         Assert.False(isHit);
@@ -47,7 +49,7 @@ public class TrainingServiceIsCacheHitTests
         var autreEquipe = Guid.NewGuid();
 
         // Act
-        var isHit = TrainingService.IsCacheHit(TeamId, UserId, CachedAt, autreEquipe, UserId, now);
+        var isHit = TrainingService.IsCacheHit(TeamId, UserId, PastVisibility, CachedAt, autreEquipe, UserId, PastVisibility, now);
 
         // Assert
         Assert.False(isHit);
@@ -61,7 +63,21 @@ public class TrainingServiceIsCacheHitTests
         var autreUtilisateur = Guid.NewGuid();
 
         // Act
-        var isHit = TrainingService.IsCacheHit(TeamId, UserId, CachedAt, TeamId, autreUtilisateur, now);
+        var isHit = TrainingService.IsCacheHit(TeamId, UserId, PastVisibility, CachedAt, TeamId, autreUtilisateur, PastVisibility, now);
+
+        // Assert
+        Assert.False(isHit);
+    }
+
+    [Fact]
+    public void PastVisibilityDifferente_NEstJamaisUnHit()
+    {
+        // Arrange
+        var now = CachedAt.AddSeconds(1);
+
+        // Act
+        var isHit = TrainingService.IsCacheHit(
+            TeamId, UserId, PastVisibility, CachedAt, TeamId, UserId, PastRdvVisibilityPreference.Never, now);
 
         // Assert
         Assert.False(isHit);

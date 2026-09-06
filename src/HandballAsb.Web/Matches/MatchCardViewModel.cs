@@ -16,7 +16,9 @@ public sealed record PresentPlayer(Guid UserId, Guid ResponseId, string Name, bo
 /// Pas un modèle Postgrest : construit par <see cref="MatchService"/> à partir de plusieurs tables.
 /// </summary>
 // Source pilote l'affichage de "Modifier" (issue #27, réservé aux Matchs manuels — un Match scrapé
-// se corrige via le re-scrape, pas ici).
+// se corrige via le re-scrape, pas ici). Finished (état "Terminé", issue #137) est indépendant du
+// réglage "Cacher les rdv passés" qui gouverne la présence même de la carte dans la liste : vrai
+// dès que StartsAt est dépassé (un Match n'a pas de fin), quel que soit ce réglage.
 public sealed record MatchCardViewModel(
     Guid MatchId,
     DateTime? StartsAt,
@@ -28,6 +30,7 @@ public sealed record MatchCardViewModel(
     double? LocationLon,
     string Source,
     bool Cancelled,
+    bool Finished,
     IReadOnlyList<PresentPlayer> PresentPlayers,
     IReadOnlyList<string> AbsentNames,
     IReadOnlyList<string> UnknownNames,

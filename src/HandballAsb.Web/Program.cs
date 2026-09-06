@@ -8,6 +8,7 @@ using HandballAsb.Web.Matches;
 using HandballAsb.Web.Members;
 using HandballAsb.Web.Profile;
 using HandballAsb.Web.PushNotifications;
+using HandballAsb.Web.Rdv;
 using HandballAsb.Web.Theme;
 using HandballAsb.Web.Trainings;
 using Microsoft.AspNetCore.Components.Web;
@@ -81,6 +82,12 @@ builder.Services.AddScoped(sp =>
     // IJSInProcessRuntime : synchrone, Blazor WebAssembly uniquement — voir MatchHorizonPreferenceStore.
     var jsRuntime = (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>();
     return new HomeViewPreferenceStore(jsRuntime);
+});
+builder.Services.AddScoped(sp =>
+{
+    // IJSInProcessRuntime : synchrone, Blazor WebAssembly uniquement — voir MatchHorizonPreferenceStore.
+    var jsRuntime = (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>();
+    return new PastRdvVisibilityPreferenceStore(jsRuntime);
 });
 
 await builder.Build().RunAsync();

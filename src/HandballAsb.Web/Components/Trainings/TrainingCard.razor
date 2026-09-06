@@ -1,7 +1,7 @@
 @using System.Globalization
 @using HandballAsb.Web.Trainings
 
-<div class="card @(Occurrence.Cancelled ? "muted" : "")">
+<div class="card @(Occurrence.Cancelled || Occurrence.Finished ? "muted" : "")">
     @if (!Occurrence.Cancelled)
     {
         <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>
@@ -12,6 +12,12 @@
     @if (Occurrence.Cancelled)
     {
         <div class="cancelled-badge">Annulé@(Occurrence.CancellationReason is { } reason ? $" — {reason}" : "")</div>
+    }
+    else if (Occurrence.Finished)
+    {
+        @* Distinct d'Annulé (texte différent) : l'Entraînement a bien eu lieu, il n'est en lecture
+           seule que parce qu'il est passé (issue #137). *@
+        <div class="cancelled-badge">Terminé</div>
     }
 
     @* Une carte annulée n'est jamais dépliable (pas de chevron ci-dessus) : _expanded reste
@@ -109,8 +115,8 @@
             @if (Occurrence.MyResponse is null || _editing)
             {
                 <div class="respond-row">
-                    <button type="button" class="btn-present" disabled="@_sending" @onclick='() => RespondAsync("present")'>Présent</button>
-                    <button type="button" class="btn-absent" disabled="@_sending" @onclick='() => RespondAsync("absent")'>Absent</button>
+                    <button type="button" class="btn-present" disabled="@(_sending || Occurrence.Finished)" @onclick='() => RespondAsync("present")'>Présent</button>
+                    <button type="button" class="btn-absent" disabled="@(_sending || Occurrence.Finished)" @onclick='() => RespondAsync("absent")'>Absent</button>
                 </div>
             }
             else
@@ -120,8 +126,13 @@
                     <strong class="@(Occurrence.MyResponse == "present" ? "present-text" : "absent-text")">
                         @(Occurrence.MyResponse == "present" ? "Présent" : "Absent")
                     </strong>
-                    <button type="button" @onclick="() => _editing = true" title="Modifier ma réponse"><i class="bi bi-pencil-fill"></i></button>
-                    <button type="button" class="icon-x" @onclick="CancelResponseAsync" title="Annuler ma réponse"><i class="bi bi-x-lg"></i></button>
+                    @* Un Rdv "Terminé" fige la Réponse du Joueur pour lui-même (issue #137) : plus de
+                       modification ni d'annulation possible, seulement la consultation ci-dessus. *@
+                    @if (!Occurrence.Finished)
+                    {
+                        <button type="button" @onclick="() => _editing = true" title="Modifier ma réponse"><i class="bi bi-pencil-fill"></i></button>
+                        <button type="button" class="icon-x" @onclick="CancelResponseAsync" title="Annuler ma réponse"><i class="bi bi-x-lg"></i></button>
+                    }
                 </div>
             }
         }

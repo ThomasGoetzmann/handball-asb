@@ -23,6 +23,8 @@ public class TrainingServiceComputeOccurrencesTests
         EndTime = new TimeSpan(22, 0, 0),
     };
 
+    private const PastRdvVisibilityPreference NextDay = PastRdvVisibilityPreference.NextDay;
+
     [Fact]
     public void GenereUneOccurrenceVirtuelleAuBonCreneauUtc()
     {
@@ -32,7 +34,7 @@ public class TrainingServiceComputeOccurrencesTests
 
         // Act
         var occurrences = TrainingService.ComputeOccurrences(
-            [slot], [], [], nowParis, nowParis.Date.AddDays(21));
+            [slot], [], [], nowParis, nowParis.Date.AddDays(21), NextDay);
 
         // Assert
         var premiere = Assert.Single(occurrences, o => o.StartsAt.Date == AMardi.Date);
@@ -44,18 +46,20 @@ public class TrainingServiceComputeOccurrencesTests
     }
 
     [Fact]
-    public void ExclutUneOccurrenceDejaCommencee()
+    public void IncluUneOccurrenceVirtuelleDejaCommenceeLeJourMeme()
     {
-        // Arrange : now situé après l'heure de début du Créneau du jour même.
+        // Arrange : now situé après l'heure de début du Créneau du jour même. Remplace l'ancien
+        // masquage immédiat "déjà commencé" (issue #137) — l'occurrence reste affichée (état
+        // "Terminé", calculé par TrainingService.LoadUpcomingAsync) jusqu'au lendemain calendaire.
         var nowParis = AMardi.AddHours(21);
         var slot = MardiSoir();
 
         // Act
         var occurrences = TrainingService.ComputeOccurrences(
-            [slot], [], [], nowParis, nowParis.Date.AddDays(21));
+            [slot], [], [], nowParis, nowParis.Date.AddDays(21), NextDay);
 
         // Assert
-        Assert.DoesNotContain(occurrences, o => o.StartsAt.Date == AMardi.Date);
+        Assert.Contains(occurrences, o => o.StartsAt.Date == AMardi.Date);
     }
 
     [Fact]
@@ -76,7 +80,7 @@ public class TrainingServiceComputeOccurrencesTests
 
         // Act
         var occurrences = TrainingService.ComputeOccurrences(
-            [slot], [], [materialized], nowParis, nowParis.Date.AddDays(21));
+            [slot], [], [materialized], nowParis, nowParis.Date.AddDays(21), NextDay);
 
         // Assert
         var premiere = occurrences.Single(o => o.StartsAt == materialized.StartsAt);
@@ -99,7 +103,7 @@ public class TrainingServiceComputeOccurrencesTests
 
         // Act
         var occurrences = TrainingService.ComputeOccurrences(
-            [slot], [cancellation], [], nowParis, nowParis.Date.AddDays(21));
+            [slot], [cancellation], [], nowParis, nowParis.Date.AddDays(21), NextDay);
 
         // Assert
         Assert.DoesNotContain(occurrences, o => o.StartsAt.Date == AMardi.Date);
@@ -126,7 +130,7 @@ public class TrainingServiceComputeOccurrencesTests
 
         // Act
         var occurrences = TrainingService.ComputeOccurrences(
-            [slot], [], [manualTraining], nowParis, nowParis.Date.AddDays(21));
+            [slot], [], [manualTraining], nowParis, nowParis.Date.AddDays(21), NextDay);
 
         // Assert
         var occurrence = occurrences.Single(o => o.StartsAt == manualTraining.StartsAt);
@@ -136,9 +140,9 @@ public class TrainingServiceComputeOccurrencesTests
     [Fact]
     public void ExclutUnEntrainementManuelDejaPasse()
     {
-        // Arrange : un Rdv manuel dont l'heure de début est déjà passée ne doit plus apparaître
-        // (spec CONTEXT.md : "un Entraînement passé est figé et n'est plus affiché"), même règle
-        // que pour une occurrence virtuelle.
+        // Arrange : un Rdv manuel dont la date calendaire est déjà cachée par la préférence "Cacher
+        // les rdv passés" (par défaut "Dès le lendemain", issue #137) ne doit plus apparaître, même
+        // règle que pour une occurrence virtuelle.
         var nowParis = AMardi.AddHours(8);
         var slot = MardiSoir();
         var pastManualTraining = new TrainingRow
@@ -153,10 +157,35 @@ public class TrainingServiceComputeOccurrencesTests
 
         // Act
         var occurrences = TrainingService.ComputeOccurrences(
-            [slot], [], [pastManualTraining], nowParis, nowParis.Date.AddDays(21));
+            [slot], [], [pastManualTraining], nowParis, nowParis.Date.AddDays(21), NextDay);
 
         // Assert
         Assert.DoesNotContain(occurrences, o => o.StartsAt == pastManualTraining.StartsAt);
+    }
+
+    [Fact]
+    public void GardeUnEntrainementManuelDeLaVeilleQuandLaPreferenceEstJamais()
+    {
+        // Arrange : préférence "Jamais" (issue #137) — aucun Rdv passé n'est masqué, quel que soit
+        // son ancienneté.
+        var nowParis = AMardi.AddHours(8);
+        var slot = MardiSoir();
+        var veilleManualTraining = new TrainingRow
+        {
+            Id = Guid.NewGuid(),
+            TeamId = slot.TeamId,
+            StartsAt = new DateTime(2026, 11, 2, 18, 0, 0),
+            EndsAt = new DateTime(2026, 11, 2, 20, 0, 0),
+            Source = "manual",
+            Cancelled = false,
+        };
+
+        // Act
+        var occurrences = TrainingService.ComputeOccurrences(
+            [slot], [], [veilleManualTraining], nowParis, nowParis.Date.AddDays(21), PastRdvVisibilityPreference.Never);
+
+        // Assert
+        Assert.Contains(occurrences, o => o.StartsAt == veilleManualTraining.StartsAt);
     }
 
     [Fact]
@@ -185,7 +214,7 @@ public class TrainingServiceComputeOccurrencesTests
 
         // Act
         var occurrences = TrainingService.ComputeOccurrences(
-            [slot], [cancellation], [materialized], nowParis, nowParis.Date.AddDays(21));
+            [slot], [cancellation], [materialized], nowParis, nowParis.Date.AddDays(21), NextDay);
 
         // Assert
         var premiere = occurrences.Single(o => o.StartsAt == materialized.StartsAt);

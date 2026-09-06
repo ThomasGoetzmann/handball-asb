@@ -3,10 +3,13 @@
 @inherits AuthenticatedPageBase
 @using HandballAsb.Web.Home
 @using HandballAsb.Web.Matches
+@using HandballAsb.Web.Models
 @using HandballAsb.Web.PushNotifications
+@using HandballAsb.Web.Rdv
 @using HandballAsb.Web.Theme
 @inject HomeViewPreferenceStore HomeViewPreferenceStore
 @inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
+@inject PastRdvVisibilityPreferenceStore PastRdvVisibilityPreferenceStore
 @inject ThemePreferenceStore ThemePreferenceStore
 @inject PushSubscriptionService PushSubscriptionService
 @inject ILogger<Preferences> Logger
@@ -31,6 +34,17 @@ else
                 <button type="button" class="@(_currentHorizon == horizon.Value ? "active" : "")"
                         @onclick="() => SetHorizon(horizon.Value)">
                     @(_currentHorizon == horizon.Value ? "✓ " : "")@horizon.Label
+                </button>
+            }
+        </div>
+
+        <span class="settings-section-title">Cacher les rdv passés</span>
+        <div class="preferences-options">
+            @foreach (var pastVisibility in PastVisibilityOptions)
+            {
+                <button type="button" class="@(_currentPastVisibility == pastVisibility.Value ? "active" : "")"
+                        @onclick="() => SetPastVisibility(pastVisibility.Value)">
+                    @(_currentPastVisibility == pastVisibility.Value ? "✓ " : "")@pastVisibility.Label
                 </button>
             }
         </div>
@@ -84,6 +98,7 @@ else
 
 @code {
     private MatchDisplayHorizon _currentHorizon;
+    private PastRdvVisibilityPreference _currentPastVisibility;
     private ThemePreference _currentTheme;
     private HomeViewPreference _currentHomeView;
     private PushAvailability _pushAvailability;
@@ -96,6 +111,15 @@ else
         (MatchDisplayHorizon.OneMonth, "1 mois"),
         (MatchDisplayHorizon.ThreeMonths, "3 mois"),
         (MatchDisplayHorizon.WholeSeason, "Toute la saison"),
+    ];
+
+    private static readonly (PastRdvVisibilityPreference Value, string Label)[] PastVisibilityOptions =
+    [
+        (PastRdvVisibilityPreference.NextDay, "Dès le lendemain"),
+        (PastRdvVisibilityPreference.OneDayLater, "Après 1 jour"),
+        (PastRdvVisibilityPreference.OneWeekLater, "Après une semaine"),
+        (PastRdvVisibilityPreference.OneMonthLater, "Après un mois"),
+        (PastRdvVisibilityPreference.Never, "Jamais"),
     ];
 
     private static readonly (ThemePreference Value, string Label)[] ThemeOptions =
@@ -114,6 +138,7 @@ else
     protected override void OnInitialized()
     {
         _currentHorizon = MatchHorizonPreferenceStore.Load();
+        _currentPastVisibility = PastRdvVisibilityPreferenceStore.Load();
         _currentTheme = ThemePreferenceStore.Load();
         _currentHomeView = HomeViewPreferenceStore.Load();
     }
@@ -159,6 +184,12 @@ else
     {
         _currentHorizon = horizon;
         MatchHorizonPreferenceStore.Save(horizon);
+    }
+
+    private void SetPastVisibility(PastRdvVisibilityPreference pastVisibility)
+    {
+        _currentPastVisibility = pastVisibility;
+        PastRdvVisibilityPreferenceStore.Save(pastVisibility);
     }
 
     private void SetTheme(ThemePreference theme)

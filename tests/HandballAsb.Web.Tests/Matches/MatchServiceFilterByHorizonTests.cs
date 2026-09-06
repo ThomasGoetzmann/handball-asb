@@ -29,7 +29,8 @@ public class MatchServiceFilterByHorizonTests
         var dansDeuxMois = Match(Now.AddMonths(2), "DansDeuxMois");
 
         // Act
-        var filtered = MatchService.FilterByHorizon([dansUnMois, dansDeuxMois], MatchDisplayHorizon.OneMonth, Now);
+        var filtered = MatchService.FilterByHorizon(
+            [dansUnMois, dansDeuxMois], MatchDisplayHorizon.OneMonth, PastRdvVisibilityPreference.NextDay, Now);
 
         // Assert
         Assert.Equal(["DansUnMois"], filtered.Select(m => m.Opponent));
@@ -43,7 +44,8 @@ public class MatchServiceFilterByHorizonTests
         var dansQuatreMois = Match(Now.AddMonths(4), "DansQuatreMois");
 
         // Act
-        var filtered = MatchService.FilterByHorizon([dansDeuxMois, dansQuatreMois], MatchDisplayHorizon.ThreeMonths, Now);
+        var filtered = MatchService.FilterByHorizon(
+            [dansDeuxMois, dansQuatreMois], MatchDisplayHorizon.ThreeMonths, PastRdvVisibilityPreference.NextDay, Now);
 
         // Assert
         Assert.Equal(["DansDeuxMois"], filtered.Select(m => m.Opponent));
@@ -56,7 +58,8 @@ public class MatchServiceFilterByHorizonTests
         var dansUnAn = Match(Now.AddYears(1), "DansUnAn");
 
         // Act
-        var filtered = MatchService.FilterByHorizon([dansUnAn], MatchDisplayHorizon.WholeSeason, Now);
+        var filtered = MatchService.FilterByHorizon(
+            [dansUnAn], MatchDisplayHorizon.WholeSeason, PastRdvVisibilityPreference.NextDay, Now);
 
         // Assert
         Assert.Equal(["DansUnAn"], filtered.Select(m => m.Opponent));
@@ -69,7 +72,8 @@ public class MatchServiceFilterByHorizonTests
         var sansDate = Match(null, "SansDate");
 
         // Act
-        var filtered = MatchService.FilterByHorizon([sansDate], MatchDisplayHorizon.OneMonth, Now);
+        var filtered = MatchService.FilterByHorizon(
+            [sansDate], MatchDisplayHorizon.OneMonth, PastRdvVisibilityPreference.NextDay, Now);
 
         // Assert
         Assert.Equal(["SansDate"], filtered.Select(m => m.Opponent));
@@ -82,35 +86,53 @@ public class MatchServiceFilterByHorizonTests
         var surLeCutoff = Match(Now.AddMonths(1), "SurLeCutoff");
 
         // Act
-        var filtered = MatchService.FilterByHorizon([surLeCutoff], MatchDisplayHorizon.OneMonth, Now);
+        var filtered = MatchService.FilterByHorizon(
+            [surLeCutoff], MatchDisplayHorizon.OneMonth, PastRdvVisibilityPreference.NextDay, Now);
 
         // Assert
         Assert.Equal(["SurLeCutoff"], filtered.Select(m => m.Opponent));
     }
 
     [Fact]
-    public void ExcluLeMatchPasseQuelQueSoitLHorizon()
+    public void NextDay_ExcluLeMatchDeLaVeilleQuelQueSoitLHorizon()
     {
         // Arrange
-        var passe = Match(Now.AddDays(-1), "Passe");
+        var veille = Match(Now.AddDays(-1), "Veille");
 
         // Act
-        var filtered = MatchService.FilterByHorizon([passe], MatchDisplayHorizon.WholeSeason, Now);
+        var filtered = MatchService.FilterByHorizon(
+            [veille], MatchDisplayHorizon.WholeSeason, PastRdvVisibilityPreference.NextDay, Now);
 
         // Assert
         Assert.Empty(filtered);
     }
 
     [Fact]
-    public void ExcluLeMatchExactementSurMaintenant()
+    public void NextDay_GardeLeMatchDuJourMemeDejaCommence()
     {
-        // Arrange
+        // Arrange : remplace l'ancien masquage immédiat "déjà commencé" (issue #137) — un Match du
+        // jour reste affiché (état "Terminé", testé ailleurs) jusqu'au lendemain calendaire.
         var surMaintenant = Match(Now, "SurMaintenant");
 
         // Act
-        var filtered = MatchService.FilterByHorizon([surMaintenant], MatchDisplayHorizon.WholeSeason, Now);
+        var filtered = MatchService.FilterByHorizon(
+            [surMaintenant], MatchDisplayHorizon.WholeSeason, PastRdvVisibilityPreference.NextDay, Now);
 
         // Assert
-        Assert.Empty(filtered);
+        Assert.Equal(["SurMaintenant"], filtered.Select(m => m.Opponent));
+    }
+
+    [Fact]
+    public void Never_GardeLeMatchDeLaVeille()
+    {
+        // Arrange
+        var veille = Match(Now.AddDays(-1), "Veille");
+
+        // Act
+        var filtered = MatchService.FilterByHorizon(
+            [veille], MatchDisplayHorizon.WholeSeason, PastRdvVisibilityPreference.Never, Now);
+
+        // Assert
+        Assert.Equal(["Veille"], filtered.Select(m => m.Opponent));
     }
 }

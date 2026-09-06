@@ -7,12 +7,15 @@ namespace HandballAsb.Web.Trainings;
 /// </summary>
 // Source nul pour une occurrence encore virtuelle (jamais manuelle, voir TrainingService.MaterializeAsync) ;
 // "manual" ou "auto_slot" une fois matérialisée — pilote l'affichage de "Modifier" (issue #27,
-// réservé aux Entraînements manuels).
+// réservé aux Entraînements manuels). Finished (état "Terminé", issue #137) est indépendant du
+// réglage "Cacher les rdv passés" qui gouverne la présence même de la carte dans la liste : vrai
+// dès que EndsAt est dépassé, quel que soit ce réglage.
 public sealed record TrainingCardViewModel(
     Guid? TrainingId,
     DateTime StartsAt,
     DateTime EndsAt,
     bool Cancelled,
+    bool Finished,
     string? Source,
     IReadOnlyList<string> PresentNames,
     IReadOnlyList<string> AbsentNames,
