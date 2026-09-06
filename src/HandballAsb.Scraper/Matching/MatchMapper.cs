@@ -13,8 +13,10 @@ public static class MatchMapper
     public static IReadOnlyList<ScrapedMatch> Map(
         string clubName,
         IEnumerable<FfhbRencontre> rencontres,
-        IReadOnlyDictionary<string, FfhbIcsEvent> icsEventsByExtRencontreId)
+        IReadOnlyDictionary<string, FfhbIcsEvent> icsEventsByExtRencontreId,
+        IReadOnlyList<FfhbJournee> journees)
     {
+        var journeeByNumero = journees.ToDictionary(j => j.Numero);
         var matches = new List<ScrapedMatch>();
 
         foreach (var rencontre in rencontres)
@@ -28,12 +30,19 @@ public static class MatchMapper
             }
 
             var icsEvent = icsEventsByExtRencontreId.GetValueOrDefault(rencontre.ExtRencontreId);
+            // Journée non trouvée : cas défensif (pas une rupture de schéma, contrairement à un champ
+            // JSON manquant) — la fenêtre estimée reste simplement nulle plutôt que de faire échouer
+            // tout le scraping.
+            var journee = journeeByNumero.GetValueOrDefault(rencontre.JourneeNumero);
             matches.Add(new ScrapedMatch(
                 ExtMatchId: rencontre.ExtRencontreId,
                 StartsAt: icsEvent?.StartUtc ?? rencontre.Date,
                 Opponent: isHome ? rencontre.Equipe2Libelle : rencontre.Equipe1Libelle,
                 IsHome: isHome,
                 Location: icsEvent?.Location,
+                JourneeNumero: rencontre.JourneeNumero,
+                EstimatedWindowStart: journee?.DateDebut,
+                EstimatedWindowEnd: journee?.DateFin,
                 Lat: icsEvent?.Lat,
                 Lon: icsEvent?.Lon));
         }

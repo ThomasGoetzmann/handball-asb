@@ -43,6 +43,17 @@ public class MatchRow : BaseModel
     [Column("ext_match_id")]
     public string? ExtMatchId { get; set; }
 
+    // Journée FFHB (issue #158) : nul pour un Match manuel, jamais écrit hors de la branche
+    // source=ffhb_scraping de ScraperRunner.
+    [Column("journee_numero")]
+    public int? JourneeNumero { get; set; }
+
+    [Column("estimated_window_start")]
+    public DateTime? EstimatedWindowStart { get; set; }
+
+    [Column("estimated_window_end")]
+    public DateTime? EstimatedWindowEnd { get; set; }
+
     // "ffhb_scraping" ou "manual" — voir GetManuallyLockedExtMatchIdsAsync : cette classe sert
     // aussi à LIRE des lignes existantes, où Source peut valoir "manual".
     [Column("source")]

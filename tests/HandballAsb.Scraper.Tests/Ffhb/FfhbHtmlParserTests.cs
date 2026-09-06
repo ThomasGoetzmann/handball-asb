@@ -38,25 +38,27 @@ public class FfhbHtmlParserTests
     [Fact]
     public void ParseRencontreList_reads_poule_id_journee_count_and_rencontres()
     {
-        // Arrange — extrait réel (anonymisé) research/scraping-ffhb.md §1.2.
+        // Arrange — extrait réel (anonymisé) research/scraping-ffhb.md §1.2 + addendum 2026-09-06.
         const string json = """
             {
               "poule": {
                 "ext_pouleId": "191123",
-                "journees": "[{\"journee_numero\":1},{\"journee_numero\":2}]"
+                "journees": "[{\"journee_numero\":1,\"date_debut\":\"2026-09-11\",\"date_fin\":\"2026-09-13\"},{\"journee_numero\":2,\"date_debut\":\"2026-09-18\",\"date_fin\":\"2026-09-20\"}]"
               },
               "rencontres": [
                 {
                   "ext_rencontreId": "2659019",
                   "date": "2026-09-12T20:00:00+02:00",
                   "equipe1Libelle": "VOSGES DU NORD SM1",
-                  "equipe2Libelle": "BETSCHDORF SM1"
+                  "equipe2Libelle": "BETSCHDORF SM1",
+                  "journeeNumero": "1"
                 },
                 {
                   "ext_rencontreId": "2659024",
                   "date": null,
                   "equipe1Libelle": "BETSCHDORF SM1",
-                  "equipe2Libelle": "HBC RHENAN SM2"
+                  "equipe2Libelle": "HBC RHENAN SM2",
+                  "journeeNumero": "2"
                 }
               ]
             }
@@ -73,7 +75,15 @@ public class FfhbHtmlParserTests
             () => Assert.Equal(
                 new DateTimeOffset(2026, 9, 12, 20, 0, 0, TimeSpan.FromHours(2)),
                 payload.Rencontres[0].Date),
-            () => Assert.Null(payload.Rencontres[1].Date));
+            () => Assert.Null(payload.Rencontres[1].Date),
+            () => Assert.Equal(1, payload.Rencontres[0].JourneeNumero),
+            () => Assert.Equal(2, payload.Rencontres[1].JourneeNumero),
+            () => Assert.Equal(
+                new FfhbJournee(1, new DateTime(2026, 9, 11), new DateTime(2026, 9, 13)),
+                payload.Journees[0]),
+            () => Assert.Equal(
+                new FfhbJournee(2, new DateTime(2026, 9, 18), new DateTime(2026, 9, 20)),
+                payload.Journees[1]));
     }
 
     [Fact]
@@ -82,7 +92,10 @@ public class FfhbHtmlParserTests
         // Arrange — journée d'exemption (research §3.1 : SM1 J9/J20, poule à nombre impair d'équipes).
         const string json = """
             {
-              "poule": { "ext_pouleId": "191123", "journees": "[{\"journee_numero\":1}]" }
+              "poule": {
+                "ext_pouleId": "191123",
+                "journees": "[{\"journee_numero\":1,\"date_debut\":\"2026-09-11\",\"date_fin\":\"2026-09-13\"}]"
+              }
             }
             """;
 
