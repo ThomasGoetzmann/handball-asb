@@ -50,6 +50,7 @@ public static class MatchMapper
         return matches;
     }
 
-    private static bool IsClubTeam(string equipeLibelle, string clubName) =>
+    /// <summary>Réutilisé par ScraperRunner (issue #157) pour retrouver la poule du club sans dupliquer la règle.</summary>
+    public static bool IsClubTeam(string equipeLibelle, string clubName) =>
         equipeLibelle.StartsWith(clubName, StringComparison.OrdinalIgnoreCase);
 }

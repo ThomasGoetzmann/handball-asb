@@ -157,4 +157,44 @@ public class FfhbHtmlParserTests
         // Assert
         Assert.Throws<FfhbScrapingException>(act);
     }
+
+    [Fact]
+    public void ExtractComponentAttributes_and_ParsePouleSelector_read_the_two_poules_of_a_real_competition_page()
+    {
+        // Arrange — extrait réel (anonymisé, tronqué à 2 des 9 poules) de la page -11 masculins
+        // (issue #157) : `competitions---poule-selector` liste toutes les poules de la Compétition,
+        // chacune avec sa propre fenêtre de journées, contrairement à `competitions---rencontre-list`
+        // qui ne porte que la poule sélectionnée.
+        const string html = """
+            <div>
+              <smartfire-component name='competitions---poule-selector' attributes="{&quot;poules&quot;:[{&quot;id&quot;:&quot;239662&quot;,&quot;ext_pouleId&quot;:&quot;191672&quot;,&quot;libelle&quot;:&quot;67-11M D1 PLE A HAUTE&quot;,&quot;journees&quot;:&quot;[{\&quot;journee_numero\&quot;:1,\&quot;date_debut\&quot;:\&quot;2026-09-25\&quot;,\&quot;date_fin\&quot;:\&quot;2026-09-27\&quot;}]&quot;},{&quot;id&quot;:&quot;239664&quot;,&quot;ext_pouleId&quot;:&quot;191675&quot;,&quot;libelle&quot;:&quot;67-11M D1 PLE B HAUTE&quot;,&quot;journees&quot;:&quot;[{\&quot;journee_numero\&quot;:1,\&quot;date_debut\&quot;:\&quot;2026-09-25\&quot;,\&quot;date_fin\&quot;:\&quot;2026-09-27\&quot;}]&quot;}]}"></smartfire-component>
+            </div>
+            """;
+
+        // Act
+        var json = FfhbHtmlParser.ExtractComponentAttributes(html, "competitions---poule-selector")!;
+        var poules = FfhbHtmlParser.ParsePouleSelector(json);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(2, poules.Count),
+            () => Assert.Equal(["191672", "191675"], poules.Select(p => p.ExtPouleId)),
+            () => Assert.All(poules, p => Assert.Equal(1, p.JourneeCount)),
+            () => Assert.All(poules, p => Assert.Equal(
+                new FfhbJournee(1, new DateTime(2026, 9, 25), new DateTime(2026, 9, 27)),
+                Assert.Single(p.Journees))));
+    }
+
+    [Fact]
+    public void ParsePouleSelector_throws_when_poules_property_is_missing()
+    {
+        // Arrange
+        const string json = """{ "selected_poule": { "ext_pouleId": "191672" } }""";
+
+        // Act
+        var act = () => FfhbHtmlParser.ParsePouleSelector(json);
+
+        // Assert
+        Assert.Throws<FfhbScrapingException>(act);
+    }
 }

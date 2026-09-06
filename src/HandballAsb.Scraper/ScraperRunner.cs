@@ -152,11 +152,14 @@ public sealed class ScraperRunner(
     }
 
     /// <summary>
-    /// Itère les 22 (en pratique) journées de la poule pour obtenir la liste complète des Matchs,
-    /// y compris ceux pas encore datés (research §5.2-A). Le nombre de journées, l'ext_pouleId et la
-    /// fenêtre de dates de chaque Journée (issue #158) sont lus sur la page de compétition
-    /// elle-même (pas de configuration à câbler par poule, et pas besoin de les relire à chaque
-    /// journée : `poule.journees` est identique sur n'importe quelle page de la compétition).
+    /// Itère les journées de la ou des poules où joue le club pour obtenir la liste complète des
+    /// Matchs, y compris ceux pas encore datés (research §5.2-A). Une page de Compétition FFHB
+    /// expose en pratique systématiquement plusieurs poules géographiques (2 pour SM1, 3 pour SM2,
+    /// 7 pour -13, observé le 2026-09-06) même quand le club n'en joue qu'une seule ; -11 est le
+    /// seul cas où le club en joue 2 (issue #157). Itérer les journées de *toutes* les poules de la
+    /// page enverrait donc jusqu'à 7× plus de requêtes que nécessaire au CDN FFHB (research §5.3) —
+    /// <see cref="SelectClubPoulesAsync"/> restreint la liste à la ou aux poules du club via
+    /// `competitions---calendar-button`, qui liste les équipes de toutes les poules en un appel.
     /// Une journée en échec (aléa réseau) est journalisée et sautée plutôt que de faire échouer
     /// toute la Compétition — y compris l'enrichissement iCal déjà obtenu.
     /// </summary>
@@ -164,40 +167,77 @@ public sealed class ScraperRunner(
         CompetitionRow competition, CancellationToken cancellationToken)
     {
         var competitionUrl = competition.FfhbUrl!;
-        var first = await htmlClient.FetchAsync(competitionUrl, cancellationToken);
+        var allPoules = await htmlClient.FetchPoulesAsync(competitionUrl, cancellationToken);
+        var poules = allPoules.Count <= 1
+            ? allPoules
+            : await SelectClubPoulesAsync(competitionUrl, allPoules, cancellationToken);
 
         var rencontresByExtRencontreId = new Dictionary<string, FfhbRencontre>();
+        // Les journées de deux poules d'une même Compétition partagent le même numéro/fenêtre
+        // (même phase FFHB) : ne garder qu'une occurrence par numéro plutôt que de faire échouer un
+        // ToDictionary sur un doublon.
+        var journeeByNumero = new Dictionary<int, FfhbJournee>();
+        var totalJournees = poules.Sum(p => p.JourneeCount);
         var failedJournees = 0;
-        for (var journee = 1; journee <= first.JourneeCount; journee++)
+        var processedJournees = 0;
+        foreach (var poule in poules)
         {
-            var journeeUrl = FfhbUrls.BuildJourneeUrl(competitionUrl, first.ExtPouleId, journee);
-            try
+            foreach (var journee in poule.Journees)
             {
-                var payload = await htmlClient.FetchAsync(journeeUrl, cancellationToken);
-                foreach (var rencontre in payload.Rencontres)
-                {
-                    rencontresByExtRencontreId[rencontre.ExtRencontreId] = rencontre;
-                }
-            }
-            catch (Exception ex)
-            {
-                failedJournees++;
-                Console.Error.WriteLine($"Journée {journee} indisponible pour « {competition.Label} » : {ex.Message}");
+                journeeByNumero.TryAdd(journee.Numero, journee);
             }
 
-            if (journee < first.JourneeCount)
+            for (var journeeNumero = 1; journeeNumero <= poule.JourneeCount; journeeNumero++)
             {
-                await Task.Delay(_requestSpacing, cancellationToken);
+                processedJournees++;
+                var journeeUrl = FfhbUrls.BuildJourneeUrl(competitionUrl, poule.ExtPouleId, journeeNumero);
+                try
+                {
+                    var payload = await htmlClient.FetchAsync(journeeUrl, cancellationToken);
+                    foreach (var rencontre in payload.Rencontres)
+                    {
+                        rencontresByExtRencontreId[rencontre.ExtRencontreId] = rencontre;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    failedJournees++;
+                    Console.Error.WriteLine(
+                        $"Journée {journeeNumero} (poule {poule.ExtPouleId}) indisponible pour « {competition.Label} » : {ex.Message}");
+                }
+
+                if (processedJournees < totalJournees)
+                {
+                    await Task.Delay(_requestSpacing, cancellationToken);
+                }
             }
         }
 
-        if (first.JourneeCount > 0 && failedJournees == first.JourneeCount)
+        if (totalJournees > 0 && failedJournees == totalJournees)
         {
             // Toutes les journées ont échoué : probablement une panne réseau/FFHB, pas une vraie
             // absence de Match — à distinguer du garde-fou « aucun Match trouvé » de l'appelant.
-            throw new FfhbScrapingException($"Les {first.JourneeCount} journée(s) de « {competition.Label} » ont toutes échoué.");
+            throw new FfhbScrapingException($"Les {totalJournees} journée(s) de « {competition.Label} » ont toutes échoué.");
         }
 
-        return (rencontresByExtRencontreId.Values.ToList(), first.Journees);
+        return (rencontresByExtRencontreId.Values.ToList(), journeeByNumero.Values.ToList());
+    }
+
+    /// <summary>
+    /// Restreint <paramref name="allPoules"/> à celle(s) où joue le club, via les équipes de
+    /// `competitions---calendar-button` (qui couvrent toutes les poules de la page en un appel,
+    /// contrairement à `competitions---poule-selector`). Ne renvoie rien (liste vide) si le club
+    /// n'apparaît dans aucune équipe — cas anormal laissé au garde-fou « aucun Match trouvé » de
+    /// l'appelant plutôt que dupliqué ici.
+    /// </summary>
+    private async Task<IReadOnlyList<FfhbPoule>> SelectClubPoulesAsync(
+        string competitionUrl, IReadOnlyList<FfhbPoule> allPoules, CancellationToken cancellationToken)
+    {
+        var equipes = await htmlClient.FetchEquipesAsync(competitionUrl, cancellationToken);
+        var clubPouleIds = equipes
+            .Where(equipe => MatchMapper.IsClubTeam(equipe.Libelle, options.ClubName))
+            .Select(equipe => equipe.PouleId)
+            .ToHashSet();
+        return allPoules.Where(poule => clubPouleIds.Contains(poule.Id)).ToList();
     }
 }
