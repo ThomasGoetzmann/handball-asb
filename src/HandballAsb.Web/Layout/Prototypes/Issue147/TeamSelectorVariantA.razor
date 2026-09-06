@@ -10,7 +10,7 @@
     {
         <div class="issue147-dropdown">
             <button type="button" class="@(SelectedTeamId is null ? "active" : "")" @onclick="() => Choose(null)">
-                Toutes équipes
+                Tous
             </button>
             @foreach (var team in Teams)
             {
@@ -36,7 +36,7 @@
 
     private string CurrentLabel => SelectedTeamId is { } id
         ? Teams.First(t => t.TeamId == id).Name
-        : "Toutes équipes";
+        : "Tous";
 
     private void ToggleOpen() => _open = !_open;
 

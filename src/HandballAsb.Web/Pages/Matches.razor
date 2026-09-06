@@ -45,7 +45,6 @@ else
         var showCompetitionChips = competitionLabels.Count > 1;
         var selectedCompetitionLabel = _selectedCompetitionLabel is { } sel && competitionLabels.Contains(sel) ? sel : null;
         var filteredRows = selectedCompetitionLabel is null ? rows : rows.Where(r => r.Match.CompetitionLabel == selectedCompetitionLabel).ToList();
-        var showTeamBadge = TeamContext is { } tc && tc.Teams.Count > 1;
         @if (_isCoachOrAdmin || showCompetitionChips)
         {
             <div class="list-actions issue147-list-actions">
@@ -61,11 +60,12 @@ else
             </div>
         }
 
-        @* PROTOTYPE (issue #147) : pastille d'Équipe DANS la carte (TeamName), comme la pastille de
-           Compétition déjà présente sur MatchCard — retour Thomas. Affichée seulement si 2+
-           Équipes (showTeamBadge) : le cas mono-Équipe reste visuellement inchangé sur cet axe-là.
-           Les Matchs sans date fictifs ne sont pas modélisés (hors périmètre de ce prototype) :
-           seule la liste datée est mélangée avec la fausse 2e Équipe. *@
+        @* PROTOTYPE (issue #147) — retour Thomas : pas de pastille d'Équipe côté Match, seule la
+           pastille de Compétition (déjà présente sur MatchCard) reste affichée — cohérent avec le
+           filtre de cet écran, qui porte sur la Compétition, pas sur l'Équipe (contrairement à
+           l'Entraînement, qui garde sa pastille d'Équipe). Les Matchs sans date fictifs ne sont pas
+           modélisés (hors périmètre de ce prototype) : seule la liste datée est mélangée avec la
+           fausse 2e Équipe. *@
         @if (filteredRows.Count == 0 && _undatedMatches.Count == 0)
         {
             <p class="empty">Aucun Match à venir.</p>
@@ -77,7 +77,7 @@ else
                 <div class="card-list">
                     @foreach (var row in filteredRows)
                     {
-                        <MatchCard @key="(row.TeamName, row.Match.MatchId)" Match="row.Match" TeamName="@(showTeamBadge ? row.TeamName : null)"
+                        <MatchCard @key="(row.TeamName, row.Match.MatchId)" Match="row.Match"
                                    IsPlayer="row.IsPlayer" IsCoachOrAdmin="row.IsCoachOrAdmin"
                                    OnRespond="@(p => row.IsFake ? FakeRowRespondAsync(p) : RespondAsync(p))"
                                    OnCancelResponse="@(m => row.IsFake ? FakeRowCancelResponseAsync(m) : CancelResponseAsync(m))"

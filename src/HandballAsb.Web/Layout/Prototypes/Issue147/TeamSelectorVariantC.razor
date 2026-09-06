@@ -5,7 +5,7 @@
    <div class="settings-menu"> de AppLayout — ce composant ne rend pas son propre conteneur. *@
 <span class="settings-section-title">Équipe</span>
 <button type="button" class="@(SelectedTeamId is null ? "active" : "")" @onclick="() => Choose(null)">
-    <i class="bi bi-people-fill"></i>Toutes équipes
+    <i class="bi bi-people-fill"></i>Tous
 </button>
 @foreach (var team in Teams)
 {
