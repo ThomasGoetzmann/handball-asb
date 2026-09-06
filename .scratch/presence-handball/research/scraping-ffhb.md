@@ -643,3 +643,25 @@ Toutes les URLs ci-dessous ont été effectivement récupérées le **2026-08-23
 - https://raw.githubusercontent.com/KirianCaumes/Eventus/feature_new_ffhb-api/admin/business/decipher.php (200 — **algorithme de déchiffrement XOR + récupération du `data-cfk`**)
 - https://api-sports.io/documentation/handball/v1 (**403** — non vérifiable en première main ; API tierce payante, compétitions majeures uniquement)
 - https://www.ffhandball.fr/vos-outils/ · https://apps.apple.com/fr/app/ffhandball/id6450742223 · https://play.google.com/store/apps/details?id=fr.ffhandball.fdme (via WebSearch — aucune documentation d'API publique)
+
+---
+
+## Addendum (2026-09-06) : `poule.journees` porte déjà une fenêtre de date par journée
+
+Recherché en préparation d'un ticket wayfinder sur la carte [Itération v3](https://github.com/ThomasGoetzmann/handball-asb/issues/142) : peut-on positionner un Match non daté à sa place dans la liste (ordre des journées FFHB) et, si possible, déduire une fenêtre de weekend probable avant que la FFHB ne fixe l'horaire exact ?
+
+**Re-vérifié en direct le 2026-09-06** (`curl` + même extraction que §1.2, page SM1) : le champ `poule.journees` — déjà repéré en §1.2 mais dont **seule la longueur (`JourneeCount`) est aujourd'hui exploitée** par `FfhbHtmlParser.ParseRencontreList` (`src/HandballAsb.Scraper/Ffhb/FfhbHtmlParser.cs`) — porte en réalité, pour **chacune des 22 journées** (y compris celles dont aucun match n'est encore daté), une fenêtre `date_debut`/`date_fin` déjà fixée par la FFHB :
+
+```json
+// poule.journees (JSON imbriqué, décodé), 4 premières entrées sur 22 — SM1, observé 2026-09-06
+[
+  { "journee_numero": 1, "date_debut": "2026-09-11", "date_fin": "2026-09-13" },
+  { "journee_numero": 2, "date_debut": "2026-09-18", "date_fin": "2026-09-20" },
+  { "journee_numero": 3, "date_debut": "2026-09-25", "date_fin": "2026-09-27" },
+  { "journee_numero": 4, "date_debut": "2026-10-02", "date_fin": "2026-10-04" }
+]
+```
+
+Cadence hebdomadaire nette (vendredi→dimanche, +7 jours d'une journée à l'autre) sur ces 4 entrées. Par ailleurs, chaque `rencontre` porte déjà son propre `journeeNumero` (ex. `"journeeNumero": "1"`), lui aussi lu par le parseur mais non répercuté dans `FfhbRencontre`/`ScrapedMatch` ni en base (`match` n'a pas de colonne journée à ce jour).
+
+**Conclusion :** la déduction d'une fenêtre de weekend pour un Match non encore daté **n'exige aucune inférence à construire** — c'est une donnée déjà servie par la FFHB elle-même, au niveau de la journée plutôt que du match, et actuellement jetée par le scraper. Il suffit de capturer `journeeNumero` (par Match) et `poule.journees[].date_debut/date_fin` (par journée/Compétition) pour disposer à la fois de l'ordre de tri et d'une fenêtre de date estimée. Reste à trancher (voir le ticket) : le modèle de stockage exact et si cette fenêtre doit être affichée à l'utilisateur ou seulement servir au tri.
