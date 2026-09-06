@@ -44,6 +44,19 @@ public class MatchRow : BaseModel
     [Column("ext_match_id")]
     public string? ExtMatchId { get; set; }
 
+    // Journée FFHB (issue #158) : numéro et fenêtre date_debut/date_fin de la journée FFHB
+    // correspondante, renseignés uniquement pour source=ffhb_scraping (voir CONTEXT.md §Journée) —
+    // sert à trier/afficher un Match pas encore daté (MatchService.OrderForDisplay/FilterByHorizon,
+    // MatchCard.FormatDate).
+    [Column("journee_numero")]
+    public int? JourneeNumero { get; set; }
+
+    [Column("estimated_window_start")]
+    public DateTime? EstimatedWindowStart { get; set; }
+
+    [Column("estimated_window_end")]
+    public DateTime? EstimatedWindowEnd { get; set; }
+
     // "ffhb_scraping" (à venir, #23) ou "manual" (seed ou Rdv manuel, #27).
     [Column("source")]
     public string Source { get; set; } = string.Empty;

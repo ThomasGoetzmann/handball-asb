@@ -337,12 +337,15 @@
     }
 
     // Affichage toujours en heure de Paris (spec §3.2), indépendamment du fuseau du navigateur.
-    // "Date à confirmer" tant que starts_at n'est pas encore fixé (pas encore un Rdv, CONTEXT.md).
+    // "Date à confirmer" tant que starts_at n'est pas encore fixé (pas encore un Rdv, CONTEXT.md) —
+    // complété par la fenêtre estimée de la Journée (issue #158) quand elle est connue.
     private string FormatDate()
     {
         if (Match.StartsAt is not { } startsAt)
         {
-            return "Date à confirmer";
+            return Match.EstimatedWindowStart is { } windowStart && Match.EstimatedWindowEnd is { } windowEnd
+                ? $"Date à confirmer · vers le {FormatWindow(windowStart, windowEnd)}"
+                : "Date à confirmer";
         }
 
         var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone);
@@ -350,6 +353,16 @@
         var dayName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("dddd", culture));
         var monthName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("MMMM", culture));
         return $"{dayName} {startsAtParis.Day} {monthName}";
+    }
+
+    // Mois abrégé déjà en minuscules avec point en fr-FR (ex. "sept."), contrairement au mois complet
+    // ci-dessus qui est mis en majuscule pour l'affichage d'une date fixée.
+    private static string FormatWindow(DateTime start, DateTime end)
+    {
+        var culture = CultureInfo.GetCultureInfo("fr-FR");
+        return start.Month == end.Month
+            ? $"{start.Day}-{end.Day} {start.ToString("MMM", culture)}"
+            : $"{start.Day} {start.ToString("MMM", culture)}-{end.Day} {end.ToString("MMM", culture)}";
     }
 
     // N'est appelée que si StartsAt est fixé (voir garde dans le balisage ci-dessus).
