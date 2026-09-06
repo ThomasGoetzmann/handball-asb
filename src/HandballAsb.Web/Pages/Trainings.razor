@@ -87,14 +87,14 @@ else
                 <div class="card-list">
                     @foreach (var row in rows)
                     {
-                        <div class="issue147-row">
-                            <span class="issue147-team-badge">@row.TeamName</span>
-                            <TrainingCard @key="(row.TeamName, row.Occurrence.StartsAt)" Occurrence="row.Occurrence"
-                                          IsCoachOrAdmin="row.IsCoachOrAdmin" IsPlayer="row.IsPlayer"
-                                          OnRespond="@(p => row.IsFake ? FakeRowRespondAsync(p) : RespondAsync(p))"
-                                          OnCancelResponse="@(o => row.IsFake ? FakeRowCancelResponseAsync(o) : CancelResponseAsync(o))"
-                                          OnQuickCancel="QuickCancelAsync" OnRestore="RestoreAsync" OnEdit="OpenEdit" OnDelete="DeleteAsync" />
-                        </div>
+                        @* PROTOTYPE (issue #147) : pastille d'Équipe DANS la carte (TeamName), comme
+                           la pastille de Compétition sur MatchCard — retour Thomas, plus de wrapper
+                           à côté de la carte. *@
+                        <TrainingCard @key="(row.TeamName, row.Occurrence.StartsAt)" Occurrence="row.Occurrence" TeamName="row.TeamName"
+                                      IsCoachOrAdmin="row.IsCoachOrAdmin" IsPlayer="row.IsPlayer"
+                                      OnRespond="@(p => row.IsFake ? FakeRowRespondAsync(p) : RespondAsync(p))"
+                                      OnCancelResponse="@(o => row.IsFake ? FakeRowCancelResponseAsync(o) : CancelResponseAsync(o))"
+                                      OnQuickCancel="QuickCancelAsync" OnRestore="RestoreAsync" OnEdit="OpenEdit" OnDelete="DeleteAsync" />
                     }
                 </div>
             }

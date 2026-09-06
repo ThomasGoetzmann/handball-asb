@@ -35,17 +35,24 @@ else
 
         @* Bouton en haut de liste (Entraîneur/Admin, issue #27) — remplace l'entrée du menu ⚙,
            retour utilisateur : plus visible et à portée directe sur l'écran concerné. *@
-        @* PROTOTYPE (issue #147) : Variante B retenue (retour Thomas) — les chips d'Équipe
-           partagent désormais cette même ligne plutôt qu'un bandeau à part au-dessus (rendu par
-           AppLayout auparavant). *@
-        var showTeamChips = TeamContext is { Variant: "B" } && TeamContext.Teams.Count > 1;
-        @if (_isCoachOrAdmin || showTeamChips)
+        @* PROTOTYPE (issue #147) — retour Thomas : le filtre activable des Matchs porte sur la
+           Compétition, pas sur l'Équipe (contrairement à l'Entraînement) — indépendant de la
+           simulation multi-Équipe, cf. CompetitionSelectorVariantB. Toujours affiché sur la ligne
+           du "+ Créer" (Variante B), sans dépendre de ?variant= : aucune Variante A/C n'a été
+           explorée pour cet axe, la question ayant été clarifiée après coup. *@
+        var rows = BuildCombinedRows();
+        var competitionLabels = rows.Select(r => r.Match.CompetitionLabel).Distinct().OrderBy(l => l).ToList();
+        var showCompetitionChips = competitionLabels.Count > 1;
+        var selectedCompetitionLabel = _selectedCompetitionLabel is { } sel && competitionLabels.Contains(sel) ? sel : null;
+        var filteredRows = selectedCompetitionLabel is null ? rows : rows.Where(r => r.Match.CompetitionLabel == selectedCompetitionLabel).ToList();
+        var showTeamBadge = TeamContext is { } tc && tc.Teams.Count > 1;
+        @if (_isCoachOrAdmin || showCompetitionChips)
         {
             <div class="list-actions issue147-list-actions">
-                @if (showTeamChips)
+                @if (showCompetitionChips)
                 {
-                    <TeamSelectorVariantB Teams="TeamContext!.Teams" SelectedTeamId="TeamContext.SelectedTeamId"
-                                          OnSelect="@(id => TeamContext!.OnSelect(id))" />
+                    <CompetitionSelectorVariantB CompetitionLabels="competitionLabels" SelectedLabel="selectedCompetitionLabel"
+                                                 OnSelect="@(label => _selectedCompetitionLabel = label)" />
                 }
                 @if (_isCoachOrAdmin)
                 {
@@ -54,83 +61,42 @@ else
             </div>
         }
 
-        @* PROTOTYPE (issue #147) : TeamContext.Teams.Count <= 1 reprend EXACTEMENT le rendu
-           d'origine ci-dessous — preuve que le mono-Équipe reste visuellement inchangé. *@
-        @if (TeamContext is null || TeamContext.Teams.Count <= 1)
+        @* PROTOTYPE (issue #147) : pastille d'Équipe DANS la carte (TeamName), comme la pastille de
+           Compétition déjà présente sur MatchCard — retour Thomas. Affichée seulement si 2+
+           Équipes (showTeamBadge) : le cas mono-Équipe reste visuellement inchangé sur cet axe-là.
+           Les Matchs sans date fictifs ne sont pas modélisés (hors périmètre de ce prototype) :
+           seule la liste datée est mélangée avec la fausse 2e Équipe. *@
+        @if (filteredRows.Count == 0 && _undatedMatches.Count == 0)
         {
-            @if (_datedMatches.Count == 0 && _undatedMatches.Count == 0)
-            {
-                <p class="empty">Aucun Match à venir.</p>
-            }
-            else
-            {
-                @if (_datedMatches.Count > 0)
-                {
-                    <div class="card-list">
-                        @foreach (var match in _datedMatches)
-                        {
-                            <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
-                                       OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
-                                       OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
-                        }
-                    </div>
-                }
-
-                @if (_undatedMatches.Count > 0)
-                {
-                    <h3 class="section-heading">Date à confirmer</h3>
-                    <div class="card-list">
-                        @foreach (var match in _undatedMatches)
-                        {
-                            <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
-                                       OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
-                                       OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
-                        }
-                    </div>
-                }
-            }
+            <p class="empty">Aucun Match à venir.</p>
         }
         else
         {
-            @* PROTOTYPE (issue #147) : vue combinée — pastille d'Équipe, rôle par ligne (#146).
-               Les Matchs sans date fictifs ne sont pas modélisés (hors du périmètre de ce
-               prototype) : seule la liste datée est mélangée avec la fausse 2e Équipe. *@
-            var rows = BuildCombinedRows();
-            @if (rows.Count == 0 && _undatedMatches.Count == 0)
+            @if (filteredRows.Count > 0)
             {
-                <p class="empty">Aucun Match à venir.</p>
+                <div class="card-list">
+                    @foreach (var row in filteredRows)
+                    {
+                        <MatchCard @key="(row.TeamName, row.Match.MatchId)" Match="row.Match" TeamName="@(showTeamBadge ? row.TeamName : null)"
+                                   IsPlayer="row.IsPlayer" IsCoachOrAdmin="row.IsCoachOrAdmin"
+                                   OnRespond="@(p => row.IsFake ? FakeRowRespondAsync(p) : RespondAsync(p))"
+                                   OnCancelResponse="@(m => row.IsFake ? FakeRowCancelResponseAsync(m) : CancelResponseAsync(m))"
+                                   OnEdit="OpenEdit" OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
+                    }
+                </div>
             }
-            else
-            {
-                @if (rows.Count > 0)
-                {
-                    <div class="card-list">
-                        @foreach (var row in rows)
-                        {
-                            <div class="issue147-row">
-                                <span class="issue147-team-badge">@row.TeamName</span>
-                                <MatchCard @key="(row.TeamName, row.Match.MatchId)" Match="row.Match"
-                                           IsPlayer="row.IsPlayer" IsCoachOrAdmin="row.IsCoachOrAdmin"
-                                           OnRespond="@(p => row.IsFake ? FakeRowRespondAsync(p) : RespondAsync(p))"
-                                           OnCancelResponse="@(m => row.IsFake ? FakeRowCancelResponseAsync(m) : CancelResponseAsync(m))"
-                                           OnEdit="OpenEdit" OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
-                            </div>
-                        }
-                    </div>
-                }
 
-                @if (_undatedMatches.Count > 0)
-                {
-                    <h3 class="section-heading">Date à confirmer</h3>
-                    <div class="card-list">
-                        @foreach (var match in _undatedMatches)
-                        {
-                            <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
-                                       OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
-                                       OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
-                        }
-                    </div>
-                }
+            @if (_undatedMatches.Count > 0)
+            {
+                <h3 class="section-heading">Date à confirmer</h3>
+                <div class="card-list">
+                    @foreach (var match in _undatedMatches)
+                    {
+                        <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
+                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
+                                   OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
+                    }
+                </div>
             }
         }
     }
@@ -161,22 +127,22 @@ else
     private bool _isPlayer;
     private bool _isCoachOrAdmin;
 
-    // PROTOTYPE (issue #147) : mélange les Matchs datés réels (Équipe SM) et fictifs (FakeSecondTeam),
-    // filtrés sur TeamContext.SelectedTeamId si un choix précis a été fait, triés par date.
+    // PROTOTYPE (issue #147) : filtre par Compétition (retour Thomas), pas par Équipe — axe
+    // indépendant de la simulation multi-Équipe (voir CompetitionSelectorVariantB).
+    private string? _selectedCompetitionLabel;
+
+    // PROTOTYPE (issue #147) : mélange TOUJOURS les Matchs datés réels (Équipe SM) avec les fictifs
+    // (FakeSecondTeam) si la simulation multi-Équipe est active — plus aucun filtre par Équipe ici,
+    // celui-ci est désormais géré séparément par Compétition (voir markup, competitionLabels).
     private List<Issue147Row> BuildCombinedRows()
     {
         var rows = new List<Issue147Row>();
-        if (TeamContext is not { } context)
-        {
-            return rows;
-        }
-
-        if (_teamId is { } teamId && (context.SelectedTeamId is null || context.SelectedTeamId == teamId))
+        if (_teamId is { } teamId)
         {
             rows.AddRange(_datedMatches.Select(m => new Issue147Row("SM", m, _isPlayer, _isCoachOrAdmin, IsFake: false)));
         }
 
-        if (context.SelectedTeamId is null || context.SelectedTeamId == FakeSecondTeam.TeamId)
+        if (TeamContext is { } context && context.Teams.Any(t => t.TeamId == FakeSecondTeam.TeamId))
         {
             var fakeOption = FakeSecondTeam.AsOption();
             rows.AddRange(FakeSecondTeam.FakeMatches()

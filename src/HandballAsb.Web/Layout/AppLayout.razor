@@ -231,10 +231,19 @@
         _teamContext = new Issue147TeamContext(_teams, _selectedTeamId, _variant, SelectTeam);
     }
 
+    // PROTOTYPE (issue #147) — Variante B seulement : appelée depuis TeamSelectorVariantB rendu par
+    // la PAGE (Trainings.razor/Matches.razor) via TeamContext.OnSelect, donc PAS depuis un
+    // @onclick de ce composant — Blazor ne sait pas tout seul qu'AppLayout doit se re-rendre après
+    // coup (l'EventCallback cliqué appartient à la page, pas à AppLayout). Sans ce StateHasChanged
+    // explicite, _teamContext change bien en mémoire mais la CascadingValue ne re-notifie jamais
+    // ses abonnés : symptôme observé par Thomas ("B visuellement correct mais pas interactif").
+    // Variantes A/C n'ont pas ce problème : elles sont cliquées directement dans AppLayout, qui
+    // se re-rend alors automatiquement.
     private void SelectTeam(Guid? teamId)
     {
         _selectedTeamId = teamId;
         RebuildTeamContext();
+        StateHasChanged();
     }
 
     // PROTOTYPE (issue #147) : lit ?variant= (A/B/C, comme #79) et ?multiTeam= (0/1).

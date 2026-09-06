@@ -9,6 +9,13 @@
         <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>
     }
     <span class="competition-pill">@Match.CompetitionLabel</span>
+    @* PROTOTYPE (issue #147) — pastille d'Équipe (vue combinée), même emplacement/traitement que
+       la pastille de Compétition ci-dessus (retour Thomas : dans le cadre de la carte, pas à
+       côté). Rendue après elle en DOM pour apparaître à sa gauche (les deux flottent à droite). *@
+    @if (TeamName is not null)
+    {
+        <span class="team-pill">@TeamName</span>
+    }
     <div class="club-name">@(Match.Opponent ?? "Adversaire à confirmer")</div>
     @* Icône Domicile/Extérieur en --accent uniquement à l'extérieur (déplacement) — le libellé
        lui-même reste en --ink quel que soit le cas (docs/charte-graphique.md). *@
@@ -217,6 +224,11 @@
 @code {
     [Parameter, EditorRequired]
     public MatchCardViewModel Match { get; set; } = default!;
+
+    // PROTOTYPE (issue #147) : nom d'Équipe affiché en pastille (vue combinée) ; null ailleurs
+    // (aucun changement pour l'usage mono-Équipe existant).
+    [Parameter]
+    public string? TeamName { get; set; }
 
     [Parameter]
     public bool IsPlayer { get; set; }

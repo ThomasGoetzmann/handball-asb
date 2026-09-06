@@ -6,6 +6,12 @@
     {
         <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>
     }
+    @* PROTOTYPE (issue #147) — pastille d'Équipe (vue combinée), même emplacement/traitement que
+       la pastille de Compétition sur MatchCard (retour Thomas : dans le cadre de la carte). *@
+    @if (TeamName is not null)
+    {
+        <span class="team-pill">@TeamName</span>
+    }
     <div class="when-date"><i class="bi bi-calendar3"></i>@FormatDate()</div>
     <div class="when-time"><i class="bi bi-clock"></i>@FormatTime()</div>
 
@@ -148,6 +154,11 @@
 @code {
     [Parameter, EditorRequired]
     public TrainingCardViewModel Occurrence { get; set; } = default!;
+
+    // PROTOTYPE (issue #147) : nom d'Équipe affiché en pastille (vue combinée) ; null ailleurs
+    // (aucun changement pour l'usage mono-Équipe existant).
+    [Parameter]
+    public string? TeamName { get; set; }
 
     [Parameter]
     public bool IsCoachOrAdmin { get; set; }

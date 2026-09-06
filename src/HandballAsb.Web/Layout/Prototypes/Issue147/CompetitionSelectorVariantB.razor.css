@@ -1,0 +1,32 @@
+/* PROTOTYPE (issue #147) — emplacement de la Variante B (ligne du "+ Créer",
+   Trainings.razor/Matches.razor), mais apparence de chip reprise de la Variante A (retour
+   Thomas : "chips looking like the chips from Variant A") — voir .issue147-pill. */
+.issue147-selector-b {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    flex: 1;
+    min-width: 0;
+}
+
+.issue147-selector-b button {
+    flex-shrink: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 12px;
+    padding: 4px 8px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+/* Sélectionné = orange plein (retour Thomas) ; non sélectionné reste dans les couleurs neutres
+   habituelles des contrôles de filtre (voir .settings-menu button, #79, et .issue147-pill). */
+.issue147-selector-b button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+}
