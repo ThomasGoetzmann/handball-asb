@@ -43,18 +43,7 @@ public static class FfhbHtmlParser
         var poule = root.GetProperty("poule");
 
         var extPouleId = RequireStringProperty(poule, "ext_pouleId");
-
-        // `journees` est elle-même une chaîne JSON imbriquée (research §1.2) — un tableau d'objets
-        // {journee_numero, date_debut, date_fin} : la fenêtre de dates de chaque journée de la
-        // saison, fixée par la FFHB même sans Match encore daté (Journée, CONTEXT.md, issue #158).
-        var journeesJson = RequireStringProperty(poule, "journees");
-        using var journeesDocument = JsonDocument.Parse(journeesJson);
-        var journees = journeesDocument.RootElement.EnumerateArray()
-            .Select(journee => new FfhbJournee(
-                Numero: RequireIntProperty(journee, "journee_numero"),
-                DateDebut: RequireDateProperty(journee, "date_debut"),
-                DateFin: RequireDateProperty(journee, "date_fin")))
-            .ToList();
+        var journees = ParseJournees(poule);
 
         var rencontres = new List<FfhbRencontre>();
         if (root.TryGetProperty("rencontres", out var rencontresElement))
@@ -71,6 +60,71 @@ public static class FfhbHtmlParser
         }
 
         return new RencontreListPayload(extPouleId, journees.Count, journees, rencontres);
+    }
+
+    /// <summary>
+    /// Toutes les poules de la Compétition (issue #157) — contrairement à <c>poule</c> dans
+    /// <see cref="ParseRencontreList"/>, qui ne porte que la poule sélectionnée par l'URL courante.
+    /// </summary>
+    public static IReadOnlyList<FfhbPoule> ParsePouleSelector(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        if (!root.TryGetProperty("poules", out var poulesElement))
+        {
+            throw new FfhbScrapingException("Propriété « poules » manquante dans le JSON poule-selector.");
+        }
+
+        var poules = poulesElement.EnumerateArray()
+            .Select(poule =>
+            {
+                var journees = ParseJournees(poule);
+                return new FfhbPoule(
+                    RequireStringProperty(poule, "id"),
+                    RequireStringProperty(poule, "ext_pouleId"),
+                    journees.Count,
+                    journees);
+            })
+            .ToList();
+
+        return poules.Count > 0
+            ? poules
+            : throw new FfhbScrapingException("Aucune poule trouvée dans le JSON poule-selector.");
+    }
+
+    /// <summary>
+    /// Toutes les équipes de la Compétition, toutes poules confondues (issue #157) — sert à
+    /// retrouver la ou les poules où joue le club, sans avoir à requêter chaque poule à l'aveugle.
+    /// </summary>
+    public static IReadOnlyList<FfhbEquipe> ParseCalendarButtonEquipes(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        if (!root.TryGetProperty("equipes", out var equipesElement))
+        {
+            throw new FfhbScrapingException("Propriété « equipes » manquante dans le JSON calendar-button.");
+        }
+
+        return equipesElement.EnumerateArray()
+            .Select(equipe => new FfhbEquipe(
+                RequireStringProperty(equipe, "libelle"),
+                RequireStringProperty(equipe, "pouleId")))
+            .ToList();
+    }
+
+    // `journees` est elle-même une chaîne JSON imbriquée (research §1.2) — un tableau d'objets
+    // {journee_numero, date_debut, date_fin} : la fenêtre de dates de chaque journée de la saison,
+    // fixée par la FFHB même sans Match encore daté (Journée, CONTEXT.md, issue #158).
+    private static List<FfhbJournee> ParseJournees(JsonElement pouleElement)
+    {
+        var journeesJson = RequireStringProperty(pouleElement, "journees");
+        using var journeesDocument = JsonDocument.Parse(journeesJson);
+        return journeesDocument.RootElement.EnumerateArray()
+            .Select(journee => new FfhbJournee(
+                Numero: RequireIntProperty(journee, "journee_numero"),
+                DateDebut: RequireDateProperty(journee, "date_debut"),
+                DateFin: RequireDateProperty(journee, "date_fin")))
+            .ToList();
     }
 
     private static DateTimeOffset? ParseDate(JsonElement dateElement)
@@ -94,17 +148,17 @@ public static class FfhbHtmlParser
     private static string RequireStringProperty(JsonElement element, string propertyName) =>
         element.TryGetProperty(propertyName, out var value) && value.GetString() is { } stringValue
             ? stringValue
-            : throw new FfhbScrapingException($"Propriété « {propertyName} » manquante ou nulle dans le JSON rencontre-list.");
+            : throw new FfhbScrapingException($"Propriété « {propertyName} » manquante ou nulle dans le JSON FFHB.");
 
     // `journee_numero` (poule.journees) est un nombre JSON brut, contrairement à `journeeNumero`
     // (rencontre) qui est une chaîne — deux composants FFHB différents, deux sérialisations.
     private static int RequireIntProperty(JsonElement element, string propertyName) =>
         element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.Number
             ? value.GetInt32()
-            : throw new FfhbScrapingException($"Propriété « {propertyName} » manquante ou non numérique dans le JSON rencontre-list.");
+            : throw new FfhbScrapingException($"Propriété « {propertyName} » manquante ou non numérique dans le JSON FFHB.");
 
     private static DateTime RequireDateProperty(JsonElement element, string propertyName) =>
         element.TryGetProperty(propertyName, out var value) && value.GetString() is { } stringValue
             ? DateTime.ParseExact(stringValue, "yyyy-MM-dd", CultureInfo.InvariantCulture)
-            : throw new FfhbScrapingException($"Propriété « {propertyName} » manquante ou nulle dans le JSON rencontre-list.");
+            : throw new FfhbScrapingException($"Propriété « {propertyName} » manquante ou nulle dans le JSON FFHB.");
 }

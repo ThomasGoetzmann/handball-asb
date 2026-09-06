@@ -160,6 +160,82 @@ public class ScraperRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_merges_rencontres_across_two_poules_of_the_same_competition_without_duplicates()
+    {
+        // Arrange — issue #157 : la Compétition -11 aligne 2 squads du club (M1/M2) dans 2 poules
+        // différentes de la même page FFHB (`competitions---poule-selector`, pas un simple
+        // `poule` unique comme SM1/SM2/-13).
+        var competition = new CompetitionRow { TeamId = Guid.NewGuid(), FfhbUrl = "https://x/comp-32660/", Label = "-11" };
+        var pouleHaute = new FfhbPoule("239662", "191672", 1, [new FfhbJournee(1, new DateTime(2026, 9, 25), new DateTime(2026, 9, 27))]);
+        var pouleBasse = new FfhbPoule("239666", "191678", 1, [new FfhbJournee(1, new DateTime(2026, 9, 25), new DateTime(2026, 9, 27))]);
+        var htmlClient = new FakeHtmlClient(
+            new Dictionary<string, RencontreListPayload>
+            {
+                ["https://x/comp-32660/poule-191672/journee-1/"] =
+                    new("191672", 1, [], [Rencontre("M1-1", "HOCHFELDEN DETTWILLER -11M1", "BETSCHDORF -11M1")]),
+                ["https://x/comp-32660/poule-191678/journee-1/"] =
+                    new("191678", 1, [], [Rencontre("M2-1", "BETSCHDORF -11M2", "BISCHWILLER -11M2")]),
+            },
+            poulesByUrl: new Dictionary<string, IReadOnlyList<FfhbPoule>> { ["https://x/comp-32660/"] = [pouleHaute, pouleBasse] },
+            equipesByUrl: new Dictionary<string, IReadOnlyList<FfhbEquipe>>
+            {
+                ["https://x/comp-32660/"] =
+                [
+                    new FfhbEquipe("BETSCHDORF -11M1", "239662"),
+                    new FfhbEquipe("HOCHFELDEN DETTWILLER -11M1", "239662"),
+                    new FfhbEquipe("BETSCHDORF -11M2", "239666"),
+                    new FfhbEquipe("BISCHWILLER -11M2", "239666"),
+                ],
+            });
+        var matchRepository = new FakeMatchRepository();
+        var runner = CreateRunner(competition, htmlClient, new FakeIcsClient([]), matchRepository);
+
+        // Act
+        await runner.RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(["M1-1", "M2-1"], matchRepository.Upserted.Select(m => m.ExtMatchId).OrderBy(id => id));
+    }
+
+    [Fact]
+    public async Task RunAsync_only_fetches_journees_of_the_poule_the_club_actually_plays_in()
+    {
+        // Arrange — cas réel SM1 (research scraping-ffhb.md, addendum #157) : la page de
+        // Compétition a 2 poules géographiques mais le club n'en joue qu'une seule. Itérer les
+        // journées de l'autre poule (non stubée ici) violerait la sobriété de requêtage attendue
+        // (research §5.3) : si le scraper la requêtait quand même, le test échouerait.
+        var competition = new CompetitionRow { TeamId = Guid.NewGuid(), FfhbUrl = "https://x/comp-32548/", Label = "SM1" };
+        var pouleA = new FfhbPoule("239395", "191123", 1, [new FfhbJournee(1, new DateTime(2026, 9, 11), new DateTime(2026, 9, 13))]);
+        var pouleB = new FfhbPoule("239396", "191124", 1, [new FfhbJournee(1, new DateTime(2026, 9, 11), new DateTime(2026, 9, 13))]);
+        var htmlClient = new FakeHtmlClient(
+            new Dictionary<string, RencontreListPayload>
+            {
+                ["https://x/comp-32548/poule-191123/journee-1/"] =
+                    new("191123", 1, [], [Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1")]),
+                // Pas d'entrée pour poule-191124/journee-1 : si elle est quand même requêtée,
+                // FakeHtmlClient lève une exception, journalisée comme journée en échec.
+            },
+            poulesByUrl: new Dictionary<string, IReadOnlyList<FfhbPoule>> { ["https://x/comp-32548/"] = [pouleA, pouleB] },
+            equipesByUrl: new Dictionary<string, IReadOnlyList<FfhbEquipe>>
+            {
+                ["https://x/comp-32548/"] =
+                [
+                    new FfhbEquipe("BETSCHDORF SM1", "239395"),
+                    new FfhbEquipe("VOSGES DU NORD SM1", "239395"),
+                    new FfhbEquipe("UN AUTRE CLUB SM1", "239396"),
+                ],
+            });
+        var matchRepository = new FakeMatchRepository();
+        var runner = CreateRunner(competition, htmlClient, new FakeIcsClient([]), matchRepository);
+
+        // Act
+        await runner.RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.DoesNotContain("https://x/comp-32548/poule-191124/journee-1/", htmlClient.FetchedJourneeUrls);
+    }
+
+    [Fact]
     public async Task RunAsync_skips_competition_without_ffhb_url_but_still_processes_others()
     {
         // Arrange
@@ -369,14 +445,49 @@ public class ScraperRunnerTests
             Task.FromResult(competitions);
     }
 
-    private sealed class FakeHtmlClient(IReadOnlyDictionary<string, RencontreListPayload> payloadsByUrl) : IFfhbHtmlClient
+    private sealed class FakeHtmlClient(
+        IReadOnlyDictionary<string, RencontreListPayload> payloadsByUrl,
+        IReadOnlyDictionary<string, IReadOnlyList<FfhbPoule>>? poulesByUrl = null,
+        IReadOnlyDictionary<string, IReadOnlyList<FfhbEquipe>>? equipesByUrl = null) : IFfhbHtmlClient
     {
         public IReadOnlyDictionary<string, RencontreListPayload> PayloadsByUrl => payloadsByUrl;
 
-        public Task<RencontreListPayload> FetchAsync(string url, CancellationToken cancellationToken = default) =>
-            payloadsByUrl.TryGetValue(url, out var payload)
+        // Sert à vérifier qu'une poule hors club (issue #157) n'est jamais requêtée journée par
+        // journée — voir RunAsync_only_fetches_journees_of_the_poule_the_club_actually_plays_in.
+        public List<string> FetchedJourneeUrls { get; } = [];
+
+        public Task<RencontreListPayload> FetchAsync(string url, CancellationToken cancellationToken = default)
+        {
+            FetchedJourneeUrls.Add(url);
+            return payloadsByUrl.TryGetValue(url, out var payload)
                 ? Task.FromResult(payload)
                 : throw new FfhbScrapingException($"URL non stubée dans le test : {url}");
+        }
+
+        // Par défaut (poulesByUrl absent), dérive une poule unique du payload rencontre-list de
+        // l'URL racine — suffisant pour les scénarios à poule unique (SM1, SM2, -13) qui ne stubent
+        // que `payloadsByUrl`. Dans ce cas, ScraperRunner ne filtre pas par club (une seule poule
+        // trouvée) et n'appelle donc jamais FetchEquipesAsync.
+        public Task<IReadOnlyList<FfhbPoule>> FetchPoulesAsync(string url, CancellationToken cancellationToken = default)
+        {
+            if (poulesByUrl is not null)
+            {
+                return poulesByUrl.TryGetValue(url, out var poules)
+                    ? Task.FromResult(poules)
+                    : throw new FfhbScrapingException($"URL non stubée dans le test : {url}");
+            }
+
+            var payload = payloadsByUrl.TryGetValue(url, out var p)
+                ? p
+                : throw new FfhbScrapingException($"URL non stubée dans le test : {url}");
+            IReadOnlyList<FfhbPoule> single = [new FfhbPoule(payload.ExtPouleId, payload.ExtPouleId, payload.JourneeCount, payload.Journees)];
+            return Task.FromResult(single);
+        }
+
+        public Task<IReadOnlyList<FfhbEquipe>> FetchEquipesAsync(string url, CancellationToken cancellationToken = default) =>
+            equipesByUrl is not null && equipesByUrl.TryGetValue(url, out var equipes)
+                ? Task.FromResult(equipes)
+                : throw new FfhbScrapingException($"URL non stubée dans le test (equipes) : {url}");
     }
 
     private sealed class FakeIcsClient(IReadOnlyList<FfhbIcsEvent> events) : IFfhbIcsClient
