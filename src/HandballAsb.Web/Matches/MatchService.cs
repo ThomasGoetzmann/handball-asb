@@ -24,7 +24,7 @@ public sealed class MatchService
     // et par sa propre expiration (CacheTtl) : sinon la Réponse d'un coéquipier resterait invisible
     // tant qu'on ne déclenche pas soi-même une écriture.
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
-    private (Guid TeamId, Guid UserId, MatchDisplayHorizon Horizon, DateTime CachedAt, IReadOnlyList<MatchCardViewModel> Cards)? _upcomingCache;
+    private (Guid TeamId, Guid UserId, MatchDisplayHorizon Horizon, PastRdvVisibilityPreference PastVisibility, DateTime CachedAt, IReadOnlyList<MatchCardViewModel> Cards)? _upcomingCache;
 
     public MatchService(Supabase.Client client, ILogger<MatchService> logger)
     {
@@ -33,10 +33,11 @@ public sealed class MatchService
     }
 
     public async Task<IReadOnlyList<MatchCardViewModel>> LoadUpcomingAsync(
-        Guid teamId, Guid currentUserId, MatchDisplayHorizon horizon)
+        Guid teamId, Guid currentUserId, MatchDisplayHorizon horizon, PastRdvVisibilityPreference pastVisibility)
     {
+        var now = DateTime.UtcNow;
         if (_upcomingCache is { } cached
-            && IsCacheHit(cached.TeamId, cached.UserId, cached.Horizon, cached.CachedAt, teamId, currentUserId, horizon, DateTime.UtcNow))
+            && IsCacheHit(cached.TeamId, cached.UserId, cached.Horizon, cached.PastVisibility, cached.CachedAt, teamId, currentUserId, horizon, pastVisibility, now))
         {
             return cached.Cards;
         }
@@ -46,7 +47,8 @@ public sealed class MatchService
                 .Select(FixTimestamps)
                 .ToList(),
             horizon,
-            DateTime.UtcNow));
+            pastVisibility,
+            now));
         var matchIds = matches.Select(m => m.Id).ToList();
 
         // Ces quatre requêtes sont indépendantes une fois `matches` connu : parties en parallèle
@@ -115,13 +117,14 @@ public sealed class MatchService
                 match.LocationLon,
                 match.Source,
                 match.Cancelled,
+                match.StartsAt is { } startsAt && RdvVisibility.IsPast(startsAt, now),
                 present,
                 absent,
                 unknown,
                 responsesByUserId.TryGetValue(currentUserId, out var myResponse) ? myResponse.Value : null));
         }
 
-        _upcomingCache = (teamId, currentUserId, horizon, DateTime.UtcNow, cards);
+        _upcomingCache = (teamId, currentUserId, horizon, pastVisibility, now, cards);
         return cards;
     }
 
@@ -424,13 +427,15 @@ public sealed class MatchService
     }
 
     /// <summary>
-    /// Le cache de <see cref="LoadUpcomingAsync"/> couvre-t-il la même Équipe/Utilisateur/Horizon, et
-    /// n'a-t-il pas dépassé <see cref="CacheTtl"/> ? Pure — testée directement en unitaire.
+    /// Le cache de <see cref="LoadUpcomingAsync"/> couvre-t-il la même Équipe/Utilisateur/Horizon/
+    /// préférence de masquage des Rdv passés, et n'a-t-il pas dépassé <see cref="CacheTtl"/> ?
+    /// Pure — testée directement en unitaire.
     /// </summary>
     internal static bool IsCacheHit(
-        Guid cachedTeamId, Guid cachedUserId, MatchDisplayHorizon cachedHorizon, DateTime cachedAt,
-        Guid teamId, Guid currentUserId, MatchDisplayHorizon horizon, DateTime now) =>
-        cachedTeamId == teamId && cachedUserId == currentUserId && cachedHorizon == horizon && now - cachedAt < CacheTtl;
+        Guid cachedTeamId, Guid cachedUserId, MatchDisplayHorizon cachedHorizon, PastRdvVisibilityPreference cachedPastVisibility, DateTime cachedAt,
+        Guid teamId, Guid currentUserId, MatchDisplayHorizon horizon, PastRdvVisibilityPreference pastVisibility, DateTime now) =>
+        cachedTeamId == teamId && cachedUserId == currentUserId && cachedHorizon == horizon
+        && cachedPastVisibility == pastVisibility && now - cachedAt < CacheTtl;
 
     /// <summary>
     /// Corrige StartsAt d'un Match fraîchement lu depuis Supabase, quand elle est renseignée —
@@ -534,14 +539,16 @@ public sealed class MatchService
 
     /// <summary>
     /// Ne garde que les Matchs dans l'horizon choisi (Préférences ⚙, spec §7.1), et exclut le Match
-    /// passé (issue #116) via <see cref="RdvVisibility.IsPast"/>, partagée avec l'Entraînement
-    /// (issue #136) — borne basse continue, indépendante de l'horizon et de toute notion de Saison.
-    /// Un Match sans date encore fixée reste toujours affiché : ni la borne basse ni l'horizon ne
-    /// s'appliquent aux Matchs non datés.
+    /// passé selon la préférence « Cacher les rdv passés » (issue #137, ex-issue #116) via
+    /// <see cref="RdvVisibility.IsHidden"/>, partagée avec l'Entraînement (issue #136) — borne basse
+    /// continue, indépendante de l'horizon et de toute notion de Saison. Un Match sans date encore
+    /// fixée reste toujours affiché : ni la borne basse ni l'horizon ne s'appliquent aux Matchs non
+    /// datés. La date calendaire du Match est convertie à l'heure de Paris (comme son affichage,
+    /// <see cref="Components.Matches.MatchCard.FormatDate"/>) avant comparaison.
     /// Pure — testée directement en unitaire.
     /// </summary>
     internal static List<MatchRow> FilterByHorizon(
-        IReadOnlyList<MatchRow> matches, MatchDisplayHorizon horizon, DateTime now)
+        IReadOnlyList<MatchRow> matches, MatchDisplayHorizon horizon, PastRdvVisibilityPreference pastVisibility, DateTime now)
     {
         // switch exhaustif plutôt qu'un ternaire : une valeur d'enum ajoutée plus tard sans être
         // traitée ici doit planter fort, pas retomber silencieusement sur un autre horizon.
@@ -553,8 +560,11 @@ public sealed class MatchService
             _ => throw new ArgumentOutOfRangeException(nameof(horizon), horizon, "Horizon inconnu."),
         };
 
+        var todayParis = TimeZoneInfo.ConvertTimeFromUtc(now, TrainingService.ParisTimeZone).Date;
+
         return matches
-            .Where(m => m.StartsAt is null || !RdvVisibility.IsPast(m.StartsAt.Value, now))
+            .Where(m => m.StartsAt is null || !RdvVisibility.IsHidden(
+                TimeZoneInfo.ConvertTimeFromUtc(m.StartsAt.Value, TrainingService.ParisTimeZone).Date, todayParis, pastVisibility))
             .Where(m => m.StartsAt is null || cutoff is null || m.StartsAt <= cutoff)
             .ToList();
     }

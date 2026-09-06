@@ -31,7 +31,7 @@ public sealed class TrainingService
     // et par sa propre expiration (CacheTtl) : sinon la Réponse d'un coéquipier resterait invisible
     // tant qu'on ne déclenche pas soi-même une écriture.
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
-    private (Guid TeamId, Guid UserId, DateTime CachedAt, IReadOnlyList<TrainingCardViewModel> Cards)? _upcomingCache;
+    private (Guid TeamId, Guid UserId, PastRdvVisibilityPreference PastVisibility, DateTime CachedAt, IReadOnlyList<TrainingCardViewModel> Cards)? _upcomingCache;
 
     public TrainingService(Supabase.Client client, ILogger<TrainingService> logger)
     {
@@ -56,15 +56,17 @@ public sealed class TrainingService
         return teams.Models.FirstOrDefault()?.Id;
     }
 
-    public async Task<IReadOnlyList<TrainingCardViewModel>> LoadUpcomingAsync(Guid teamId, Guid currentUserId)
+    public async Task<IReadOnlyList<TrainingCardViewModel>> LoadUpcomingAsync(
+        Guid teamId, Guid currentUserId, PastRdvVisibilityPreference pastVisibility)
     {
+        var now = DateTime.UtcNow;
         if (_upcomingCache is { } cached
-            && IsCacheHit(cached.TeamId, cached.UserId, cached.CachedAt, teamId, currentUserId, DateTime.UtcNow))
+            && IsCacheHit(cached.TeamId, cached.UserId, cached.PastVisibility, cached.CachedAt, teamId, currentUserId, pastVisibility, now))
         {
             return cached.Cards;
         }
 
-        var nowParis = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ParisTimeZone);
+        var nowParis = TimeZoneInfo.ConvertTimeFromUtc(now, ParisTimeZone);
         var horizonEndDate = nowParis.Date.AddDays(HorizonDays);
 
         var slots = (await _client.From<RecurringSlotRow>().Where(s => s.TeamId == teamId).Get()).Models;
@@ -73,7 +75,7 @@ public sealed class TrainingService
             .Select(FixTimestamps)
             .ToList();
 
-        var occurrences = ComputeOccurrences(slots, cancellations, trainings, nowParis, horizonEndDate)
+        var occurrences = ComputeOccurrences(slots, cancellations, trainings, nowParis, horizonEndDate, pastVisibility)
             .OrderBy(o => o.StartsAt)
             .ToList();
 
@@ -137,6 +139,7 @@ public sealed class TrainingService
                 occurrence.StartsAt,
                 occurrence.EndsAt,
                 cancelled,
+                RdvVisibility.IsPast(occurrence.EndsAt, now),
                 occurrence.Materialized?.Source,
                 present,
                 absent,
@@ -145,7 +148,7 @@ public sealed class TrainingService
                 cancellationReason));
         }
 
-        _upcomingCache = (teamId, currentUserId, DateTime.UtcNow, cards);
+        _upcomingCache = (teamId, currentUserId, pastVisibility, now, cards);
         return cards;
     }
 
@@ -414,12 +417,15 @@ public sealed class TrainingService
     }
 
     /// <summary>
-    /// Le cache de <see cref="LoadUpcomingAsync"/> couvre-t-il la même Équipe/Utilisateur, et n'a-t-il
-    /// pas dépassé <see cref="CacheTtl"/> ? Pure — testée directement en unitaire.
+    /// Le cache de <see cref="LoadUpcomingAsync"/> couvre-t-il la même Équipe/Utilisateur/préférence
+    /// de masquage des Rdv passés, et n'a-t-il pas dépassé <see cref="CacheTtl"/> ?
+    /// Pure — testée directement en unitaire.
     /// </summary>
     internal static bool IsCacheHit(
-        Guid cachedTeamId, Guid cachedUserId, DateTime cachedAt, Guid teamId, Guid currentUserId, DateTime now) =>
-        cachedTeamId == teamId && cachedUserId == currentUserId && now - cachedAt < CacheTtl;
+        Guid cachedTeamId, Guid cachedUserId, PastRdvVisibilityPreference cachedPastVisibility, DateTime cachedAt,
+        Guid teamId, Guid currentUserId, PastRdvVisibilityPreference pastVisibility, DateTime now) =>
+        cachedTeamId == teamId && cachedUserId == currentUserId && cachedPastVisibility == pastVisibility
+        && now - cachedAt < CacheTtl;
 
     /// <summary>
     /// Corrige StartsAt/EndsAt d'un Entraînement fraîchement lu depuis Supabase —
@@ -442,11 +448,17 @@ public sealed class TrainingService
         IReadOnlyList<TrainingCancellationRow> cancellations,
         IReadOnlyList<TrainingRow> trainings,
         DateTime nowParis,
-        DateTime horizonEndDateParis)
+        DateTime horizonEndDateParis,
+        PastRdvVisibilityPreference pastVisibility)
     {
         var materializedByStartsAt = trainings.ToDictionary(t => t.StartsAt);
         var result = new List<(DateTime, DateTime, TrainingRow?)>();
 
+        // Boucle bornée à partir d'aujourd'hui (nowParis.Date) : aucune date générée ici n'est
+        // jamais antérieure à aujourd'hui, donc jamais masquable par la préférence "Cacher les rdv
+        // passés" (délai minimal d'un jour, issue #137) — pas de vérification à faire ici. Un
+        // Créneau du jour déjà commencé reste donc affiché (état "Terminé" une fois son heure de
+        // fin dépassée, calculé par LoadUpcomingAsync).
         for (var date = nowParis.Date; date <= horizonEndDateParis; date = date.AddDays(1))
         {
             foreach (var slot in slots)
@@ -458,11 +470,6 @@ public sealed class TrainingService
 
                 var startsAtParis = date + slot.StartTime;
                 var endsAtParis = date + slot.EndTime;
-                if (RdvVisibility.IsPast(startsAtParis, nowParis))
-                {
-                    continue;
-                }
-
                 var startsAtUtc = ParisToUtc(startsAtParis);
                 var endsAtUtc = ParisToUtc(endsAtParis);
 
@@ -485,8 +492,9 @@ public sealed class TrainingService
 
         // Un Rdv manuel (issue #27) ne correspond en général à aucun Créneau récurrent : sans ce
         // second passage, la boucle ci-dessus (qui ne parcourt que les Créneaux) ne l'inclurait
-        // jamais dans le résultat, quel que soit le cache. Même règle d'exclusion "déjà commencé"
-        // que pour une occurrence virtuelle (spec CONTEXT.md : un Entraînement passé n'est plus affiché).
+        // jamais dans le résultat, quel que soit le cache. Contrairement à la boucle ci-dessus, un
+        // Entraînement manuel peut être daté dans le passé (pas de borne basse sur `trainings`) :
+        // la préférence "Cacher les rdv passés" s'applique donc ici (issue #137).
         var includedStartsAt = result.Select(o => o.Item1).ToHashSet();
         foreach (var training in trainings)
         {
@@ -496,7 +504,7 @@ public sealed class TrainingService
             }
 
             var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(training.StartsAt, ParisTimeZone);
-            if (RdvVisibility.IsPast(startsAtParis, nowParis) || startsAtParis.Date > horizonEndDateParis)
+            if (RdvVisibility.IsHidden(startsAtParis.Date, nowParis.Date, pastVisibility) || startsAtParis.Date > horizonEndDateParis)
             {
                 continue;
             }

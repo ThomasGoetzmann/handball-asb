@@ -3,10 +3,13 @@
 @inherits AuthenticatedPageBase
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Components.Matches
+@using HandballAsb.Web.Models
+@using HandballAsb.Web.Rdv
 @using HandballAsb.Web.Trainings
 @inject MatchService MatchService
 @inject TrainingService TrainingService
 @inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
+@inject PastRdvVisibilityPreferenceStore PastRdvVisibilityPreferenceStore
 
 @if (Authenticated is null)
 {
@@ -88,6 +91,7 @@ else
     private bool _isPlayer;
     private bool _isCoachOrAdmin;
     private MatchDisplayHorizon _horizon;
+    private PastRdvVisibilityPreference _pastVisibility;
     private bool _showEditor;
     private Guid? _editingMatchId;
 
@@ -95,6 +99,7 @@ else
     {
         _userId = authenticated.UserId;
         _horizon = MatchHorizonPreferenceStore.Load();
+        _pastVisibility = PastRdvVisibilityPreferenceStore.Load();
         _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
         if (_teamId is { } teamId)
         {
@@ -115,7 +120,7 @@ else
         _error = null;
         try
         {
-            var matches = await MatchService.LoadUpcomingAsync(teamId, userId, _horizon);
+            var matches = await MatchService.LoadUpcomingAsync(teamId, userId, _horizon, _pastVisibility);
             _datedMatches = matches.Where(m => m.StartsAt is not null).ToList();
             _undatedMatches = matches.Where(m => m.StartsAt is null).ToList();
         }

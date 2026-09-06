@@ -33,10 +33,14 @@ Un flag global sur l'Utilisateur, posé ou retiré uniquement par un Admin (jama
 _Avoid_: Désactivation, ban
 
 **Rdv** _(technique : pas de table dédiée — concept générique recouvrant une ligne `training` ou `match` datée, càd `starts_at` non nul)_:
-Terme générique désignant un Entraînement ou un Match **daté** (une date/heure connue). Un Rdv appartient toujours à exactement une Équipe et sollicite des Réponses de ses participants attendus.
+Terme générique désignant un Entraînement ou un Match **daté** (une date/heure connue). Un Rdv appartient toujours à exactement une Équipe et sollicite des Réponses de ses participants attendus. Le masquage d'un Rdv passé dans les listes Match/Entraînement suit la préférence « Cacher les rdv passés » (⚙ Préférences, valeur par défaut « Dès le lendemain », stockage local par appareil comme les autres préférences d'affichage) : dès le lendemain calendaire, après 1 jour, une semaine ou un mois, ou jamais. Un Rdv encore affiché après son heure de fin réelle (Entraînement) ou de début réelle (Match, qui n'a pas de fin) passe à l'état Terminé.
+
+**Terminé** _(technique : calculé à la volée — `ends_at` (Entraînement) ou `starts_at` (Match) déjà dépassé, indépendant de la préférence de masquage ci-dessus)_:
+État en lecture seule d'un Rdv passé encore affiché : détail toujours consultable (dont qui a répondu Présent/Absent), mais la Réponse du Joueur pour lui-même n'est plus modifiable. Signalé par un badge « Terminé » (style atténué, comme un Rdv annulé, mais texte distinct pour ne pas laisser croire à une Annulation). N'affecte aucune action Entraîneur/Admin (éditer, annuler, supprimer, rétablir, saisir la Réponse d'un tiers), toujours possibles sans limite de temps.
+_Avoid_: Passé, figé (ambigus depuis que le masquage est configurable — utiliser Terminé pour cet état d'affichage précis)
 
 **Entraînement** _(technique : table `training`)_:
-Un Rdv récurrent, généré automatiquement à partir du Créneau récurrent de son Équipe. Un Entraînement passé est figé et n'est plus affiché, mais ses données (dont les Réponses) restent conservées.
+Un Rdv récurrent, généré automatiquement à partir du Créneau récurrent de son Équipe. La visibilité d'un Entraînement passé suit la préférence « Cacher les rdv passés » (voir Rdv) ; une fois masqué, ses données (dont les Réponses) restent conservées.
 
 **Annulation** _(technique : table `training_cancellation`, colonnes `start_date`/`end_date`/`reason`/`created_by`)_:
 Le retrait d'un ou plusieurs Entraînements sur une plage de dates (une occurrence ponctuelle = plage d'un jour), décidé par un Entraîneur/Admin, avec un motif facultatif (affiché aux joueurs, défaut « Entraînement annulé » sinon). Un Entraînement déjà matérialisé et annulé n'est jamais supprimé — ses Réponses restent conservées, et il reste rétablissable. Deux Annulations peuvent en théorie couvrir la même date (rétablir puis ré-annuler sur une période différente) ; c'est alors le motif de l'Annulation la plus récente qui prévaut.

@@ -2,8 +2,11 @@
 @layout AppLayout
 @inherits AuthenticatedPageBase
 @using HandballAsb.Web.Components.Trainings
+@using HandballAsb.Web.Models
+@using HandballAsb.Web.Rdv
 @using HandballAsb.Web.Trainings
 @inject TrainingService TrainingService
+@inject PastRdvVisibilityPreferenceStore PastRdvVisibilityPreferenceStore
 
 @if (Authenticated is null)
 {
@@ -67,12 +70,14 @@ else
     private Guid? _userId;
     private bool _isCoachOrAdmin;
     private bool _isPlayer;
+    private PastRdvVisibilityPreference _pastVisibility;
     private bool _showEditor;
     private TrainingCardViewModel? _editingOccurrence;
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
         _userId = authenticated.UserId;
+        _pastVisibility = PastRdvVisibilityPreferenceStore.Load();
         _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
         if (_teamId is { } teamId)
         {
@@ -93,7 +98,7 @@ else
         _error = null;
         try
         {
-            _occurrences = await TrainingService.LoadUpcomingAsync(teamId, userId);
+            _occurrences = await TrainingService.LoadUpcomingAsync(teamId, userId, _pastVisibility);
         }
         catch (Exception)
         {
