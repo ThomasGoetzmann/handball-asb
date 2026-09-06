@@ -41,36 +41,23 @@ else
             </div>
         }
 
-        @if (_datedMatches.Count == 0 && _undatedMatches.Count == 0)
+        @if (_matches.Count == 0)
         {
             <p class="empty">Aucun Match à venir.</p>
         }
         else
         {
-            @if (_datedMatches.Count > 0)
-            {
-                <div class="card-list">
-                    @foreach (var match in _datedMatches)
-                    {
-                        <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
-                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
-                                   OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
-                    }
-                </div>
-            }
-
-            @if (_undatedMatches.Count > 0)
-            {
-                <h3 class="section-heading">Date à confirmer</h3>
-                <div class="card-list">
-                    @foreach (var match in _undatedMatches)
-                    {
-                        <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
-                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
-                                   OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
-                    }
-                </div>
-            }
+            @* Tri unifié par starts_at ?? estimated_window_start (MatchService.OrderForDisplay,
+               issue #158) : plus de section "Date à confirmer" séparée, chaque Match trouve sa
+               place naturelle dans la liste. *@
+            <div class="card-list">
+                @foreach (var match in _matches)
+                {
+                    <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
+                               OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
+                               OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
+                }
+            </div>
         }
     }
 
@@ -84,8 +71,7 @@ else
     private bool _loading = true;
     private string? _error;
     private string? _actionError;
-    private IReadOnlyList<MatchCardViewModel> _datedMatches = Array.Empty<MatchCardViewModel>();
-    private IReadOnlyList<MatchCardViewModel> _undatedMatches = Array.Empty<MatchCardViewModel>();
+    private IReadOnlyList<MatchCardViewModel> _matches = Array.Empty<MatchCardViewModel>();
     private Guid? _teamId;
     private Guid? _userId;
     private bool _isPlayer;
@@ -120,9 +106,7 @@ else
         _error = null;
         try
         {
-            var matches = await MatchService.LoadUpcomingAsync(teamId, userId, _horizon, _pastVisibility);
-            _datedMatches = matches.Where(m => m.StartsAt is not null).ToList();
-            _undatedMatches = matches.Where(m => m.StartsAt is null).ToList();
+            _matches = await MatchService.LoadUpcomingAsync(teamId, userId, _horizon, _pastVisibility);
         }
         catch (Exception)
         {

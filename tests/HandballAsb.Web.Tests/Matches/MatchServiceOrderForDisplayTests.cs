@@ -9,14 +9,15 @@ namespace HandballAsb.Web.Tests.Matches;
 /// </summary>
 public class MatchServiceOrderForDisplayTests
 {
-    private static MatchRow Match(DateTime? startsAt, string opponent) => new()
+    private static MatchRow Match(DateTime? startsAt, string opponent, DateTime? estimatedWindowStart = null) => new()
     {
         Id = Guid.NewGuid(),
         TeamId = Guid.NewGuid(),
         CompetitionId = Guid.NewGuid(),
         StartsAt = startsAt,
+        EstimatedWindowStart = estimatedWindowStart,
         Opponent = opponent,
-        Source = "manual",
+        Source = startsAt is not null || estimatedWindowStart is null ? "manual" : "ffhb_scraping",
     };
 
     [Fact]
@@ -34,7 +35,7 @@ public class MatchServiceOrderForDisplayTests
     }
 
     [Fact]
-    public void PlaceLesMatchsSansDateApresLesMatchsDates()
+    public void PlaceLesMatchsSansDateNiFenetreEstimeeApresLesAutres()
     {
         // Arrange
         var sansDate = Match(null, "SansDate");
@@ -45,5 +46,36 @@ public class MatchServiceOrderForDisplayTests
 
         // Assert
         Assert.Equal(["Date", "SansDate"], ordered.Select(m => m.Opponent));
+    }
+
+    [Fact]
+    public void TrieDeuxMatchsSansDateParFenetreEstimeeCroissante()
+    {
+        // Arrange — issue #158 : comparable entre Compétitions parallèles d'une même Équipe (SM1/SM2).
+        var fenetreLointaine = Match(null, "FenetreLointaine", estimatedWindowStart: new DateTime(2026, 10, 2));
+        var fenetreProche = Match(null, "FenetreProche", estimatedWindowStart: new DateTime(2026, 9, 18));
+
+        // Act
+        var ordered = MatchService.OrderForDisplay([fenetreLointaine, fenetreProche]);
+
+        // Assert
+        Assert.Equal(["FenetreProche", "FenetreLointaine"], ordered.Select(m => m.Opponent));
+    }
+
+    [Fact]
+    public void IntercaleUnMatchAFenetreEstimeeEntreDeuxMatchsDatesSelonSaFenetre()
+    {
+        // Arrange — tri unifié par starts_at ?? estimated_window_start (issue #158), comparable
+        // entre un Match daté et un Match seulement estimé (ex. SM2 pas encore daté au milieu du
+        // calendrier SM1).
+        var avant = Match(new DateTime(2026, 9, 11), "Avant");
+        var entreLesDeux = Match(null, "EntreLesDeux", estimatedWindowStart: new DateTime(2026, 9, 18));
+        var apres = Match(new DateTime(2026, 9, 25), "Apres");
+
+        // Act
+        var ordered = MatchService.OrderForDisplay([apres, entreLesDeux, avant]);
+
+        // Assert
+        Assert.Equal(["Avant", "EntreLesDeux", "Apres"], ordered.Select(m => m.Opponent));
     }
 }

@@ -115,6 +115,8 @@ public sealed class MatchService
                 match.Location,
                 match.LocationLat,
                 match.LocationLon,
+                match.EstimatedWindowStart,
+                match.EstimatedWindowEnd,
                 match.Source,
                 match.Cancelled,
                 match.StartsAt is { } startsAt && RdvVisibility.IsPast(startsAt, now),
@@ -466,16 +468,25 @@ public sealed class MatchService
     }
 
     /// <summary>
-    /// Matchs datés triés du plus proche au plus lointain, puis Matchs sans date encore fixée à la
-    /// suite (spec §7.1 : "affichés à part, sous les Matchs datés"). Pure — testée directement en
-    /// unitaire.
+    /// Tri unifié par <c>starts_at ?? estimated_window_start</c> (Journée, CONTEXT.md, issue #158) :
+    /// un Match FFHB pas encore daté se positionne à sa place naturelle grâce à la fenêtre estimée de
+    /// sa Journée, comparable entre Compétitions parallèles d'une même Équipe (ex. SM1/SM2) — plus de
+    /// section "Date à confirmer" séparée. Un Match sans aucune des deux (Tournoi, ou Rdv manuel
+    /// jamais daté) reste à la fin. Pure — testée directement en unitaire.
     /// </summary>
     internal static List<MatchRow> OrderForDisplay(IReadOnlyList<MatchRow> matches) =>
         matches
-            .OrderBy(m => m.StartsAt is null)
-            .ThenBy(m => m.StartsAt)
+            .OrderBy(m => EffectiveSortDate(m) is null)
+            .ThenBy(m => EffectiveSortDate(m))
             .ThenBy(m => m.Opponent, StringComparer.Ordinal)
             .ToList();
+
+    /// <summary>
+    /// Date effective d'un Match pour le tri/l'horizon (issue #158) : la date réelle si connue,
+    /// sinon la fenêtre estimée de sa Journée (nulle pour un Match manuel/Tournoi). Ne sert jamais au
+    /// masquage "Rdv passés", qui reste basé uniquement sur <see cref="MatchRow.StartsAt"/> réel.
+    /// </summary>
+    private static DateTime? EffectiveSortDate(MatchRow match) => match.StartsAt ?? match.EstimatedWindowStart;
 
     /// <summary>
     /// Réponse résumée pour l'affichage carte Match : la valeur (spec CONTEXT.md) et l'id de la
@@ -555,9 +566,13 @@ public sealed class MatchService
     /// Ne garde que les Matchs dans l'horizon choisi (Préférences ⚙, spec §7.1), et exclut le Match
     /// passé selon la préférence « Cacher les rdv passés » (issue #137, ex-issue #116) via
     /// <see cref="RdvVisibility.IsHidden"/>, partagée avec l'Entraînement (issue #136) — borne basse
-    /// continue, indépendante de l'horizon et de toute notion de Saison. Un Match sans date encore
-    /// fixée reste toujours affiché : ni la borne basse ni l'horizon ne s'appliquent aux Matchs non
-    /// datés. La date calendaire du Match est convertie à l'heure de Paris (comme son affichage,
+    /// continue, indépendante de l'horizon et de toute notion de Saison, et basée uniquement sur la
+    /// date réelle (<see cref="MatchRow.StartsAt"/>) : la fenêtre estimée d'un Match pas encore daté
+    /// n'a aucun effet sur ce masquage (critère d'acceptation explicite, issue #158). La borne haute
+    /// (horizon), en revanche, compte la fenêtre estimée via <see cref="EffectiveSortDate"/> : un
+    /// Match FFHB pas encore daté peut donc sortir de l'horizon si sa Journée est trop lointaine. Un
+    /// Match sans aucune des deux (Tournoi, Rdv manuel jamais daté) reste toujours affiché. La date
+    /// calendaire du Match est convertie à l'heure de Paris (comme son affichage,
     /// <see cref="Components.Matches.MatchCard.FormatDate"/>) avant comparaison.
     /// Pure — testée directement en unitaire.
     /// </summary>
@@ -579,7 +594,7 @@ public sealed class MatchService
         return matches
             .Where(m => m.StartsAt is null || !RdvVisibility.IsHidden(
                 TimeZoneInfo.ConvertTimeFromUtc(m.StartsAt.Value, TrainingService.ParisTimeZone).Date, todayParis, pastVisibility))
-            .Where(m => m.StartsAt is null || cutoff is null || m.StartsAt <= cutoff)
+            .Where(m => EffectiveSortDate(m) is null || cutoff is null || EffectiveSortDate(m) <= cutoff)
             .ToList();
     }
 }
