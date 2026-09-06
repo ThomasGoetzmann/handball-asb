@@ -84,15 +84,12 @@
     }
     else
     {
-        @* PROTOTYPE (issue #147) — Variante B uniquement : bandeau dédié entre l'en-tête et le
-           contenu, plutôt qu'un contrôle logé dans l'en-tête (Variante A) ou les réglages
-           (Variante C). Diffusion du contexte Équipe aux pages Entraînement/Match par
-           CascadingValue : ce layout ne connaît pas leurs données, seulement la liste d'Équipes et
-           le filtre choisi (#146 : jamais une "équipe courante" globale pour les actions). *@
-        @if (_variant == "B" && _teams.Count > 1)
-        {
-            <TeamSelectorVariantB Teams="_teams" SelectedTeamId="_selectedTeamId" OnSelect="SelectTeam" />
-        }
+        @* PROTOTYPE (issue #147) — Variante B retenue (retour Thomas) : plus de bandeau rendu ici,
+           les chips vivent désormais sur la ligne du bouton "+ Créer un Entraînement/Match", donc
+           rendues par la PAGE elle-même (Trainings.razor/Matches.razor) via TeamContext.Variant/
+           OnSelect. Diffusion du contexte Équipe par CascadingValue : ce layout ne connaît pas
+           leurs données, seulement la liste d'Équipes et le filtre choisi (#146 : jamais une
+           "équipe courante" globale pour les actions). *@
         <CascadingValue Value="_teamContext">
             @Body
         </CascadingValue>
@@ -122,7 +119,9 @@
     private bool _isMatchTab;
 
     // PROTOTYPE (issue #147) : placement du sélecteur d'Équipe, piloté par ?variant= comme #79.
-    private string _variant = "A";
+    // Défaut passé à "B" (retour Thomas : "l'option B est la meilleure") — A/C restent
+    // consultables via ?variant= pour comparaison, mais B est ce qu'on regarde par défaut désormais.
+    private string _variant = "B";
 
     private static readonly List<(string Key, string Name)> _variants = new()
     {
@@ -138,7 +137,7 @@
 
     private IReadOnlyList<Issue147TeamOption> _teams = Array.Empty<Issue147TeamOption>();
     private Guid? _selectedTeamId;
-    private Issue147TeamContext _teamContext = new(Array.Empty<Issue147TeamOption>(), null);
+    private Issue147TeamContext _teamContext = new(Array.Empty<Issue147TeamOption>(), null, "B", _ => { });
 
     private static bool ShowPrototypeSwitcher
     {
@@ -229,7 +228,7 @@
             _selectedTeamId = null;
         }
 
-        _teamContext = new Issue147TeamContext(_teams, _selectedTeamId);
+        _teamContext = new Issue147TeamContext(_teams, _selectedTeamId, _variant, SelectTeam);
     }
 
     private void SelectTeam(Guid? teamId)
@@ -243,7 +242,7 @@
     {
         var query = System.Web.HttpUtility.ParseQueryString(new Uri(NavigationManager.Uri).Query);
         var variant = query.Get("variant");
-        _variant = _variants.Exists(v => v.Key == variant) ? variant! : "A";
+        _variant = _variants.Exists(v => v.Key == variant) ? variant! : "B";
         _simulateMultiTeam = query.Get("multiTeam") != "0";
         RebuildTeamContext();
     }

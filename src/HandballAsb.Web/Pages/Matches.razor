@@ -35,10 +35,22 @@ else
 
         @* Bouton en haut de liste (Entraîneur/Admin, issue #27) — remplace l'entrée du menu ⚙,
            retour utilisateur : plus visible et à portée directe sur l'écran concerné. *@
-        @if (_isCoachOrAdmin)
+        @* PROTOTYPE (issue #147) : Variante B retenue (retour Thomas) — les chips d'Équipe
+           partagent désormais cette même ligne plutôt qu'un bandeau à part au-dessus (rendu par
+           AppLayout auparavant). *@
+        var showTeamChips = TeamContext is { Variant: "B" } && TeamContext.Teams.Count > 1;
+        @if (_isCoachOrAdmin || showTeamChips)
         {
-            <div class="list-actions">
-                <button type="button" @onclick="OpenCreate">+ Créer un Match</button>
+            <div class="list-actions issue147-list-actions">
+                @if (showTeamChips)
+                {
+                    <TeamSelectorVariantB Teams="TeamContext!.Teams" SelectedTeamId="TeamContext.SelectedTeamId"
+                                          OnSelect="@(id => TeamContext!.OnSelect(id))" />
+                }
+                @if (_isCoachOrAdmin)
+                {
+                    <button type="button" @onclick="OpenCreate">+ Créer un Match</button>
+                }
             </div>
         }
 

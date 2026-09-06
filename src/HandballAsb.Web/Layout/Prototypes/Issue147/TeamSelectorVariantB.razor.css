@@ -1,9 +1,12 @@
+/* PROTOTYPE (issue #147) — Variante B retenue (retour Thomas) : chips oranges, désormais sur la
+   même ligne que le bouton "+ Créer" (Trainings.razor/Matches.razor), plus un bandeau à part. */
 .issue147-selector-b {
     display: flex;
+    align-items: center;
     gap: 6px;
     overflow-x: auto;
-    padding-bottom: 10px;
-    margin-bottom: 2px;
+    flex: 1;
+    min-width: 0;
 }
 
 .issue147-selector-b button {
@@ -18,9 +21,11 @@
     white-space: nowrap;
 }
 
+/* Sélectionné = orange plein (retour Thomas) ; non sélectionné reste dans les couleurs neutres
+   habituelles des contrôles de filtre (voir .settings-menu button, #79). */
 .issue147-selector-b button.active {
     background: var(--accent);
-    color: #fff;
     border-color: var(--accent);
+    color: #fff;
     font-weight: 600;
 }

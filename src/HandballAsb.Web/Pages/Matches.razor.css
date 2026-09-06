@@ -1,4 +1,18 @@
 /* PROTOTYPE (issue #147) — throwaway, à supprimer avec le reste du prototype. */
+
+/* Variante B retenue (retour Thomas) : chips à gauche, bouton "+ Créer" pinné à droite, sur la
+   même ligne plutôt qu'un bandeau à part au-dessus (surcharge .list-actions, justify-content:
+   flex-end par défaut — seul ce cas en a besoin, cf. app.css). */
+.issue147-list-actions {
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.issue147-list-actions > button {
+    flex-shrink: 0;
+}
+
 .issue147-row {
     display: flex;
     flex-direction: column;
