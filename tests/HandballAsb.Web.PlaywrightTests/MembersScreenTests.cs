@@ -15,6 +15,29 @@ public sealed class MembersScreenTests(TrainingScreenFixture fixture)
 {
     private const string CoachEmail = "entraineur@yopmail.com";
     private const string AdminEmail = "admin@yopmail.com";
+    private const string PlayerEmail = "joueur@yopmail.com";
+
+    [Fact]
+    public async Task DirectUrlAccess_ByPlayer_RedirectsAway()
+    {
+        // Arrange : garde provisoire (issue #150) — seul le lien de menu était masqué jusqu'ici,
+        // ce qui n'empêchait pas un simple Joueur d'accéder à la page par URL directe.
+        var page = await fixture.LoginAsync(PlayerEmail);
+        try
+        {
+            // Act
+            await page.GotoAsync($"{TrainingScreenFixture.BaseUrl}/equipes");
+
+            // Assert : Home.razor redirige ensuite vers /entrainements ou /matchs selon la
+            // préférence (issue #67) — seul compte ici le fait de ne jamais rester sur /equipes.
+            await page.WaitForSelectorAsync(".app-shell");
+            Assert.DoesNotContain("/equipes", page.Url);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
 
     [Fact]
     public async Task SettingsGear_MembersItemVisibleForCoach()
