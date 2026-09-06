@@ -11,8 +11,10 @@
     <link rel="stylesheet" href="css/fonts.css" />
     <link rel="stylesheet" href="css/theme.css" />
     <link rel="stylesheet" href="css/app.css" />
-    <!-- If you add any scoped CSS files, uncomment the following to load them
-    <link href="HandballAsb.Web.styles.css" rel="stylesheet" /> -->
+    <!-- PROTOTYPE (issue #147) — nécessaire dès qu'un fichier .razor.css existe (chips/badges de
+         ce prototype, les premiers du repo) : sans ce lien, seul app.css (global) s'applique et
+         .list-actions button (gros bouton orange) écrase silencieusement le style des chips. -->
+    <link href="HandballAsb.Web.styles.css" rel="stylesheet" />
     <link href="manifest.webmanifest" rel="manifest" />
     <link rel="icon" type="image/svg+xml" href="img/icon-asb.svg" />
     <link rel="apple-touch-icon" sizes="512x512" href="img/icon-512.png" />
