@@ -33,7 +33,10 @@ public sealed class TrainingService
     // et par sa propre expiration (CacheTtl) : sinon la Réponse d'un coéquipier resterait invisible
     // tant qu'on ne déclenche pas soi-même une écriture.
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
-    private (Guid TeamId, Guid UserId, PastRdvVisibilityPreference PastVisibility, DateTime CachedAt, IReadOnlyList<TrainingCardViewModel> Cards)? _upcomingCache;
+    // Une entrée par Équipe (issue #159, "Tous" charge N Équipes dans le même cycle de rendu) :
+    // un seul slot partagé ferait s'évincer les Équipes entre elles à chaque rendu de la vue
+    // combinée, annulant tout bénéfice du cache dès qu'un Utilisateur a plus d'une Équipe.
+    private readonly Dictionary<Guid, (Guid UserId, PastRdvVisibilityPreference PastVisibility, DateTime CachedAt, IReadOnlyList<TrainingCardViewModel> Cards)> _upcomingCache = new();
 
     public TrainingService(Supabase.Client client, PermissionChecker permissionChecker, ILogger<TrainingService> logger)
     {
@@ -43,28 +46,47 @@ public sealed class TrainingService
     }
 
     /// <summary>
-    /// Équipe courante de l'Utilisateur : sa propre Adhésion active, ou à défaut la seule Équipe
-    /// du Club (repli pour un Admin sans Adhésion — v1 n'a qu'une Équipe, spec §1).
+    /// Équipes de l'Utilisateur pour le sélecteur d'Équipe (issue #159, remplace l'ex-"équipe
+    /// courante" globale de <c>ResolveCurrentTeamIdAsync</c>) : énumère les Équipes visibles en RLS
+    /// (<c>team_select_member</c>) — Adhésion active (Joueur/Entraîneur), ou bypass
+    /// <c>voir_statistiques</c> pour un Rôle global (Admin/Responsable, #159) qui voit alors
+    /// systématiquement TOUTES les Équipes, même sans aucune Adhésion. IsPlayer/IsCoachOrAdmin sont
+    /// toujours recalculés PAR Équipe : jamais de repli sur une Équipe unique implicite.
     /// </summary>
-    public async Task<Guid?> ResolveCurrentTeamIdAsync(Guid userId)
+    public async Task<IReadOnlyList<TrainingTeamOption>> LoadTeamOptionsAsync(Guid userId)
     {
-        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == userId).Get();
-        var activeMembership = memberships.Models.FirstOrDefault(m => m.EndDate is null);
-        if (activeMembership is not null)
+        // Tri côté C# (petit nombre d'Équipes, club ~200 personnes réparties sur ~7 Équipes) plutôt
+        // qu'un .Order() Postgrest : évite d'introduire une dépendance à son API de tri pour un gain
+        // négligeable ici.
+        var teams = (await _client.From<TeamRow>().Get()).Models.OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
+
+        var options = new List<TrainingTeamOption>(teams.Count);
+        foreach (var team in teams)
         {
-            return activeMembership.TeamId;
+            var isPlayer = await IsActivePlayerAsync(team.Id, userId);
+            var isCoachOrAdmin = await IsCoachOrAdminAsync(team.Id, userId);
+            options.Add(new TrainingTeamOption(team.Id, team.Name, isPlayer, isCoachOrAdmin));
         }
 
-        var teams = await _client.From<TeamRow>().Get();
-        return teams.Models.FirstOrDefault()?.Id;
+        return options;
     }
+
+    /// <summary>
+    /// L'Utilisateur courant est-il Entraîneur/Admin sur AU MOINS UNE Équipe (existentiel, p_team_id
+    /// omis côté has_permission) ? Sert uniquement à décider si les entrées "Équipe"/"Statistiques"/
+    /// "Annuler des Entraînements" du menu ⚙ (AppLayout, globales, hors contexte d'une Équipe
+    /// précise) doivent être proposées — jamais utilisé pour autoriser une action concrète, qui
+    /// reste toujours vérifiée par Équipe (<see cref="IsCoachOrAdminAsync"/>).
+    /// </summary>
+    public Task<bool> IsCoachOrAdminOnAnyTeamAsync(Guid userId) =>
+        _permissionChecker.HasPermissionAsync(userId, "gerer_rdv");
 
     public async Task<IReadOnlyList<TrainingCardViewModel>> LoadUpcomingAsync(
         Guid teamId, Guid currentUserId, PastRdvVisibilityPreference pastVisibility)
     {
         var now = DateTime.UtcNow;
-        if (_upcomingCache is { } cached
-            && IsCacheHit(cached.TeamId, cached.UserId, cached.PastVisibility, cached.CachedAt, teamId, currentUserId, pastVisibility, now))
+        if (_upcomingCache.TryGetValue(teamId, out var cached)
+            && IsCacheHit(teamId, cached.UserId, cached.PastVisibility, cached.CachedAt, teamId, currentUserId, pastVisibility, now))
         {
             return cached.Cards;
         }
@@ -139,6 +161,7 @@ public sealed class TrainingService
                 : null;
 
             cards.Add(new TrainingCardViewModel(
+                teamId,
                 occurrence.Materialized?.Id,
                 occurrence.StartsAt,
                 occurrence.EndsAt,
@@ -152,7 +175,7 @@ public sealed class TrainingService
                 cancellationReason));
         }
 
-        _upcomingCache = (teamId, currentUserId, pastVisibility, now, cards);
+        _upcomingCache[teamId] = (currentUserId, pastVisibility, now, cards);
         return cards;
     }
 
@@ -197,7 +220,7 @@ public sealed class TrainingService
             await _client.From<ResponseRow>().Where(r => r.Id == existing.Id).Update(existing);
         }
 
-        _upcomingCache = null;
+        _upcomingCache.Clear();
     }
 
     /// <summary>
@@ -207,7 +230,7 @@ public sealed class TrainingService
     public async Task CreateManualAsync(Guid teamId, DateTime startsAt, DateTime endsAt)
     {
         await _client.From<TrainingRow>().Insert(BuildManualTraining(teamId, startsAt, endsAt));
-        _upcomingCache = null;
+        _upcomingCache.Clear();
     }
 
     /// <summary>Ligne `training` par id, pour préremplir le formulaire de modification (issue #27).</summary>
@@ -229,7 +252,7 @@ public sealed class TrainingService
 
         var updated = ApplyManualUpdate(FixTimestamps(training), startsAt, endsAt);
         await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Update(updated);
-        _upcomingCache = null;
+        _upcomingCache.Clear();
     }
 
     /// <summary>
@@ -249,7 +272,7 @@ public sealed class TrainingService
         }
 
         await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Delete();
-        _upcomingCache = null;
+        _upcomingCache.Clear();
     }
 
     /// <summary>
@@ -264,7 +287,7 @@ public sealed class TrainingService
         }
 
         await _client.From<ResponseRow>().Where(r => r.UserId == currentUserId && r.TrainingId == trainingId).Delete();
-        _upcomingCache = null;
+        _upcomingCache.Clear();
     }
 
     /// <summary>
@@ -283,6 +306,24 @@ public sealed class TrainingService
     /// </summary>
     public Task<bool> IsActivePlayerAsync(Guid teamId, Guid userId) =>
         _permissionChecker.HasPermissionAsync(userId, "renseigner_presence", teamId);
+
+    /// <summary>
+    /// Équipe cible du bouton "+ Créer un Entraînement" (issue #159) : jamais de repli implicite
+    /// sur une Équipe non choisie explicitement dès qu'il y a ambiguïté — soit une seule Équipe
+    /// coachable existe (aucun choix à faire), soit une Équipe précise est déjà sélectionnée via
+    /// les chips ; sinon (Tous + plusieurs Équipes coachables) le bouton reste caché, voir
+    /// Trainings.razor. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static Guid? ResolveCreateTargetTeamId(IReadOnlyList<TrainingTeamOption> teams, Guid? selectedTeamId)
+    {
+        if (selectedTeamId is { } id)
+        {
+            return teams.FirstOrDefault(t => t.TeamId == id) is { IsCoachOrAdmin: true } selected ? selected.TeamId : null;
+        }
+
+        var coachableTeams = teams.Where(t => t.IsCoachOrAdmin).ToList();
+        return coachableTeams.Count == 1 ? coachableTeams[0].TeamId : null;
+    }
 
     /// <summary>
     /// Annulation ponctuelle ou de période (spec §4 étape 3) : insère la plage, marque
@@ -330,7 +371,7 @@ public sealed class TrainingService
             }
         }
 
-        _upcomingCache = null;
+        _upcomingCache.Clear();
     }
 
     /// <summary>
@@ -347,7 +388,7 @@ public sealed class TrainingService
         training.Cancelled = false;
         await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Update(training);
 
-        _upcomingCache = null;
+        _upcomingCache.Clear();
     }
 
     /// <summary>

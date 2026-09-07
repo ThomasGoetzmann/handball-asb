@@ -1051,11 +1051,13 @@ body {
    l'entrée du menu ⚙, retour utilisateur : plus visible et à portée directe sur l'écran concerné. */
 .list-actions {
     display: flex;
+    align-items: center;
     justify-content: flex-end;
+    gap: 8px;
     margin-bottom: 12px;
 }
 
-.list-actions button {
+.list-actions > button {
     padding: 6px 12px;
     border-radius: var(--radius);
     border: 1px solid var(--ink);
@@ -1064,6 +1066,58 @@ body {
     font-weight: 600;
     font-size: 13px;
     cursor: pointer;
+}
+
+/* Écran Entraînement uniquement (issue #159, retour Thomas) : le filtre Équipe et le bouton
+   "+ Créer" empilés, tous deux alignés à gauche, plutôt que côte à côte — écran Match (.list-actions
+   seul, #160 pas encore fait) non concerné, garde le bouton seul aligné à droite. */
+.list-actions--stacked {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+}
+
+/* Chips de filtre Équipe (issue #159, Variante B actée sur le prototype #147) — max-width borne la
+   largeur au conteneur (empilé sous le bouton, #159) pour que le défilement horizontal reste
+   possible plutôt que de déborder, si beaucoup d'Équipes. */
+.team-selector {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    max-width: 100%;
+}
+
+.team-selector button {
+    flex-shrink: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 12px;
+    padding: 4px 8px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.team-selector button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+}
+
+/* Pastille d'Équipe sur la carte Entraînement (issue #159, vue combinée multi-Équipe uniquement) —
+   même traitement que .competition-pill sur MatchCard (#22). */
+.team-pill {
+    float: right;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-pill);
+    padding: 1px 6px;
+    margin-right: 4px;
 }
 
 /* Modale de création/modification de Rdv manuel (#27) — remplace la page dédiée d'origine, retour

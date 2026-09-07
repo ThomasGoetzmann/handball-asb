@@ -61,7 +61,7 @@
     {
         <p>Chargement…</p>
     }
-    else if (_teamId is null)
+    else if (!_hasAnyTeam)
     {
         <p class="empty">Aucune Équipe trouvée.</p>
     }
@@ -77,7 +77,7 @@
 </div>
 
 @code {
-    private Guid? _teamId;
+    private bool _hasAnyTeam;
     private bool _isCoachOrAdmin;
     private bool _isAdmin;
     private bool _settingsMenuOpen;
@@ -107,7 +107,11 @@
 
     private void OnAuthSessionChanged(AuthSessionState state) => _ = InvokeAsync(() => HandleAuthStateAsync(state));
 
-    // Une seule Équipe en v1 (spec §1) : résolue une fois, pas de filtre à proposer (spec §7.1).
+    // Gate global (issue #159) : juste "l'Utilisateur a-t-il au moins une Équipe visible" (Adhésion
+    // ou bypass voir_statistiques Admin/Responsable) — jamais une Équipe précise, résolue seulement
+    // là où elle sert vraiment (Trainings.razor/Matches.razor). _isCoachOrAdmin ne gate ici QUE les
+    // entrées du menu ⚙ (Équipe/Statistiques/Annuler des Entraînements, hors contexte d'une Équipe
+    // précise) : existentiel sur toutes les Équipes, jamais utilisé pour autoriser une action.
     private async Task HandleAuthStateAsync(AuthSessionState state)
     {
         if (state is AuthSessionState.Anonymous)
@@ -125,13 +129,11 @@
 
         _displayName = authenticated.DisplayName ?? authenticated.Email;
         _isAdmin = authenticated.IsAdmin;
-        if (_teamId is null)
+        if (!_hasAnyTeam)
         {
-            _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
-            if (_teamId is { } teamId)
-            {
-                _isCoachOrAdmin = await TrainingService.IsCoachOrAdminAsync(teamId, authenticated.UserId);
-            }
+            var teamOptions = await TrainingService.LoadTeamOptionsAsync(authenticated.UserId);
+            _hasAnyTeam = teamOptions.Count > 0;
+            _isCoachOrAdmin = await TrainingService.IsCoachOrAdminOnAnyTeamAsync(authenticated.UserId);
         }
 
         StateHasChanged();

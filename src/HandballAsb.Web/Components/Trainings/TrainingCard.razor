@@ -6,6 +6,12 @@
     {
         <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>
     }
+    @* Pastille d'Équipe (issue #159, vue combinée "Tous"/multi-Équipe uniquement — voir
+       Trainings.razor) : même style que .competition-pill sur MatchCard (#22). *@
+    @if (TeamName is not null)
+    {
+        <span class="team-pill">@TeamName</span>
+    }
     <div class="when-date"><i class="bi bi-calendar3"></i>@FormatDate()</div>
     <div class="when-time"><i class="bi bi-clock"></i>@FormatTime()</div>
 
@@ -148,6 +154,10 @@
 @code {
     [Parameter, EditorRequired]
     public TrainingCardViewModel Occurrence { get; set; } = default!;
+
+    // Non-null uniquement dans la vue combinée multi-Équipe (issue #159) — voir Trainings.razor.
+    [Parameter]
+    public string? TeamName { get; set; }
 
     [Parameter]
     public bool IsCoachOrAdmin { get; set; }

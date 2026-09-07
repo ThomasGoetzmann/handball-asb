@@ -8,7 +8,7 @@
 {
     <p>Chargement…</p>
 }
-else if (_teamId is null)
+else if (_coachableTeams.Count == 0)
 {
     <p>Aucune Équipe trouvée.</p>
 }
@@ -26,6 +26,25 @@ else
             <p class="error">@_error</p>
         }
 
+        @* Choix explicite requis dès qu'il y a ambiguïté (issue #159) : jamais de repli implicite
+           sur une Équipe non choisie — voir TrainingService.ResolveCreateTargetTeamId, même principe
+           ici pour le bouton de confirmation. Caché pour un Entraîneur mono-Équipe (aucun changement
+           visuel, non-régression #159). *@
+        @if (_coachableTeams.Count > 1)
+        {
+            <label>
+                Équipe
+                @* Select lié à une string plutôt qu'à un Guid? directement, même prudence que
+                   MatchManualEditor._isHomeSelection (retour utilisateur sur ce type de liaison). *@
+                <select class="team" @onchange="OnTeamSelectionChanged">
+                    <option value="" selected="@(_selectedTeamId is null)">— Choisir une Équipe —</option>
+                    @foreach (var team in _coachableTeams)
+                    {
+                        <option value="@team.TeamId" selected="@(_selectedTeamId == team.TeamId)">@team.TeamName</option>
+                    }
+                </select>
+            </label>
+        }
         <label>
             Du
             <input type="date" class="start-date" @bind="_startDate" @bind:format="yyyy-MM-dd" @bind:after="OnStartDateChanged" />
@@ -44,7 +63,8 @@ else
 }
 
 @code {
-    private Guid? _teamId;
+    private IReadOnlyList<TrainingTeamOption> _coachableTeams = Array.Empty<TrainingTeamOption>();
+    private Guid? _selectedTeamId;
     private bool _sending;
     private string? _error;
     private DateTime _startDate = DateTime.Today;
@@ -53,8 +73,13 @@ else
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
-        _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
+        var teamOptions = await TrainingService.LoadTeamOptionsAsync(authenticated.UserId);
+        _coachableTeams = teamOptions.Where(t => t.IsCoachOrAdmin).ToList();
+        _selectedTeamId = _coachableTeams.Count == 1 ? _coachableTeams[0].TeamId : null;
     }
+
+    private void OnTeamSelectionChanged(ChangeEventArgs e) =>
+        _selectedTeamId = Guid.TryParse((string?)e.Value, out var id) ? id : null;
 
     private void OnStartDateChanged()
     {
@@ -66,8 +91,14 @@ else
 
     private async Task SubmitAsync()
     {
-        if (Authenticated is not { } authenticated || _teamId is not { } teamId)
+        if (Authenticated is not { } authenticated)
         {
+            return;
+        }
+
+        if (_selectedTeamId is not { } teamId)
+        {
+            _error = "Choisis d'abord une Équipe.";
             return;
         }
 

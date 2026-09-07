@@ -87,10 +87,13 @@ select is(
   'Bénévole : aucune permission pour l''instant (résolution #145)'
 );
 
-select is(
-  (select count(*)::int from public.role_permission rp join public.role r on r.id = rp.role_id where r.name = 'manager'),
-  0,
-  'Responsable : aucune permission pour l''instant, donc sur-ensemble trivial de Bénévole'
+select results_eq(
+  $$select p.name from public.role_permission rp
+    join public.role r on r.id = rp.role_id
+    join public.permission p on p.id = rp.permission_id
+    where r.name = 'manager' order by p.name$$,
+  $$values ('voir_statistiques')$$,
+  'Responsable : voir_statistiques uniquement (issue #159, voit toutes les Équipes comme l''Admin)'
 );
 
 select * from finish();
