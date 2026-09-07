@@ -1,4 +1,5 @@
 using System.Globalization;
+using HandballAsb.Web.Auth;
 using HandballAsb.Web.Models;
 using HandballAsb.Web.Trainings;
 using Microsoft.Extensions.Logging;
@@ -16,6 +17,7 @@ namespace HandballAsb.Web.Matches;
 public sealed class MatchService
 {
     private readonly Supabase.Client _client;
+    private readonly PermissionChecker _permissionChecker;
     private readonly ILogger<MatchService> _logger;
 
     // MatchService est Scoped, donc une seule instance pour toute la session (pas de scope par
@@ -26,11 +28,21 @@ public sealed class MatchService
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
     private (Guid TeamId, Guid UserId, MatchDisplayHorizon Horizon, PastRdvVisibilityPreference PastVisibility, DateTime CachedAt, IReadOnlyList<MatchCardViewModel> Cards)? _upcomingCache;
 
-    public MatchService(Supabase.Client client, ILogger<MatchService> logger)
+    public MatchService(Supabase.Client client, PermissionChecker permissionChecker, ILogger<MatchService> logger)
     {
         _client = client;
+        _permissionChecker = permissionChecker;
         _logger = logger;
     }
+
+    /// <summary>
+    /// L'Utilisateur courant peut-il gérer la Sélection de ce Match (gerer_selection_match) ?
+    /// Contrairement aux autres actions de gestion d'Équipe/Rdv, l'Admin n'a PAS cette permission
+    /// (résolution #145 : décision de coaching, pas d'administration) — jamais la même chose que
+    /// <see cref="Trainings.TrainingService.IsCoachOrAdminAsync"/> (gerer_rdv) depuis la migration RBAC.
+    /// </summary>
+    public Task<bool> CanManageSelectionAsync(Guid teamId, Guid userId) =>
+        _permissionChecker.HasPermissionAsync(userId, "gerer_selection_match", teamId);
 
     public async Task<IReadOnlyList<MatchCardViewModel>> LoadUpcomingAsync(
         Guid teamId, Guid currentUserId, MatchDisplayHorizon horizon, PastRdvVisibilityPreference pastVisibility)
@@ -51,23 +63,24 @@ public sealed class MatchService
             now));
         var matchIds = matches.Select(m => m.Id).ToList();
 
-        // Ces quatre requêtes sont indépendantes une fois `matches` connu : parties en parallèle
+        // Ces cinq requêtes sont indépendantes une fois `matches` connu : parties en parallèle
         // plutôt qu'awaited en série (elles l'étaient avant, cf. historique).
         var competitionsTask = _client.From<CompetitionRow>().Where(c => c.TeamId == teamId).Get();
         var membershipsTask = _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get();
         // Table entière plutôt qu'un filtre IN (...) : club ~30 personnes, plus simple à lire,
         // et déjà lisible par tout authentifié (policy user_select_authenticated).
         var usersTask = _client.From<UserRow>().Get();
+        var playerRoleTask = _client.From<RoleRow>().Where(r => r.Name == "player").Single();
         // Une seule requête batchée par IDs de Match plutôt qu'une par Match (ex-N+1).
         var responsesTask = LoadResponsesAsync(matchIds);
-        await Task.WhenAll(competitionsTask, membershipsTask, usersTask, responsesTask);
+        await Task.WhenAll(competitionsTask, membershipsTask, usersTask, playerRoleTask, responsesTask);
 
         var competitionLabelById = competitionsTask.Result.Models.ToDictionary(c => c.Id, c => c.Label);
 
         // Roster présent/absent/sans réponse : Joueurs uniquement, même règle que l'Entraînement
         // (Entraîneur/Admin exclus, ils ne s'auto-déclarent jamais — voir NotAPlayerException).
         var activePlayerUserIds = membershipsTask.Result.Models
-            .Where(m => m.Role == "player" && m.EndDate is null)
+            .Where(m => m.RoleId == playerRoleTask.Result!.Id && m.EndDate is null)
             .Select(m => m.UserId)
             .Distinct()
             .ToList();
@@ -321,11 +334,12 @@ public sealed class MatchService
     {
         var membershipsTask = _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get();
         var usersTask = _client.From<UserRow>().Get();
+        var playerRoleTask = _client.From<RoleRow>().Where(r => r.Name == "player").Single();
         var responsesTask = _client.From<ResponseRow>().Where(r => r.MatchId == matchId).Get();
-        await Task.WhenAll(membershipsTask, usersTask, responsesTask);
+        await Task.WhenAll(membershipsTask, usersTask, playerRoleTask, responsesTask);
 
         var activePlayerUserIds = membershipsTask.Result.Models
-            .Where(m => m.Role == "player" && m.EndDate is null)
+            .Where(m => m.RoleId == playerRoleTask.Result!.Id && m.EndDate is null)
             .Select(m => m.UserId)
             .ToHashSet();
         var displayNameByUserId = usersTask.Result.Models.ToDictionary(u => u.Id, u => u.DisplayName);
@@ -433,14 +447,11 @@ public sealed class MatchService
         _upcomingCache = null;
     }
 
-    // Duplique volontairement TrainingService.IsActivePlayerAsync (même requête, même règle) :
+    // Duplique volontairement TrainingService.IsActivePlayerAsync (même permission, même règle) :
     // les deux écrans n'ont pas d'autre dépendance commune, et l'AppShell calcule déjà IsPlayer
     // une fois pour l'affichage — cette méthode ne sert qu'à revalider côté service avant écriture.
-    private async Task<bool> IsActivePlayerAsync(Guid teamId, Guid userId)
-    {
-        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == userId && m.TeamId == teamId).Get();
-        return memberships.Models.Any(m => m.Role == "player" && m.EndDate is null);
-    }
+    private Task<bool> IsActivePlayerAsync(Guid teamId, Guid userId) =>
+        _permissionChecker.HasPermissionAsync(userId, "renseigner_presence", teamId);
 
     /// <summary>
     /// Le cache de <see cref="LoadUpcomingAsync"/> couvre-t-il la même Équipe/Utilisateur/Horizon/

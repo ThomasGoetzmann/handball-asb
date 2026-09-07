@@ -19,9 +19,6 @@ public class UserRow : BaseModel
     [Column("display_name")]
     public string DisplayName { get; set; } = string.Empty;
 
-    [Column("is_admin")]
-    public bool IsAdmin { get; set; }
-
     // Blocage (CONTEXT.md) : posé/retiré uniquement par un Admin, via l'Edge Function set-user-blocked.
     [Column("blocked")]
     public bool Blocked { get; set; }

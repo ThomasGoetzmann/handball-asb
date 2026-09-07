@@ -2,8 +2,8 @@
 // d'une Saison passée (CONTEXT.md § Anonymisation, issue #117). Câblage Supabase réel — logique
 // testée dans handler.ts.
 //
-// Autorisation : vérifiée en relisant `user` avec un client scopé au JWT de l'appelant, donc
-// soumis à `user_select_authenticated` — la lecture réussie fait foi, pas de logique dupliquée ici.
+// Autorisation : has_permission('anonymiser_saison') via RPC (issue #155/RBAC), même fonction
+// SECURITY DEFINER que toutes les policies RLS du projet.
 //
 // anonymize_season_responses (service_role) : seule voie pour sortir des contraintes RLS
 // normales de `response` (qui n'autorisent jamais un client à mettre son propre user_id à NULL) —
@@ -28,8 +28,11 @@ const deps: SeasonAnonymizationDeps = {
       return undefined;
     }
 
-    const { data: user } = await scopedClient.from("user").select("is_admin").eq("id", callerId).maybeSingle();
-    return user?.is_admin ? callerId : undefined;
+    const { data: authorized } = await scopedClient.rpc("has_permission", {
+      p_user_id: callerId,
+      p_permission_name: "anonymiser_saison",
+    });
+    return authorized === true ? callerId : undefined;
   },
 
   async anonymizeSeason(seasonStartDate, performedBy) {

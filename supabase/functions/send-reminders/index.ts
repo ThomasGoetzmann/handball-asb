@@ -34,9 +34,9 @@ async function findSubscriptionsForPendingPlayers(
 ): Promise<PushSubscriptionRecord[]> {
   const { data: memberships, error: membershipError } = await adminClient
     .from("membership")
-    .select("user_id")
+    .select("user_id, role_id!inner(name)")
     .eq("team_id", teamId)
-    .eq("role", "player")
+    .eq("role_id.name", "player")
     .is("end_date", null);
   if (membershipError) {
     throw new Error(membershipError.message);

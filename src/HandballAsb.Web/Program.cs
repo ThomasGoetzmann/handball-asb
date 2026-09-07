@@ -47,6 +47,7 @@ builder.Services.AddScoped<AppVersionService>();
 builder.Services.AddScoped<AppFeaturesService>();
 builder.Services.AddScoped<BrowserInterop>();
 builder.Services.AddScoped<AuthSession>();
+builder.Services.AddScoped<PermissionChecker>();
 builder.Services.AddScoped<LoginLinkClient>();
 builder.Services.AddScoped<TrainingService>();
 builder.Services.AddScoped<MatchService>();

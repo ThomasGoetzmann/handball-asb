@@ -9,11 +9,19 @@ namespace HandballAsb.Web.Tests.Profile;
 /// </summary>
 public class ProfileServiceBuildMembershipRowsTests
 {
-    private static MembershipRow Membership(Guid teamId, string role, DateTime? endDate = null) => new()
+    private static readonly Guid PlayerRoleId = Guid.NewGuid();
+    private static readonly Guid CoachRoleId = Guid.NewGuid();
+    private static readonly Dictionary<Guid, string> RoleNameById = new()
+    {
+        [PlayerRoleId] = "player",
+        [CoachRoleId] = "coach",
+    };
+
+    private static MembershipRow Membership(Guid teamId, Guid roleId, DateTime? endDate = null) => new()
     {
         Id = Guid.NewGuid(),
         TeamId = teamId,
-        Role = role,
+        RoleId = roleId,
         EndDate = endDate,
     };
 
@@ -25,7 +33,7 @@ public class ProfileServiceBuildMembershipRowsTests
         var teamNameById = new Dictionary<Guid, string> { [teamId] = "SM" };
 
         // Act
-        var rows = ProfileService.BuildMembershipRows([Membership(teamId, "player")], teamNameById);
+        var rows = ProfileService.BuildMembershipRows([Membership(teamId, PlayerRoleId)], teamNameById, RoleNameById);
 
         // Assert
         var row = Assert.Single(rows);
@@ -41,7 +49,7 @@ public class ProfileServiceBuildMembershipRowsTests
 
         // Act
         var rows = ProfileService.BuildMembershipRows(
-            [Membership(teamId, "player"), Membership(teamId, "coach")], teamNameById);
+            [Membership(teamId, PlayerRoleId), Membership(teamId, CoachRoleId)], teamNameById, RoleNameById);
 
         // Assert
         var row = Assert.Single(rows);
@@ -57,7 +65,7 @@ public class ProfileServiceBuildMembershipRowsTests
 
         // Act
         var rows = ProfileService.BuildMembershipRows(
-            [Membership(teamId, "player", DateTime.UtcNow.AddDays(-1))], teamNameById);
+            [Membership(teamId, PlayerRoleId, DateTime.UtcNow.AddDays(-1))], teamNameById, RoleNameById);
 
         // Assert
         Assert.Empty(rows);

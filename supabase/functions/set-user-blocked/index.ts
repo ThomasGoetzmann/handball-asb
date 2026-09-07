@@ -1,8 +1,8 @@
 // Edge Function "set-user-blocked" : pose/retire le Blocage d'un Utilisateur (CONTEXT.md, issue #75).
 // Câblage Supabase réel — logique testée dans handler.ts.
 //
-// Autorisation : vérifiée en relisant `user` avec un client scopé au JWT de l'appelant, donc
-// soumis à `user_select_authenticated` — la lecture réussie fait foi, pas de logique dupliquée ici.
+// Autorisation : has_permission('gerer_utilisateurs') via RPC (issue #155/RBAC), même fonction
+// SECURITY DEFINER que toutes les policies RLS du projet.
 //
 // ban_duration '876000h' (~100 ans) : pas de valeur "infini" native côté GoTrue pour bannir un
 // compte — cette durée sert de convention "indéfiniment", jusqu'à déblocage explicite.
@@ -29,8 +29,11 @@ const deps: SetUserBlockedDeps = {
       return false;
     }
 
-    const { data: user } = await scopedClient.from("user").select("is_admin").eq("id", callerId).maybeSingle();
-    return user?.is_admin === true;
+    const { data: authorized } = await scopedClient.rpc("has_permission", {
+      p_user_id: callerId,
+      p_permission_name: "gerer_utilisateurs",
+    });
+    return authorized === true;
   },
 
   async setUserBlocked(userId, blocked) {

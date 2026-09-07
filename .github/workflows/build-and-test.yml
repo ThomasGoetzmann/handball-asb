@@ -1,9 +1,9 @@
 name: Build & Test
 
-# Tourne sur toute PR vers main : build + tests unitaires uniquement (pas les
-# tests Playwright, qui nécessitent un backend Supabase et un navigateur — pas
-# encore câblés en CI). Le déploiement (previews de PR, prod sur merge) reste
-# entièrement porté par le workflow Azure Static Web Apps CI/CD.
+# Tourne sur toute PR vers main : build + tests unitaires .NET, tests pgTAP (RLS/RBAC) et tests
+# Deno (Edge Functions) — pas les tests Playwright, qui nécessitent un navigateur, pas encore
+# câblés en CI. Le déploiement (previews de PR, prod sur merge) reste entièrement porté par le
+# workflow Azure Static Web Apps CI/CD.
 on:
   pull_request:
     branches:
@@ -25,3 +25,27 @@ jobs:
 
       - name: Tests unitaires — HandballAsb.Scraper
         run: dotnet test tests/HandballAsb.Scraper.Tests/HandballAsb.Scraper.Tests.csproj --configuration Release
+
+  database_and_functions_tests:
+    runs-on: ubuntu-latest
+    name: Database (pgTAP) and Edge Functions tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      # supabase db reset (implicite au premier `test db`) applique toutes les migrations, y
+      # compris la suite RBAC (supabase/tests/rbac_*.sql, has_permission_test.sql) — non-régression
+      # RLS issue #155.
+      - name: Tests pgTAP — schéma + RLS
+        run: supabase test db
+
+      - name: Tests Deno — Edge Functions
+        working-directory: supabase/functions
+        run: deno test

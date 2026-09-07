@@ -10,15 +10,22 @@ namespace HandballAsb.Web.Tests.Members;
 public class MembersServiceBuildAttendanceStatsRowsTests
 {
     private static readonly DateTime Now = new(2026, 9, 5, 18, 0, 0, DateTimeKind.Utc);
+    private static readonly Guid PlayerRoleId = Guid.NewGuid();
+    private static readonly Guid CoachRoleId = Guid.NewGuid();
+    private static readonly RoleRow[] Roles =
+    [
+        new() { Id = PlayerRoleId, Name = "player", ScopeType = "equipe" },
+        new() { Id = CoachRoleId, Name = "coach", ScopeType = "equipe" },
+    ];
 
     private static UserRow User(string displayName) => new() { Id = Guid.NewGuid(), DisplayName = displayName };
 
-    private static MembershipRow Membership(Guid userId, Guid teamId, string role, DateTime? endDate = null) => new()
+    private static MembershipRow Membership(Guid userId, Guid teamId, Guid roleId, DateTime? endDate = null) => new()
     {
         Id = Guid.NewGuid(),
         UserId = userId,
         TeamId = teamId,
-        Role = role,
+        RoleId = roleId,
         EndDate = endDate,
     };
 
@@ -73,7 +80,7 @@ public class MembersServiceBuildAttendanceStatsRowsTests
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
             [joueur],
-            [Membership(joueur.Id, teamId, "player")],
+            [Membership(joueur.Id, teamId, PlayerRoleId)], Roles,
             teamId,
             [training],
             [],
@@ -96,7 +103,7 @@ public class MembersServiceBuildAttendanceStatsRowsTests
 
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
-            [joueur], [Membership(joueur.Id, teamId, "player")], teamId, [training], [], [], [], Now);
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [training], [], [], [], Now);
 
         // Assert
         var row = Assert.Single(rows);
@@ -113,7 +120,7 @@ public class MembersServiceBuildAttendanceStatsRowsTests
 
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
-            [joueur], [Membership(joueur.Id, teamId, "player")], teamId, [annule], [], [], [], Now);
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [annule], [], [], [], Now);
 
         // Assert
         var row = Assert.Single(rows);
@@ -130,7 +137,7 @@ public class MembersServiceBuildAttendanceStatsRowsTests
 
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
-            [joueur], [Membership(joueur.Id, teamId, "player")], teamId,
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId,
             [trainingSaisonPrecedente], [], [], [], Now);
 
         // Assert
@@ -148,7 +155,7 @@ public class MembersServiceBuildAttendanceStatsRowsTests
 
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
-            [joueur], [Membership(joueur.Id, teamId, "player")], teamId, [trainingAVenir], [], [], [], Now);
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [trainingAVenir], [], [], [], Now);
 
         // Assert
         var row = Assert.Single(rows);
@@ -166,7 +173,7 @@ public class MembersServiceBuildAttendanceStatsRowsTests
 
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
-            [joueur], [Membership(joueur.Id, teamId, "player")], teamId,
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId,
             [trainingAutreEquipe], [], [], [], Now);
 
         // Assert
@@ -184,7 +191,7 @@ public class MembersServiceBuildAttendanceStatsRowsTests
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
             [ancienJoueur],
-            [Membership(ancienJoueur.Id, teamId, "player", DateTime.UtcNow.AddDays(-1))],
+            [Membership(ancienJoueur.Id, teamId, PlayerRoleId, DateTime.UtcNow.AddDays(-1))], Roles,
             teamId, [], [], [], [], Now);
 
         // Assert
@@ -200,7 +207,7 @@ public class MembersServiceBuildAttendanceStatsRowsTests
 
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
-            [entraineur], [Membership(entraineur.Id, teamId, "coach")], teamId, [], [], [], [], Now);
+            [entraineur], [Membership(entraineur.Id, teamId, CoachRoleId)], Roles, teamId, [], [], [], [], Now);
 
         // Assert
         Assert.Empty(rows);
@@ -219,7 +226,7 @@ public class MembersServiceBuildAttendanceStatsRowsTests
 
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
-            [joueur], [Membership(joueur.Id, teamId, "player")], teamId, [], [match1, match2],
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [], [match1, match2],
             [response1, response2], [Selection(response1.Id), Selection(response2.Id)], Now);
 
         // Assert
@@ -238,7 +245,7 @@ public class MembersServiceBuildAttendanceStatsRowsTests
 
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
-            [joueur], [Membership(joueur.Id, teamId, "player")], teamId, [], [matchSaisonPrecedente],
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [], [matchSaisonPrecedente],
             [response], [Selection(response.Id)], Now);
 
         // Assert
@@ -257,7 +264,7 @@ public class MembersServiceBuildAttendanceStatsRowsTests
 
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
-            [joueur], [Membership(joueur.Id, teamId, "player")], teamId,
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId,
             [training], [], [Response(training.Id, joueur.Id, "absent")], [], Now);
 
         // Assert
@@ -275,7 +282,7 @@ public class MembersServiceBuildAttendanceStatsRowsTests
 
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
-            [joueur], [Membership(joueur.Id, teamId, "player")], teamId, [training], [], [], [], Now);
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [training], [], [], [], Now);
 
         // Assert
         var row = Assert.Single(rows);
@@ -293,7 +300,7 @@ public class MembersServiceBuildAttendanceStatsRowsTests
 
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
-            [joueur], [Membership(joueur.Id, teamId, "player")], teamId, [training], [match],
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [training], [match],
             [Response(training.Id, joueur.Id, "present"), MatchResponse(match.Id, joueur.Id, "absent")], [], Now);
 
         // Assert
@@ -311,7 +318,7 @@ public class MembersServiceBuildAttendanceStatsRowsTests
 
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
-            [joueur], [Membership(joueur.Id, teamId, "player")], teamId, [], [matchAnnule], [], [], Now);
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [], [matchAnnule], [], [], Now);
 
         // Assert
         var row = Assert.Single(rows);
@@ -328,7 +335,7 @@ public class MembersServiceBuildAttendanceStatsRowsTests
 
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
-            [joueur], [Membership(joueur.Id, teamId, "player")], teamId, [], [matchAVenir], [], [], Now);
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [], [matchAVenir], [], [], Now);
 
         // Assert
         var row = Assert.Single(rows);

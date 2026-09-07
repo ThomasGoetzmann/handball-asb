@@ -1,8 +1,8 @@
 // Edge Function "trigger-ffhb-scraper" : relance manuelle du scraper FFHB depuis la page
 // Administration (issue #120, décision #99). Câblage Supabase réel — logique testée dans handler.ts.
 //
-// Autorisation : vérifiée en relisant `user` avec un client scopé au JWT de l'appelant, donc
-// soumis à `user_select_authenticated` — la lecture réussie fait foi, pas de logique dupliquée ici.
+// Autorisation : has_permission('declencher_scraper') via RPC (issue #155/RBAC), même fonction
+// SECURITY DEFINER que toutes les policies RLS du projet.
 //
 // GITHUB_SCRAPER_DISPATCH_PAT : PAT fine-grained (Actions: Read and write uniquement, repo
 // handball-asb seul), jamais exposé côté client — voir checklist manuelle de l'issue #120.
@@ -30,8 +30,11 @@ const deps: TriggerScraperDeps = {
       return false;
     }
 
-    const { data: user } = await scopedClient.from("user").select("is_admin").eq("id", callerId).maybeSingle();
-    return user?.is_admin === true;
+    const { data: authorized } = await scopedClient.rpc("has_permission", {
+      p_user_id: callerId,
+      p_permission_name: "declencher_scraper",
+    });
+    return authorized === true;
   },
 
   async dispatchScraperWorkflow() {
