@@ -40,6 +40,11 @@ jobs:
         with:
           deno-version: v2.x
 
+      # `supabase test db` se connecte à une stack locale déjà démarrée — il ne la démarre pas
+      # lui-même (contrairement à un poste de dev où `supabase start` tourne déjà).
+      - name: Démarrage de la stack Supabase locale
+        run: supabase start
+
       # supabase db reset (implicite au premier `test db`) applique toutes les migrations, y
       # compris la suite RBAC (supabase/tests/rbac_*.sql, has_permission_test.sql) — non-régression
       # RLS issue #155.
