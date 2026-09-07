@@ -86,7 +86,10 @@ else
         _userId = authenticated.UserId;
         _horizon = MatchHorizonPreferenceStore.Load();
         _pastVisibility = PastRdvVisibilityPreferenceStore.Load();
-        _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
+        // Multi-Équipe pas encore géré ici (écran Match, sélecteur de Compétition dédié à venir sur
+        // #160, "Blocked by #159") : reprend la 1ère Équipe visible (ordre alphabétique) —
+        // comportement inchangé pour un Utilisateur mono-Équipe, seul cas garanti par ce ticket.
+        _teamId = (await TrainingService.LoadTeamOptionsAsync(authenticated.UserId)).FirstOrDefault()?.TeamId;
         if (_teamId is { } teamId)
         {
             _isPlayer = await TrainingService.IsActivePlayerAsync(teamId, authenticated.UserId);

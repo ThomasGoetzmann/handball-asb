@@ -29,12 +29,34 @@ else
             <p class="error">@_actionError</p>
         }
 
-        @* Bouton en haut de liste (Entraîneur/Admin, issue #27) — remplace l'entrée du menu ⚙,
-           retour utilisateur : plus visible et à portée directe sur l'écran concerné. *@
-        @if (_isCoachOrAdmin)
+        @* Chips de filtre Équipe (issue #159, Variante B retenue sur #147) — visibles UNIQUEMENT
+           pour un Utilisateur concerné par plusieurs Équipes (plusieurs Adhésions actives, ou
+           Admin/Responsable qui voit systématiquement toutes les Équipes) : aucun changement
+           visuel pour un Utilisateur mono-Équipe (non-régression #159). Bouton "+ Créer un
+           Entraînement" sous le filtre, aligné à gauche (retour Thomas). *@
+        var showTeamSelector = _teamOptions.Count > 1;
+        var createTargetTeamId = TrainingService.ResolveCreateTargetTeamId(_teamOptions, _selectedTeamId);
+        @if (showTeamSelector || createTargetTeamId is not null)
         {
-            <div class="list-actions">
-                <button type="button" @onclick="OpenCreate">+ Créer un Entraînement</button>
+            <div class="list-actions list-actions--stacked">
+                @if (showTeamSelector)
+                {
+                    <div class="team-selector">
+                        <button type="button" class="@(_selectedTeamId is null ? "active" : "")" @onclick="() => SelectTeamAsync(null)">
+                            Tous
+                        </button>
+                        @foreach (var team in _teamOptions)
+                        {
+                            <button type="button" class="@(_selectedTeamId == team.TeamId ? "active" : "")" @onclick="() => SelectTeamAsync(team.TeamId)">
+                                @team.TeamName
+                            </button>
+                        }
+                    </div>
+                }
+                @if (createTargetTeamId is not null)
+                {
+                    <button type="button" @onclick="OpenCreate">+ Créer un Entraînement</button>
+                }
             </div>
         }
 
@@ -47,7 +69,10 @@ else
             <div class="card-list">
                 @foreach (var occurrence in _occurrences)
                 {
-                    <TrainingCard @key="occurrence.StartsAt" Occurrence="occurrence" IsCoachOrAdmin="_isCoachOrAdmin" IsPlayer="_isPlayer"
+                    var team = FindTeamOption(occurrence.TeamId);
+                    <TrainingCard @key="(occurrence.TeamId, occurrence.StartsAt)" Occurrence="occurrence"
+                                  TeamName="@(showTeamSelector ? team?.TeamName : null)"
+                                  IsCoachOrAdmin="team?.IsCoachOrAdmin ?? false" IsPlayer="team?.IsPlayer ?? false"
                                   OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync"
                                   OnQuickCancel="QuickCancelAsync" OnRestore="RestoreAsync" OnEdit="OpenEdit" OnDelete="DeleteAsync" />
                 }
@@ -55,7 +80,7 @@ else
         }
     }
 
-    @if (_showEditor && _teamId is { } editorTeamId)
+    @if (_showEditor && EditorTeamId is { } editorTeamId)
     {
         <TrainingManualEditor TeamId="editorTeamId" EditingOccurrence="_editingOccurrence" OnClose="CloseEditor" OnSaved="SaveEditorAsync" />
     }
@@ -66,30 +91,38 @@ else
     private string? _error;
     private string? _actionError;
     private IReadOnlyList<TrainingCardViewModel> _occurrences = Array.Empty<TrainingCardViewModel>();
-    private Guid? _teamId;
+    private IReadOnlyList<TrainingTeamOption> _teamOptions = Array.Empty<TrainingTeamOption>();
+    // null = "Tous" (défaut) — jamais résolu en une Équipe unique implicite (issue #159/#146).
+    private Guid? _selectedTeamId;
     private Guid? _userId;
-    private bool _isCoachOrAdmin;
-    private bool _isPlayer;
     private PastRdvVisibilityPreference _pastVisibility;
     private bool _showEditor;
     private TrainingCardViewModel? _editingOccurrence;
+
+    // Équipe cible de l'éditeur : celle de l'occurrence en modification, ou l'Équipe de création
+    // résolue par TrainingService.ResolveCreateTargetTeamId (jamais de repli implicite).
+    private Guid? EditorTeamId => _editingOccurrence?.TeamId
+        ?? TrainingService.ResolveCreateTargetTeamId(_teamOptions, _selectedTeamId);
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
         _userId = authenticated.UserId;
         _pastVisibility = PastRdvVisibilityPreferenceStore.Load();
-        _teamId = await TrainingService.ResolveCurrentTeamIdAsync(authenticated.UserId);
-        if (_teamId is { } teamId)
-        {
-            _isCoachOrAdmin = await TrainingService.IsCoachOrAdminAsync(teamId, authenticated.UserId);
-            _isPlayer = await TrainingService.IsActivePlayerAsync(teamId, authenticated.UserId);
-            await ReloadAsync();
-        }
+        _teamOptions = await TrainingService.LoadTeamOptionsAsync(authenticated.UserId);
+        await ReloadAsync();
+    }
+
+    private TrainingTeamOption? FindTeamOption(Guid teamId) => _teamOptions.FirstOrDefault(t => t.TeamId == teamId);
+
+    private async Task SelectTeamAsync(Guid? teamId)
+    {
+        _selectedTeamId = teamId;
+        await ReloadAsync();
     }
 
     private async Task ReloadAsync()
     {
-        if (_teamId is not { } teamId || _userId is not { } userId)
+        if (_userId is not { } userId)
         {
             return;
         }
@@ -98,7 +131,19 @@ else
         _error = null;
         try
         {
-            _occurrences = await TrainingService.LoadUpcomingAsync(teamId, userId, _pastVisibility);
+            // "Tous" charge chaque Équipe visible et fusionne (issue #159) — jamais de repli sur
+            // une seule Équipe implicite dès qu'il y en a plusieurs.
+            var teamsToLoad = _selectedTeamId is { } selectedId
+                ? _teamOptions.Where(t => t.TeamId == selectedId).ToList()
+                : _teamOptions;
+
+            var cards = new List<TrainingCardViewModel>();
+            foreach (var team in teamsToLoad)
+            {
+                cards.AddRange(await TrainingService.LoadUpcomingAsync(team.TeamId, userId, _pastVisibility));
+            }
+
+            _occurrences = cards.OrderBy(c => c.StartsAt).ToList();
         }
         catch (Exception)
         {
@@ -112,7 +157,7 @@ else
 
     private async Task RespondAsync((TrainingCardViewModel Occurrence, string Value) payload)
     {
-        if (_teamId is not { } teamId || _userId is not { } userId)
+        if (_userId is not { } userId)
         {
             return;
         }
@@ -120,7 +165,7 @@ else
         _actionError = null;
         try
         {
-            await TrainingService.RespondAsync(teamId, payload.Occurrence, userId, payload.Value);
+            await TrainingService.RespondAsync(payload.Occurrence.TeamId, payload.Occurrence, userId, payload.Value);
             await ReloadAsync();
         }
         catch (NotAPlayerException ex)
@@ -165,7 +210,7 @@ else
 
     private async Task QuickCancelAsync(TrainingCardViewModel occurrence)
     {
-        if (_teamId is not { } teamId || _userId is not { } userId)
+        if (_userId is not { } userId)
         {
             return;
         }
@@ -174,7 +219,7 @@ else
         try
         {
             var dateParis = TimeZoneInfo.ConvertTimeFromUtc(occurrence.StartsAt, TrainingService.ParisTimeZone).Date;
-            await TrainingService.CreateCancellationAsync(teamId, dateParis, dateParis, null, userId);
+            await TrainingService.CreateCancellationAsync(occurrence.TeamId, dateParis, dateParis, null, userId);
             await ReloadAsync();
         }
         catch (Exception)
