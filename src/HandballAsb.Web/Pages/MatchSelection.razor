@@ -4,9 +4,7 @@
 @using HandballAsb.Web.Auth
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Models
-@using HandballAsb.Web.Trainings
 @inject MatchService MatchService
-@inject TrainingService TrainingService
 @inject MatchSelectionClipboard MatchSelectionClipboard
 
 @if (Authenticated is null || _loading)
@@ -99,7 +97,7 @@ else if (_match is not null)
             return;
         }
 
-        if (!await TrainingService.IsCoachOrAdminAsync(match.TeamId, authenticated.UserId))
+        if (!await MatchService.CanManageSelectionAsync(match.TeamId, authenticated.UserId))
         {
             NavigationManager.NavigateTo("/matchs", replace: true);
             return;

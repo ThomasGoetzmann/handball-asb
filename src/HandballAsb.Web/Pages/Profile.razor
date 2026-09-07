@@ -100,7 +100,7 @@ else
         await Task.WhenAll(userTask, membershipsTask);
 
         _displayName = userTask.Result.DisplayName;
-        _isAdmin = userTask.Result.IsAdmin;
+        _isAdmin = authenticated.IsAdmin;
         _memberships = membershipsTask.Result;
     }
 

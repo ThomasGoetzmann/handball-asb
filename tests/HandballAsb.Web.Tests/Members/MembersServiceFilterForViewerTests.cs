@@ -18,7 +18,7 @@ public class MembersServiceFilterForViewerTests
         var members = new[] { Row("Jojo"), Row("Recrue fantôme", blocked: true) };
 
         // Act
-        var visible = MembersService.FilterForViewer(members, viewerIsAdmin: false);
+        var visible = MembersService.FilterForViewer(members, canManageUsers: false);
 
         // Assert
         Assert.Equal(["Jojo"], visible.Select(m => m.DisplayName));
@@ -31,7 +31,7 @@ public class MembersServiceFilterForViewerTests
         var members = new[] { Row("Jojo"), Row("Recrue fantôme", blocked: true) };
 
         // Act
-        var visible = MembersService.FilterForViewer(members, viewerIsAdmin: true);
+        var visible = MembersService.FilterForViewer(members, canManageUsers: true);
 
         // Assert
         Assert.Equal(["Jojo", "Recrue fantôme"], visible.Select(m => m.DisplayName));

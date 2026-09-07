@@ -1,9 +1,11 @@
 // Edge Function "create-user" : création directe d'un Utilisateur (CONTEXT.md, issue #75),
 // en remplacement du flux Invitation (#25/#51). Câblage Supabase réel — logique testée dans handler.ts.
 //
-// Autorisation : vérifiée en relisant `user`/`membership` avec un client scopé au JWT de
-// l'appelant, donc soumis aux policies RLS existantes (`user_select_authenticated`,
-// `membership_select_member`) — la lecture réussie fait foi, pas de logique de rôle dupliquée ici.
+// Autorisation : has_permission('creer_joueur') via RPC, avec un client scopé au JWT de l'appelant
+// (issue #155/RBAC) — team_id omis (existentiel sur n'importe quelle Équipe de l'appelant, cohérent
+// avec le comportement historique "Entraîneur actif sur n'importe quelle Équipe, ou Admin"). Seule
+// source de vérité : la même fonction SECURITY DEFINER que toutes les policies RLS du projet,
+// jamais de logique de rôle dupliquée ici.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { createHandler, type CreateUserDeps } from "./handler.ts";
@@ -24,19 +26,11 @@ const deps: CreateUserDeps = {
       return false;
     }
 
-    const { data: user } = await scopedClient.from("user").select("is_admin").eq("id", callerId).maybeSingle();
-    if (user?.is_admin) {
-      return true;
-    }
-
-    const { data: memberships } = await scopedClient
-      .from("membership")
-      .select("id")
-      .eq("user_id", callerId)
-      .eq("role", "coach")
-      .is("end_date", null)
-      .limit(1);
-    return (memberships?.length ?? 0) > 0;
+    const { data: authorized } = await scopedClient.rpc("has_permission", {
+      p_user_id: callerId,
+      p_permission_name: "creer_joueur",
+    });
+    return authorized === true;
   },
 
   async createUser(email, displayName) {

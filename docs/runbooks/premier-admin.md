@@ -6,9 +6,9 @@ l'exige. Ce runbook couvre le cas où **aucun Admin n'existe encore** : il faut 
 compte à la main.
 
 Cette même procédure sert aussi de **filet de secours** en cas de perte d'accès Admin, et reste la
-**seule façon d'accorder `is_admin = true`** à qui que ce soit — même après le lancement. Le flux
-d'Invitation ne porte et ne portera jamais `is_admin` (seulement Équipe + Rôle) : c'est une décision
-volontairement manuelle, jamais exposée dans l'app.
+**seule façon d'accorder le Rôle Admin** (table `user_role`, issue #155/RBAC — remplace l'ex-colonne
+`user.is_admin`) à qui que ce soit — même après le lancement. Aucun écran de l'app ne permet
+d'assigner ce Rôle : c'est une décision volontairement manuelle.
 
 Prérequis : accès au dashboard Supabase du projet (rôle Owner/Admin sur le projet), et la clé
 `service_role` (*Project Settings → API*).
@@ -23,13 +23,16 @@ Prérequis : accès au dashboard Supabase du projet (rôle Owner/Admin sur le pr
 4. Ne pas définir de mot de passe (laisser vide) — l'app n'utilise jamais de mot de passe.
 5. Valider, puis noter l'`id` (UUID) généré (colonne `UID` dans la liste des utilisateurs).
 
-## Étape 2 — Créer la ligne `public.user`
+## Étape 2 — Créer la ligne `public.user` et le Rôle Admin
 
 Dans le **SQL Editor** du dashboard Supabase (`user` est un mot réservé Postgres, d'où les guillemets doubles) :
 
 ```sql
-insert into public."user" (id, display_name, is_admin)
-values ('<uuid-étape-1>', '<prénom ou surnom choisi>', true);
+insert into public."user" (id, display_name)
+values ('<uuid-étape-1>', '<prénom ou surnom choisi>');
+
+insert into public.user_role (user_id, role_id)
+select '<uuid-étape-1>', id from public.role where name = 'admin';
 ```
 
 `display_name` est soumis à une contrainte d'unicité (voir la résolution de
@@ -66,8 +69,9 @@ connexion. Le lien expire selon le réglage "Email OTP expiration" du projet Sup
 Même procédure, en sautant les étapes déjà faites :
 
 - Si le compte Auth existe déjà (Étape 1 déjà faite) : passer directement à l'Étape 2 ou 3.
-- Si la ligne `public.user` existe déjà mais sans `is_admin` : remplacer l'Étape 2 par :
+- Si la ligne `public.user` existe déjà mais sans le Rôle Admin : remplacer l'Étape 2 par :
 
   ```sql
-  update public."user" set is_admin = true where id = '<uuid>';
+  insert into public.user_role (user_id, role_id)
+  select '<uuid>', id from public.role where name = 'admin';
   ```

@@ -132,9 +132,9 @@ Deno.serve(async (req: Request) => {
             (
               await adminClient
                 .from("membership")
-                .select("team_id")
+                .select("team_id, role_id!inner(name)")
                 .eq("user_id", userId)
-                .eq("role", "player")
+                .eq("role_id.name", "player")
                 .is("end_date", null)
             ).data?.map((m) => m.team_id) ?? [],
           )
@@ -162,9 +162,9 @@ Deno.serve(async (req: Request) => {
             (
               await adminClient
                 .from("membership")
-                .select("team_id")
+                .select("team_id, role_id!inner(name)")
                 .eq("user_id", userId)
-                .eq("role", "player")
+                .eq("role_id.name", "player")
                 .is("end_date", null)
             ).data?.map((m) => m.team_id) ?? [],
           )

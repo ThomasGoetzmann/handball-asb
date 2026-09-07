@@ -1,9 +1,11 @@
 @page "/statistiques"
 @layout AppLayout
 @inherits AuthenticatedPageBase
+@using HandballAsb.Web.Auth
 @using HandballAsb.Web.Members
 @using HandballAsb.Web.Models
 @inject MembersService MembersService
+@inject PermissionChecker PermissionChecker
 
 @if (Authenticated is null)
 {
@@ -93,15 +95,18 @@ else
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
         var allTeams = await MembersService.LoadTeamsAsync();
-        var allMembers = await MembersService.LoadMemberRowsAsync(allTeams);
-        var viewer = allMembers.FirstOrDefault(m => m.UserId == authenticated.UserId);
-        var isAdmin = viewer?.IsAdmin ?? false;
 
-        // Une section par Équipe, réservée à son Entraîneur ou à l'Admin (résolution #95) : jamais
-        // à un Joueur simple, même pour lui-même.
-        _teams = allTeams
-            .Where(team => isAdmin || viewer?.TeamRoles.Any(tr => tr.TeamId == team.Id && tr.IsCoach) == true)
-            .ToList();
+        // Une section par Équipe, réservée à qui détient voir_statistiques sur cette Équipe
+        // (résolution #95/#145) : jamais à un Joueur simple, même pour lui-même.
+        var teams = new List<TeamRow>();
+        foreach (var team in allTeams)
+        {
+            if (await PermissionChecker.HasPermissionAsync(authenticated.UserId, "voir_statistiques", team.Id))
+            {
+                teams.Add(team);
+            }
+        }
+        _teams = teams;
 
         _statsByTeamId = new Dictionary<Guid, IReadOnlyList<AttendanceStatsRow>>();
         foreach (var team in _teams)

@@ -120,8 +120,25 @@ public sealed class AuthSession : IDisposable
         // Créé directement par un Entraîneur/Admin (issue #75) : la ligne `public.user` existe
         // déjà, aucun claim/insert à faire ici (contrairement à l'ancien flux Invitation).
         var user = await _client.From<UserRow>().Where(u => u.Id == id).Single();
+        var isAdmin = await IsAdminAsync(id);
 
-        return new AuthSessionState.Authenticated(id, email, user?.DisplayName, user?.IsAdmin ?? false);
+        return new AuthSessionState.Authenticated(id, email, user?.DisplayName, isAdmin);
+    }
+
+    /// <summary>
+    /// Rôle Admin (table `user_role`, issue #155/RBAC — remplace l'ex-colonne `user.is_admin`) :
+    /// vérifié directement (pas via has_permission, qui teste une Permission précise, pas un Rôle).
+    /// </summary>
+    private async Task<bool> IsAdminAsync(Guid userId)
+    {
+        var adminRole = await _client.From<RoleRow>().Where(r => r.Name == "admin").Single();
+        if (adminRole is null)
+        {
+            return false;
+        }
+
+        var userRoles = await _client.From<UserRoleRow>().Where(ur => ur.UserId == userId && ur.RoleId == adminRole.Id).Get();
+        return userRoles.Models.Count > 0;
     }
 
     public void Dispose()

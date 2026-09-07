@@ -18,8 +18,8 @@ public class MembershipRow : BaseModel
     [Column("team_id")]
     public Guid TeamId { get; set; }
 
-    [Column("role")]
-    public string Role { get; set; } = string.Empty;
+    [Column("role_id")]
+    public Guid RoleId { get; set; }
 
     // null = Adhésion active (spec §3.1).
     [Column("end_date")]

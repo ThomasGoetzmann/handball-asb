@@ -1,6 +1,6 @@
 # RBAC : rôles et permissions configurables en base
 
-Status: accepted (conception actée — migration pas encore implémentée)
+Status: accepted (migration implémentée, issue #155)
 
 ## Contexte
 
@@ -21,4 +21,4 @@ Détail complet des 10 permissions, de la grille rôle→permission et du plan d
 
 ## Conséquences
 
-La migration (`membership.role_id`, `user_role`, réécriture des policies RLS, suppression de `user.is_admin`) reste à implémenter, avec une exigence stricte de non-régression validée par TDD (chaque Utilisateur doit conserver exactement les mêmes droits effectifs après migration). `CONTEXT.md` sera amendé avec le vocabulaire final (Rôle, Permission, Responsable, etc.) au moment où cette migration sera effectivement livrée — pas avant, pour rester cohérent avec le reste du glossaire qui documente le modèle implémenté, jamais un modèle cible.
+La migration (`membership.role_id`, `user_role`, réécriture des policies RLS, suppression de `user.is_admin`) est livrée par issue #155, avec non-régression validée par une suite TDD (`supabase/tests/rbac_*.sql`, `supabase/tests/has_permission_test.sql`) comparant les décisions d'accès de l'ancien et du nouveau modèle pour chaque persona — à deux exceptions explicitement actées (résolution #145) : l'Admin ne détient plus `gerer_selection_match` ni `renseigner_presence`. `CONTEXT.md` est amendé avec le vocabulaire final (Rôle, Permission, Bénévole, Responsable, Admin) dans ce même changement.

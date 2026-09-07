@@ -1,10 +1,12 @@
 @page "/equipes"
 @layout AppLayout
 @inherits AuthenticatedPageBase
+@using HandballAsb.Web.Auth
 @using HandballAsb.Web.Members
 @using HandballAsb.Web.Models
 @using HandballAsb.Web.Profile
 @inject MembersService MembersService
+@inject PermissionChecker PermissionChecker
 @inject CreateUserClient CreateUserClient
 @inject SetUserBlockedClient SetUserBlockedClient
 
@@ -51,7 +53,7 @@ else
                     {
                         <th colspan="2">@team.Name</th>
                     }
-                    @if (_isAdmin)
+                    @if (_canManageUsers)
                     {
                         <th rowspan="2"></th>
                     }
@@ -69,7 +71,7 @@ else
                 {
                     <tr class="member-row" data-user-id="@member.UserId">
                         <td>
-                            @if (_isAdmin)
+                            @if (_canManageUsers)
                             {
                                 <input type="text" class="display-name-input" value="@member.DisplayName"
                                        @onchange="e => SaveDisplayNameAsync(member.UserId, (string)e.Value!)" />
@@ -102,7 +104,7 @@ else
                                        @onchange="e => ToggleCoachAsync(member.UserId, cell.TeamId, (bool)e.Value!)" />
                             </td>
                         }
-                        @if (_isAdmin)
+                        @if (_canManageUsers)
                         {
                             <td>
                                 <button type="button" class="block-toggle" @onclick="() => ToggleBlockedAsync(member.UserId, !member.Blocked)">
@@ -120,7 +122,9 @@ else
 @code {
     private IReadOnlyList<TeamRow> _teams = [];
     private IReadOnlyList<MemberRow> _members = [];
-    private bool _isAdmin;
+    private bool _canManageUsers;
+    private Guid _playerRoleId;
+    private Guid _coachRoleId;
 
     private string _newEmail = string.Empty;
     private string _newDisplayName = string.Empty;
@@ -132,31 +136,31 @@ else
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
-        var teams = await MembersService.LoadTeamsAsync();
-        var allMembers = await MembersService.LoadMemberRowsAsync(teams);
-        var viewer = allMembers.FirstOrDefault(m => m.UserId == authenticated.UserId);
-        var isCoachOrAdmin = viewer?.IsAdmin == true || viewer?.TeamRoles.Any(tr => tr.IsCoach) == true;
-
-        // Garde provisoire (issue #150) : page réservée à l'Entraîneur/Admin, comme AttendanceStats.razor —
-        // seul le lien de menu était masqué jusqu'ici, ce qui n'empêchait pas l'accès direct par URL. À
-        // remplacer par la permission RBAC dédiée une fois #145 implémenté.
-        if (!isCoachOrAdmin)
+        // gerer_adhesions : même audience que l'ancien "Entraîneur actif ou Admin" (issue #155/RBAC,
+        // remplace la garde provisoire d'issue #150 — l'Entraîneur/Admin est exactement qui détient
+        // gerer_adhesions dans la grille role_permission).
+        if (!await PermissionChecker.HasPermissionAsync(authenticated.UserId, "gerer_adhesions"))
         {
             NavigationManager.NavigateTo("/", replace: true);
             return;
         }
 
-        _teams = teams;
-        _isAdmin = viewer!.IsAdmin;
-        _members = MembersService.FilterForViewer(allMembers, _isAdmin);
+        var roles = await MembersService.LoadRolesAsync();
+        _playerRoleId = roles.Single(r => r.Name == "player").Id;
+        _coachRoleId = roles.Single(r => r.Name == "coach").Id;
+
+        _canManageUsers = await PermissionChecker.HasPermissionAsync(authenticated.UserId, "gerer_utilisateurs");
+        _teams = await MembersService.LoadTeamsAsync();
+        var allMembers = await MembersService.LoadMemberRowsAsync(_teams);
+        _members = MembersService.FilterForViewer(allMembers, _canManageUsers);
     }
 
     private async Task ReloadAsync(Guid currentUserId)
     {
+        _canManageUsers = await PermissionChecker.HasPermissionAsync(currentUserId, "gerer_utilisateurs");
         _teams = await MembersService.LoadTeamsAsync();
         var allMembers = await MembersService.LoadMemberRowsAsync(_teams);
-        _isAdmin = allMembers.FirstOrDefault(m => m.UserId == currentUserId)?.IsAdmin ?? false;
-        _members = MembersService.FilterForViewer(allMembers, _isAdmin);
+        _members = MembersService.FilterForViewer(allMembers, _canManageUsers);
     }
 
     private async Task CreateUserAsync()
@@ -187,18 +191,18 @@ else
         }
     }
 
-    private Task TogglePlayerAsync(Guid userId, Guid teamId, bool isChecked) => ToggleRoleAsync(userId, teamId, "player", isChecked);
+    private Task TogglePlayerAsync(Guid userId, Guid teamId, bool isChecked) => ToggleRoleAsync(userId, teamId, _playerRoleId, isChecked);
 
-    private Task ToggleCoachAsync(Guid userId, Guid teamId, bool isChecked) => ToggleRoleAsync(userId, teamId, "coach", isChecked);
+    private Task ToggleCoachAsync(Guid userId, Guid teamId, bool isChecked) => ToggleRoleAsync(userId, teamId, _coachRoleId, isChecked);
 
-    private async Task ToggleRoleAsync(Guid userId, Guid teamId, string role, bool isChecked)
+    private async Task ToggleRoleAsync(Guid userId, Guid teamId, Guid roleId, bool isChecked)
     {
         if (Authenticated is not { } authenticated)
         {
             return;
         }
 
-        await MembersService.SetRoleAsync(userId, teamId, role, isChecked);
+        await MembersService.SetRoleAsync(userId, teamId, roleId, isChecked);
         await ReloadAsync(authenticated.UserId);
     }
 

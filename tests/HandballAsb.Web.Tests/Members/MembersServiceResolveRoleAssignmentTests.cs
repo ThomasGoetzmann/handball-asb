@@ -9,12 +9,14 @@ namespace HandballAsb.Web.Tests.Members;
 /// </summary>
 public class MembersServiceResolveRoleAssignmentTests
 {
-    private static MembershipRow Membership(Guid userId, Guid teamId, string role, DateTime? endDate = null) => new()
+    private static readonly Guid PlayerRoleId = Guid.NewGuid();
+
+    private static MembershipRow Membership(Guid userId, Guid teamId, Guid roleId, DateTime? endDate = null) => new()
     {
         Id = Guid.NewGuid(),
         UserId = userId,
         TeamId = teamId,
-        Role = role,
+        RoleId = roleId,
         EndDate = endDate,
     };
 
@@ -25,7 +27,7 @@ public class MembersServiceResolveRoleAssignmentTests
         var teamId = Guid.NewGuid();
 
         // Act
-        var decision = MembersService.ResolveRoleAssignment([], teamId, "player", isChecked: true);
+        var decision = MembersService.ResolveRoleAssignment([], teamId, PlayerRoleId, isChecked: true);
 
         // Assert
         Assert.Equal((RoleAssignmentAction.Insert, (Guid?)null), (decision.Action, decision.MembershipId));
@@ -37,10 +39,10 @@ public class MembersServiceResolveRoleAssignmentTests
         // Arrange
         var userId = Guid.NewGuid();
         var teamId = Guid.NewGuid();
-        var existing = Membership(userId, teamId, "player");
+        var existing = Membership(userId, teamId, PlayerRoleId);
 
         // Act
-        var decision = MembersService.ResolveRoleAssignment([existing], teamId, "player", isChecked: true);
+        var decision = MembersService.ResolveRoleAssignment([existing], teamId, PlayerRoleId, isChecked: true);
 
         // Assert
         Assert.Equal(RoleAssignmentAction.NoOp, decision.Action);
@@ -50,13 +52,13 @@ public class MembersServiceResolveRoleAssignmentTests
     public void CocherUnRoleRetireReouvreLAdhesionExistante()
     {
         // Arrange : Adhésion déjà retirée (end_date renseignée) — jamais de nouvelle ligne pour
-        // un même triplet user_id/team_id/role (contrainte unique, spec #75).
+        // un même triplet user_id/team_id/role_id (contrainte unique, spec #75).
         var userId = Guid.NewGuid();
         var teamId = Guid.NewGuid();
-        var existing = Membership(userId, teamId, "player", DateTime.UtcNow.AddDays(-1));
+        var existing = Membership(userId, teamId, PlayerRoleId, DateTime.UtcNow.AddDays(-1));
 
         // Act
-        var decision = MembersService.ResolveRoleAssignment([existing], teamId, "player", isChecked: true);
+        var decision = MembersService.ResolveRoleAssignment([existing], teamId, PlayerRoleId, isChecked: true);
 
         // Assert
         Assert.Equal((RoleAssignmentAction.Reopen, existing.Id), (decision.Action, decision.MembershipId));
@@ -68,10 +70,10 @@ public class MembersServiceResolveRoleAssignmentTests
         // Arrange
         var userId = Guid.NewGuid();
         var teamId = Guid.NewGuid();
-        var existing = Membership(userId, teamId, "player");
+        var existing = Membership(userId, teamId, PlayerRoleId);
 
         // Act
-        var decision = MembersService.ResolveRoleAssignment([existing], teamId, "player", isChecked: false);
+        var decision = MembersService.ResolveRoleAssignment([existing], teamId, PlayerRoleId, isChecked: false);
 
         // Assert
         Assert.Equal((RoleAssignmentAction.Remove, existing.Id), (decision.Action, decision.MembershipId));
@@ -84,7 +86,7 @@ public class MembersServiceResolveRoleAssignmentTests
         var teamId = Guid.NewGuid();
 
         // Act
-        var decision = MembersService.ResolveRoleAssignment([], teamId, "player", isChecked: false);
+        var decision = MembersService.ResolveRoleAssignment([], teamId, PlayerRoleId, isChecked: false);
 
         // Assert
         Assert.Equal(RoleAssignmentAction.NoOp, decision.Action);

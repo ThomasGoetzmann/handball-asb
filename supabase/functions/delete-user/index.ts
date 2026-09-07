@@ -1,9 +1,8 @@
 // Edge Function "delete-user" : supprime définitivement un Utilisateur fixture créé par les tests
 // Playwright — jamais appelée depuis l'UI. Câblage Supabase réel — logique testée dans handler.ts.
 //
-// Autorisation : identique à create-user (Entraîneur actif ou Admin), vérifiée en relisant
-// `user`/`membership` avec un client scopé au JWT de l'appelant, soumis aux policies RLS
-// existantes — la lecture réussie fait foi, pas de logique de rôle dupliquée ici.
+// Autorisation : identique à create-user (Entraîneur actif ou Admin) — has_permission('creer_joueur')
+// via RPC (issue #155/RBAC), même fonction SECURITY DEFINER que toutes les policies RLS du projet.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { createHandler, type DeleteUserDeps } from "./handler.ts";
@@ -24,19 +23,11 @@ const deps: DeleteUserDeps = {
       return false;
     }
 
-    const { data: user } = await scopedClient.from("user").select("is_admin").eq("id", callerId).maybeSingle();
-    if (user?.is_admin) {
-      return true;
-    }
-
-    const { data: memberships } = await scopedClient
-      .from("membership")
-      .select("id")
-      .eq("user_id", callerId)
-      .eq("role", "coach")
-      .is("end_date", null)
-      .limit(1);
-    return (memberships?.length ?? 0) > 0;
+    const { data: authorized } = await scopedClient.rpc("has_permission", {
+      p_user_id: callerId,
+      p_permission_name: "creer_joueur",
+    });
+    return authorized === true;
   },
 
   async deleteUser(userId) {

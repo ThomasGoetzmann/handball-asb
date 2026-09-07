@@ -1,3 +1,4 @@
+using HandballAsb.Web.Auth;
 using HandballAsb.Web.Models;
 using Microsoft.Extensions.Logging;
 
@@ -23,6 +24,7 @@ public sealed class TrainingService
     internal static readonly TimeZoneInfo ParisTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris");
 
     private readonly Supabase.Client _client;
+    private readonly PermissionChecker _permissionChecker;
     private readonly ILogger<TrainingService> _logger;
 
     // TrainingService est Scoped, donc une seule instance pour toute la session (pas de scope par
@@ -33,9 +35,10 @@ public sealed class TrainingService
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
     private (Guid TeamId, Guid UserId, PastRdvVisibilityPreference PastVisibility, DateTime CachedAt, IReadOnlyList<TrainingCardViewModel> Cards)? _upcomingCache;
 
-    public TrainingService(Supabase.Client client, ILogger<TrainingService> logger)
+    public TrainingService(Supabase.Client client, PermissionChecker permissionChecker, ILogger<TrainingService> logger)
     {
         _client = client;
+        _permissionChecker = permissionChecker;
         _logger = logger;
     }
 
@@ -81,9 +84,10 @@ public sealed class TrainingService
 
         // Roster présent/absent/sans réponse : Joueurs uniquement
         // (Entraîneur/Admin exclus, ils ne s'auto-déclarent jamais — voir NotAPlayerException).
+        var playerRole = await _client.From<RoleRow>().Where(r => r.Name == "player").Single();
         var memberships = (await _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get()).Models;
         var activePlayerUserIds = memberships
-            .Where(m => m.Role == "player" && m.EndDate is null)
+            .Where(m => m.RoleId == playerRole!.Id && m.EndDate is null)
             .Select(m => m.UserId)
             .Distinct()
             .ToList();
@@ -264,31 +268,21 @@ public sealed class TrainingService
     }
 
     /// <summary>
-    /// L'Utilisateur courant peut-il créer une annulation sur cette Équipe (spec §3.3 : Entraîneur/Admin) ?
-    /// Gate seulement l'affichage du formulaire — RLS reste le seul point d'application réel (spec §3.3).
+    /// L'Utilisateur courant peut-il gérer les Rdv de cette Équipe (gerer_rdv, spec §3.3 :
+    /// Entraîneur/Admin) ? Gate seulement l'affichage du formulaire — RLS reste le seul point
+    /// d'application réel (spec §3.3).
     /// </summary>
-    public async Task<bool> IsCoachOrAdminAsync(Guid teamId, Guid userId)
-    {
-        var user = await _client.From<UserRow>().Where(u => u.Id == userId).Single();
-        if (user?.IsAdmin == true)
-        {
-            return true;
-        }
-
-        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == userId && m.TeamId == teamId).Get();
-        return memberships.Models.Any(m => m.Role == "coach" && m.EndDate is null);
-    }
+    public Task<bool> IsCoachOrAdminAsync(Guid teamId, Guid userId) =>
+        _permissionChecker.HasPermissionAsync(userId, "gerer_rdv", teamId);
 
     /// <summary>
-    /// L'Utilisateur courant a-t-il une Adhésion Joueur active sur cette Équipe ?
-    /// Même garde que <see cref="RespondAsync"/>, exposée ici pour piloter l'affichage des boutons Présent/Absent :
-    /// un Entraîneur/Admin qui n'est pas aussi Joueur ne doit pas les voir.
+    /// L'Utilisateur courant a-t-il la permission renseigner_presence (Rôle Joueur uniquement) sur
+    /// cette Équipe ? Même garde que <see cref="RespondAsync"/>, exposée ici pour piloter
+    /// l'affichage des boutons Présent/Absent : un Entraîneur/Admin qui n'est pas aussi Joueur ne
+    /// doit pas les voir.
     /// </summary>
-    public async Task<bool> IsActivePlayerAsync(Guid teamId, Guid userId)
-    {
-        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == userId && m.TeamId == teamId).Get();
-        return memberships.Models.Any(m => m.Role == "player" && m.EndDate is null);
-    }
+    public Task<bool> IsActivePlayerAsync(Guid teamId, Guid userId) =>
+        _permissionChecker.HasPermissionAsync(userId, "renseigner_presence", teamId);
 
     /// <summary>
     /// Annulation ponctuelle ou de période (spec §4 étape 3) : insère la plage, marque

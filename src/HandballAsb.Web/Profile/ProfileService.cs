@@ -17,7 +17,7 @@ public sealed class ProfileService
         _client = client;
     }
 
-    /// <summary>Ligne `user` de l'Utilisateur courant (nom d'affichage, flag Admin).</summary>
+    /// <summary>Ligne `user` de l'Utilisateur courant (nom d'affichage).</summary>
     public async Task<UserRow> LoadOwnUserAsync(Guid userId) =>
         await _client.From<UserRow>().Where(u => u.Id == userId).Single()
             ?? throw new InvalidOperationException($"Utilisateur {userId} introuvable.");
@@ -34,7 +34,8 @@ public sealed class ProfileService
         // Table entière plutôt qu'un filtre IN (...) : même choix que TrainingService.LoadUpcomingAsync,
         // club ~30 personnes/quelques Équipes, plus simple à lire.
         var teamNameById = (await _client.From<TeamRow>().Get()).Models.ToDictionary(t => t.Id, t => t.Name);
-        return BuildMembershipRows(memberships, teamNameById);
+        var roleNameById = (await _client.From<RoleRow>().Get()).Models.ToDictionary(r => r.Id, r => r.Name);
+        return BuildMembershipRows(memberships, teamNameById, roleNameById);
     }
 
     /// <summary>
@@ -66,15 +67,17 @@ public sealed class ProfileService
     /// détenus (spec #56 : un joueur-entraîneur coche les deux colonnes). Pure — testée directement en unitaire.
     /// </summary>
     internal static List<ProfileMembershipRow> BuildMembershipRows(
-        IReadOnlyList<MembershipRow> memberships, IReadOnlyDictionary<Guid, string> teamNameById)
+        IReadOnlyList<MembershipRow> memberships,
+        IReadOnlyDictionary<Guid, string> teamNameById,
+        IReadOnlyDictionary<Guid, string> roleNameById)
     {
         return memberships
             .Where(m => m.EndDate is null)
             .GroupBy(m => m.TeamId)
             .Select(g => new ProfileMembershipRow(
                 teamNameById.GetValueOrDefault(g.Key, "?"),
-                g.Any(m => m.Role == "player"),
-                g.Any(m => m.Role == "coach")))
+                g.Any(m => roleNameById.GetValueOrDefault(m.RoleId) == "player"),
+                g.Any(m => roleNameById.GetValueOrDefault(m.RoleId) == "coach")))
             .OrderBy(r => r.TeamName, StringComparer.Ordinal)
             .ToList();
     }

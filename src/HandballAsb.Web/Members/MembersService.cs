@@ -33,6 +33,29 @@ public sealed class MembersService
         return users.Models;
     }
 
+    /// <summary>Les 5 Rôles (table `role`, issue #155/RBAC), pour résoudre `membership.role_id`.</summary>
+    public async Task<IReadOnlyList<RoleRow>> LoadRolesAsync()
+    {
+        var roles = await _client.From<RoleRow>().Get();
+        return roles.Models;
+    }
+
+    /// <summary>
+    /// Les `user_id` détenant le Rôle global Admin (table `user_role`, issue #155/RBAC — remplace
+    /// l'ex-colonne `user.is_admin`).
+    /// </summary>
+    public async Task<IReadOnlySet<Guid>> LoadAdminUserIdsAsync()
+    {
+        var adminRole = await _client.From<RoleRow>().Where(r => r.Name == "admin").Single();
+        if (adminRole is null)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var userRoles = await _client.From<UserRoleRow>().Where(ur => ur.RoleId == adminRole.Id).Get();
+        return userRoles.Models.Select(ur => ur.UserId).ToHashSet();
+    }
+
     /// <summary>
     /// Corrige le nom d'affichage d'un tiers depuis l'écran Gestion d'équipes (Admin uniquement,
     /// issue #98) — même validation et même gestion de la contrainte d'unicité que le self-service
@@ -76,7 +99,9 @@ public sealed class MembersService
     {
         var users = await LoadAllUsersAsync();
         var memberships = await LoadAllMembershipsAsync();
-        return BuildMemberRows(users, memberships, teams);
+        var roles = await LoadRolesAsync();
+        var adminUserIds = await LoadAdminUserIdsAsync();
+        return BuildMemberRows(users, memberships, teams, roles, adminUserIds);
     }
 
     /// <summary>
@@ -85,9 +110,14 @@ public sealed class MembersService
     /// une Adhésion active (end_date null). Pure — testée directement en unitaire.
     /// </summary>
     internal static List<MemberRow> BuildMemberRows(
-        IReadOnlyList<UserRow> users, IReadOnlyList<MembershipRow> memberships, IReadOnlyList<TeamRow> teams)
+        IReadOnlyList<UserRow> users,
+        IReadOnlyList<MembershipRow> memberships,
+        IReadOnlyList<TeamRow> teams,
+        IReadOnlyList<RoleRow> roles,
+        IReadOnlySet<Guid> adminUserIds)
     {
         var orderedTeams = teams.OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
+        var roleNameById = roles.ToDictionary(r => r.Id, r => r.Name);
 
         return users
             .OrderBy(u => u.DisplayName, StringComparer.Ordinal)
@@ -95,7 +125,7 @@ public sealed class MembersService
             {
                 var activeRolesByTeam = memberships
                     .Where(m => m.UserId == user.Id && m.EndDate is null)
-                    .ToLookup(m => m.TeamId, m => m.Role);
+                    .ToLookup(m => m.TeamId, m => roleNameById.GetValueOrDefault(m.RoleId));
 
                 var teamRoles = orderedTeams
                     .Select(team => new MemberTeamRoleCell(
@@ -105,7 +135,7 @@ public sealed class MembersService
                         activeRolesByTeam[team.Id].Contains("coach")))
                     .ToList();
 
-                return new MemberRow(user.Id, user.DisplayName, user.IsAdmin, user.Blocked, teamRoles);
+                return new MemberRow(user.Id, user.DisplayName, adminUserIds.Contains(user.Id), user.Blocked, teamRoles);
             })
             .ToList();
     }
@@ -113,22 +143,23 @@ public sealed class MembersService
     /// <summary>
     /// Filtre la matrice pour l'affichage de l'écran Gestion d'équipes : un Entraîneur ne voit pas les
     /// Utilisateurs Bloqués (compte désactivé, rien à y faire sans les droits Admin) — un garde-fou
-    /// utile si un Utilisateur fixture de test survit par erreur (voir MembersScreenTests). L'Admin
-    /// continue de tous les voir, pour pouvoir les débloquer. Pure — testée directement en unitaire.
+    /// utile si un Utilisateur fixture de test survit par erreur (voir MembersScreenTests). Qui peut
+    /// gérer les Utilisateurs (gerer_utilisateurs) continue de tous les voir, pour pouvoir les
+    /// débloquer. Pure — testée directement en unitaire.
     /// </summary>
-    internal static IReadOnlyList<MemberRow> FilterForViewer(IReadOnlyList<MemberRow> members, bool viewerIsAdmin) =>
-        viewerIsAdmin ? members : members.Where(m => !m.Blocked).ToList();
+    internal static IReadOnlyList<MemberRow> FilterForViewer(IReadOnlyList<MemberRow> members, bool canManageUsers) =>
+        canManageUsers ? members : members.Where(m => !m.Blocked).ToList();
 
     /// <summary>
     /// Détermine l'action à effectuer sur `membership` quand une case de la matrice Gestion d'équipes est
-    /// cochée/décochée (spec #75) : jamais de nouvelle ligne pour un triplet user_id/team_id/role
+    /// cochée/décochée (spec #75) : jamais de nouvelle ligne pour un triplet user_id/team_id/role_id
     /// déjà existant (contrainte unique), une Adhésion retirée est réouverte plutôt que dupliquée.
     /// Pure — testée directement en unitaire.
     /// </summary>
     internal static RoleAssignmentDecision ResolveRoleAssignment(
-        IReadOnlyList<MembershipRow> existingMembershipsForUser, Guid teamId, string role, bool isChecked)
+        IReadOnlyList<MembershipRow> existingMembershipsForUser, Guid teamId, Guid roleId, bool isChecked)
     {
-        var existing = existingMembershipsForUser.FirstOrDefault(m => m.TeamId == teamId && m.Role == role);
+        var existing = existingMembershipsForUser.FirstOrDefault(m => m.TeamId == teamId && m.RoleId == roleId);
 
         if (isChecked)
         {
@@ -154,18 +185,18 @@ public sealed class MembersService
     /// Coche/décoche un Rôle pour un Utilisateur sur une Équipe (case à cocher de la matrice
     /// Gestion d'équipes, spec #75) : insère, réouvre (end_date = null) ou retire (end_date = aujourd'hui)
     /// selon <see cref="ResolveRoleAssignment"/> — jamais de nouvelle ligne pour un même triplet
-    /// user_id/team_id/role (contrainte unique).
+    /// user_id/team_id/role_id (contrainte unique).
     /// </summary>
-    public async Task SetRoleAsync(Guid userId, Guid teamId, string role, bool isChecked)
+    public async Task SetRoleAsync(Guid userId, Guid teamId, Guid roleId, bool isChecked)
     {
         var existingMemberships = (await _client.From<MembershipRow>().Where(m => m.UserId == userId).Get()).Models;
-        var decision = ResolveRoleAssignment(existingMemberships, teamId, role, isChecked);
+        var decision = ResolveRoleAssignment(existingMemberships, teamId, roleId, isChecked);
 
         switch (decision.Action)
         {
             case RoleAssignmentAction.Insert:
                 await _client.From<MembershipRow>().Insert(
-                    new MembershipRow { UserId = userId, TeamId = teamId, Role = role });
+                    new MembershipRow { UserId = userId, TeamId = teamId, RoleId = roleId });
                 break;
 
             case RoleAssignmentAction.Reopen:
@@ -270,8 +301,9 @@ public sealed class MembersService
         var selections = (await _client.From<MatchSelectionRow>().Get()).Models;
         var memberships = (await _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get()).Models;
         var users = await LoadAllUsersAsync();
+        var roles = await LoadRolesAsync();
 
-        return BuildAttendanceStatsRows(users, memberships, teamId, trainings, matches, responses, selections, DateTime.UtcNow);
+        return BuildAttendanceStatsRows(users, memberships, roles, teamId, trainings, matches, responses, selections, DateTime.UtcNow);
     }
 
     /// <summary>
@@ -284,6 +316,7 @@ public sealed class MembersService
     internal static List<AttendanceStatsRow> BuildAttendanceStatsRows(
         IReadOnlyList<UserRow> users,
         IReadOnlyList<MembershipRow> memberships,
+        IReadOnlyList<RoleRow> roles,
         Guid teamId,
         IReadOnlyList<TrainingRow> trainings,
         IReadOnlyList<MatchRow> matches,
@@ -292,8 +325,9 @@ public sealed class MembersService
         DateTime now)
     {
         var displayNameByUserId = users.ToDictionary(u => u.Id, u => u.DisplayName);
+        var playerRoleId = roles.Single(r => r.Name == "player").Id;
         var activePlayerUserIds = memberships
-            .Where(m => m.TeamId == teamId && m.Role == "player" && m.EndDate is null)
+            .Where(m => m.TeamId == teamId && m.RoleId == playerRoleId && m.EndDate is null)
             .Select(m => m.UserId)
             .Distinct()
             .ToList();
