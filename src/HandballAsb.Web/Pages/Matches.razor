@@ -32,12 +32,34 @@ else
             <p class="error">@_actionError</p>
         }
 
-        @* Bouton en haut de liste (Entraîneur/Admin, issue #27) — remplace l'entrée du menu ⚙,
-           retour utilisateur : plus visible et à portée directe sur l'écran concerné. *@
-        @if (_isCoachOrAdmin)
+        @* Chips de filtre Compétition (issue #160, Variante B actée sur #147) — visibles dès qu'au
+           moins deux Compétitions sont visibles (une seule Équipe peut déjà en avoir plusieurs, ex.
+           SM1/SM2), à travers toutes les Équipes de l'Utilisateur (#159) : aucun changement visuel
+           pour un Utilisateur mono-Compétition. Bouton "+ Créer un Match" sous le filtre, aligné à
+           gauche, même emplacement que "+ Créer un Entraînement" (retour Thomas, #159). *@
+        var showCompetitionSelector = _competitionOptions.Count > 1;
+        var createTargetTeamId = MatchService.ResolveCreateTargetTeamId(_teamOptions, _competitionOptions, _selectedCompetitionId);
+        @if (showCompetitionSelector || createTargetTeamId is not null)
         {
-            <div class="list-actions">
-                <button type="button" @onclick="OpenCreate">+ Créer un Match</button>
+            <div class="list-actions list-actions--stacked">
+                @if (showCompetitionSelector)
+                {
+                    <div class="competition-selector">
+                        <button type="button" class="@(_selectedCompetitionId is null ? "active" : "")" @onclick="() => SelectCompetitionAsync(null)">
+                            Tous
+                        </button>
+                        @foreach (var competition in _competitionOptions)
+                        {
+                            <button type="button" class="@(_selectedCompetitionId == competition.CompetitionId ? "active" : "")" @onclick="() => SelectCompetitionAsync(competition.CompetitionId)">
+                                @competition.Label
+                            </button>
+                        }
+                    </div>
+                }
+                @if (createTargetTeamId is not null)
+                {
+                    <button type="button" @onclick="OpenCreate">+ Créer un Match</button>
+                }
             </div>
         }
 
@@ -48,12 +70,14 @@ else
         else
         {
             @* Tri unifié par starts_at ?? estimated_window_start (MatchService.OrderForDisplay,
-               issue #158) : plus de section "Date à confirmer" séparée, chaque Match trouve sa
-               place naturelle dans la liste. *@
+               issue #158), ré-appliqué sur l'union des Équipes affichées (issue #160) : plus de
+               section "Date à confirmer" séparée, chaque Match trouve sa place naturelle dans la
+               liste. *@
             <div class="card-list">
                 @foreach (var match in _matches)
                 {
-                    <MatchCard @key="match.MatchId" Match="match" IsPlayer="_isPlayer" IsCoachOrAdmin="_isCoachOrAdmin"
+                    var team = FindTeamOption(match.TeamId);
+                    <MatchCard @key="match.MatchId" Match="match" IsPlayer="team?.IsPlayer ?? false" IsCoachOrAdmin="team?.IsCoachOrAdmin ?? false"
                                OnRespond="RespondAsync" OnCancelResponse="CancelResponseAsync" OnEdit="OpenEdit"
                                OnCancel="CancelMatchAsync" OnRestore="RestoreMatchAsync" OnDelete="DeleteAsync" />
                 }
@@ -61,7 +85,7 @@ else
         }
     }
 
-    @if (_showEditor && _teamId is { } editorTeamId)
+    @if (_showEditor && EditorTeamId is { } editorTeamId)
     {
         <MatchManualEditor TeamId="editorTeamId" EditingId="_editingMatchId" OnClose="CloseEditor" OnSaved="SaveEditorAsync" />
     }
@@ -72,35 +96,44 @@ else
     private string? _error;
     private string? _actionError;
     private IReadOnlyList<MatchCardViewModel> _matches = Array.Empty<MatchCardViewModel>();
-    private Guid? _teamId;
+    private IReadOnlyList<TrainingTeamOption> _teamOptions = Array.Empty<TrainingTeamOption>();
+    private IReadOnlyList<MatchCompetitionOption> _competitionOptions = Array.Empty<MatchCompetitionOption>();
+    // null = "Tous" (défaut) — jamais résolu en une Compétition unique implicite (issue #160, même
+    // principe que TrainingService.ResolveCreateTargetTeamId côté Entraînement, #159).
+    private Guid? _selectedCompetitionId;
     private Guid? _userId;
-    private bool _isPlayer;
-    private bool _isCoachOrAdmin;
     private MatchDisplayHorizon _horizon;
     private PastRdvVisibilityPreference _pastVisibility;
     private bool _showEditor;
     private Guid? _editingMatchId;
+
+    // Équipe cible de l'éditeur : celle du Match en modification (retrouvée dans la vue combinée déjà
+    // chargée), ou l'Équipe de création résolue par MatchService.ResolveCreateTargetTeamId.
+    private Guid? EditorTeamId => _editingMatchId is { } editingMatchId
+        ? _matches.FirstOrDefault(m => m.MatchId == editingMatchId)?.TeamId
+        : MatchService.ResolveCreateTargetTeamId(_teamOptions, _competitionOptions, _selectedCompetitionId);
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
         _userId = authenticated.UserId;
         _horizon = MatchHorizonPreferenceStore.Load();
         _pastVisibility = PastRdvVisibilityPreferenceStore.Load();
-        // Multi-Équipe pas encore géré ici (écran Match, sélecteur de Compétition dédié à venir sur
-        // #160, "Blocked by #159") : reprend la 1ère Équipe visible (ordre alphabétique) —
-        // comportement inchangé pour un Utilisateur mono-Équipe, seul cas garanti par ce ticket.
-        _teamId = (await TrainingService.LoadTeamOptionsAsync(authenticated.UserId)).FirstOrDefault()?.TeamId;
-        if (_teamId is { } teamId)
-        {
-            _isPlayer = await TrainingService.IsActivePlayerAsync(teamId, authenticated.UserId);
-            _isCoachOrAdmin = await TrainingService.IsCoachOrAdminAsync(teamId, authenticated.UserId);
-            await ReloadAsync();
-        }
+        _teamOptions = await TrainingService.LoadTeamOptionsAsync(authenticated.UserId);
+        _competitionOptions = await MatchService.LoadCompetitionOptionsAsync(_teamOptions);
+        await ReloadAsync();
+    }
+
+    private TrainingTeamOption? FindTeamOption(Guid teamId) => _teamOptions.FirstOrDefault(t => t.TeamId == teamId);
+
+    private async Task SelectCompetitionAsync(Guid? competitionId)
+    {
+        _selectedCompetitionId = competitionId;
+        await ReloadAsync();
     }
 
     private async Task ReloadAsync()
     {
-        if (_teamId is not { } teamId || _userId is not { } userId)
+        if (_userId is not { } userId)
         {
             return;
         }
@@ -109,7 +142,18 @@ else
         _error = null;
         try
         {
-            _matches = await MatchService.LoadUpcomingAsync(teamId, userId, _horizon, _pastVisibility);
+            var cards = new List<MatchCardViewModel>();
+            foreach (var teamId in TeamIdsToLoad())
+            {
+                cards.AddRange(await MatchService.LoadUpcomingAsync(teamId, userId, _horizon, _pastVisibility));
+            }
+
+            if (_selectedCompetitionId is { } competitionId)
+            {
+                cards = cards.Where(c => c.CompetitionId == competitionId).ToList();
+            }
+
+            _matches = MatchService.OrderForDisplay(cards);
         }
         catch (Exception)
         {
@@ -121,9 +165,23 @@ else
         }
     }
 
+    // Une Compétition précise choisie ne requiert de charger que son Équipe (même optimisation que
+    // TrainingService.ResolveCreateTargetTeamId côté "Tous" : jamais besoin de tout recharger dès
+    // que le choix désambiguïse l'Équipe) — "Tous" charge chaque Équipe visible et fusionne (#159).
+    private IReadOnlyList<Guid> TeamIdsToLoad()
+    {
+        if (_selectedCompetitionId is { } competitionId
+            && _competitionOptions.FirstOrDefault(c => c.CompetitionId == competitionId) is { } competition)
+        {
+            return [competition.TeamId];
+        }
+
+        return _teamOptions.Select(t => t.TeamId).ToList();
+    }
+
     private async Task RespondAsync((MatchCardViewModel Match, string Value) payload)
     {
-        if (_teamId is not { } teamId || _userId is not { } userId)
+        if (_userId is not { } userId)
         {
             return;
         }
@@ -131,7 +189,7 @@ else
         _actionError = null;
         try
         {
-            await MatchService.RespondAsync(teamId, payload.Match.MatchId, payload.Match.StartsAt, userId, payload.Value);
+            await MatchService.RespondAsync(payload.Match.TeamId, payload.Match.MatchId, payload.Match.StartsAt, userId, payload.Value);
             await ReloadAsync();
         }
         catch (NotAPlayerException ex)

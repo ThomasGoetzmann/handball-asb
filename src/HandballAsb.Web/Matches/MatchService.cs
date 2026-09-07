@@ -26,7 +26,10 @@ public sealed class MatchService
     // et par sa propre expiration (CacheTtl) : sinon la Réponse d'un coéquipier resterait invisible
     // tant qu'on ne déclenche pas soi-même une écriture.
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
-    private (Guid TeamId, Guid UserId, MatchDisplayHorizon Horizon, PastRdvVisibilityPreference PastVisibility, DateTime CachedAt, IReadOnlyList<MatchCardViewModel> Cards)? _upcomingCache;
+    // Une entrée par Équipe (issue #160, "Tous" charge N Équipes dans le même cycle de rendu — même
+    // raison que TrainingService.LoadUpcomingAsync, #159) : un seul slot partagé ferait s'évincer les
+    // Équipes entre elles à chaque rendu de la vue combinée par Compétition.
+    private readonly Dictionary<Guid, (Guid UserId, MatchDisplayHorizon Horizon, PastRdvVisibilityPreference PastVisibility, DateTime CachedAt, IReadOnlyList<MatchCardViewModel> Cards)> _upcomingCache = new();
 
     public MatchService(Supabase.Client client, PermissionChecker permissionChecker, ILogger<MatchService> logger)
     {
@@ -48,8 +51,8 @@ public sealed class MatchService
         Guid teamId, Guid currentUserId, MatchDisplayHorizon horizon, PastRdvVisibilityPreference pastVisibility)
     {
         var now = DateTime.UtcNow;
-        if (_upcomingCache is { } cached
-            && IsCacheHit(cached.TeamId, cached.UserId, cached.Horizon, cached.PastVisibility, cached.CachedAt, teamId, currentUserId, horizon, pastVisibility, now))
+        if (_upcomingCache.TryGetValue(teamId, out var cached)
+            && IsCacheHit(teamId, cached.UserId, cached.Horizon, cached.PastVisibility, cached.CachedAt, teamId, currentUserId, horizon, pastVisibility, now))
         {
             return cached.Cards;
         }
@@ -122,6 +125,7 @@ public sealed class MatchService
             cards.Add(new MatchCardViewModel(
                 match.Id,
                 match.StartsAt,
+                match.CompetitionId,
                 competitionLabelById.GetValueOrDefault(match.CompetitionId, "?"),
                 match.Opponent,
                 match.IsHome,
@@ -133,13 +137,14 @@ public sealed class MatchService
                 match.Source,
                 match.Cancelled,
                 match.StartsAt is { } startsAt && RdvVisibility.IsPast(startsAt, now),
+                teamId,
                 present,
                 absent,
                 unknown,
                 responsesByUserId.TryGetValue(currentUserId, out var myResponse) ? myResponse.Value : null));
         }
 
-        _upcomingCache = (teamId, currentUserId, horizon, pastVisibility, now, cards);
+        _upcomingCache[teamId] = (currentUserId, horizon, pastVisibility, now, cards);
         return cards;
     }
 
@@ -243,7 +248,7 @@ public sealed class MatchService
         Guid teamId, Guid competitionId, string opponent, bool? isHome, DateTime? startsAt, string? location)
     {
         await _client.From<MatchRow>().Insert(BuildManualMatch(teamId, competitionId, opponent, isHome, startsAt, location));
-        _upcomingCache = null;
+        _upcomingCache.Clear();
     }
 
     /// <summary>Ligne `match` par id, pour préremplir le formulaire de modification (issue #27).</summary>
@@ -266,7 +271,7 @@ public sealed class MatchService
 
         var updated = ApplyManualUpdate(FixTimestamps(match), competitionId, opponent, isHome, startsAt, location);
         await _client.From<MatchRow>().Where(m => m.Id == matchId).Update(updated);
-        _upcomingCache = null;
+        _upcomingCache.Clear();
     }
 
     /// <summary>
@@ -275,6 +280,50 @@ public sealed class MatchService
     /// </summary>
     public async Task<IReadOnlyList<CompetitionRow>> LoadCompetitionsAsync(Guid teamId) =>
         (await _client.From<CompetitionRow>().Where(c => c.TeamId == teamId).Get()).Models;
+
+    /// <summary>
+    /// Compétitions du filtre de l'écran Match (issue #160, chips Variante B actée sur #147), à
+    /// travers toutes les Équipes visibles de l'Utilisateur (<see cref="TrainingService.LoadTeamOptionsAsync"/>,
+    /// même résolution de Rôle par Adhésion que l'Entraînement, #159) — triées par libellé.
+    /// </summary>
+    public async Task<IReadOnlyList<MatchCompetitionOption>> LoadCompetitionOptionsAsync(
+        IReadOnlyList<TrainingTeamOption> teamOptions)
+    {
+        var options = new List<MatchCompetitionOption>();
+        foreach (var team in teamOptions)
+        {
+            var competitions = await LoadCompetitionsAsync(team.TeamId);
+            options.AddRange(competitions.Select(c => new MatchCompetitionOption(c.Id, team.TeamId, c.Label)));
+        }
+
+        return options.OrderBy(c => c.Label, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// Équipe cible du bouton "+ Créer un Match" (issue #160) : contrairement à l'Entraînement
+    /// (<see cref="TrainingService.ResolveCreateTargetTeamId"/>, Équipe choisie directement), le
+    /// filtre de l'écran Match porte sur la Compétition — son Équipe se déduit directement (une
+    /// Compétition appartient toujours à exactement une Équipe, CONTEXT.md), donc jamais ambiguë une
+    /// fois une Compétition précise choisie. Sans Compétition choisie ("Tous"), même repli que
+    /// l'Entraînement : jamais implicite dès qu'il y a plus d'une Équipe coachable. Pure — testée
+    /// directement en unitaire.
+    /// </summary>
+    internal static Guid? ResolveCreateTargetTeamId(
+        IReadOnlyList<TrainingTeamOption> teams, IReadOnlyList<MatchCompetitionOption> competitions, Guid? selectedCompetitionId)
+    {
+        if (selectedCompetitionId is not { } competitionId)
+        {
+            return TrainingService.ResolveCreateTargetTeamId(teams, selectedTeamId: null);
+        }
+
+        var competition = competitions.FirstOrDefault(c => c.CompetitionId == competitionId);
+        if (competition is null)
+        {
+            return null;
+        }
+
+        return teams.FirstOrDefault(t => t.TeamId == competition.TeamId) is { IsCoachOrAdmin: true } team ? team.TeamId : null;
+    }
 
     /// <summary>
     /// Répond Présent/Absent pour l'Utilisateur courant (self uniquement, comme #20).
@@ -322,7 +371,7 @@ public sealed class MatchService
             }
         }
 
-        _upcomingCache = null;
+        _upcomingCache.Clear();
     }
 
     /// <summary>
@@ -382,7 +431,7 @@ public sealed class MatchService
             await _client.From<MatchSelectionRow>().Where(s => s.ResponseId == responseId).Delete();
         }
 
-        _upcomingCache = null;
+        _upcomingCache.Clear();
     }
 
     /// <summary>
@@ -398,7 +447,7 @@ public sealed class MatchService
 
         match.Cancelled = true;
         await _client.From<MatchRow>().Where(m => m.Id == matchId).Update(match);
-        _upcomingCache = null;
+        _upcomingCache.Clear();
     }
 
     /// <summary>Rétablit un Match annulé (retour arrière depuis la carte, Entraîneur/Admin).</summary>
@@ -409,7 +458,7 @@ public sealed class MatchService
 
         match.Cancelled = false;
         await _client.From<MatchRow>().Where(m => m.Id == matchId).Update(match);
-        _upcomingCache = null;
+        _upcomingCache.Clear();
     }
 
     /// <summary>
@@ -429,7 +478,7 @@ public sealed class MatchService
         }
 
         await _client.From<MatchRow>().Where(m => m.Id == matchId).Delete();
-        _upcomingCache = null;
+        _upcomingCache.Clear();
     }
 
     /// <summary>
@@ -444,7 +493,7 @@ public sealed class MatchService
         }
 
         await _client.From<ResponseRow>().Where(r => r.UserId == currentUserId && r.MatchId == matchId).Delete();
-        _upcomingCache = null;
+        _upcomingCache.Clear();
     }
 
     // Duplique volontairement TrainingService.IsActivePlayerAsync (même permission, même règle) :
@@ -487,17 +536,31 @@ public sealed class MatchService
     /// </summary>
     internal static List<MatchRow> OrderForDisplay(IReadOnlyList<MatchRow> matches) =>
         matches
-            .OrderBy(m => EffectiveSortDate(m) is null)
-            .ThenBy(m => EffectiveSortDate(m))
+            .OrderBy(m => EffectiveSortDate(m.StartsAt, m.EstimatedWindowStart) is null)
+            .ThenBy(m => EffectiveSortDate(m.StartsAt, m.EstimatedWindowStart))
+            .ThenBy(m => m.Opponent, StringComparer.Ordinal)
+            .ToList();
+
+    /// <summary>
+    /// Même tri que l'overload <see cref="OrderForDisplay(IReadOnlyList{MatchRow})"/>, appliqué à la
+    /// vue combinée multi-Équipe (issue #160, "Tous" fusionne les cartes de plusieurs Équipes déjà
+    /// triées par <see cref="LoadUpcomingAsync"/> individuellement — il reste à re-trier l'union).
+    /// Pure — testée directement en unitaire.
+    /// </summary>
+    internal static List<MatchCardViewModel> OrderForDisplay(IReadOnlyList<MatchCardViewModel> matches) =>
+        matches
+            .OrderBy(m => EffectiveSortDate(m.StartsAt, m.EstimatedWindowStart) is null)
+            .ThenBy(m => EffectiveSortDate(m.StartsAt, m.EstimatedWindowStart))
             .ThenBy(m => m.Opponent, StringComparer.Ordinal)
             .ToList();
 
     /// <summary>
     /// Date effective d'un Match pour le tri/l'horizon (issue #158) : la date réelle si connue,
     /// sinon la fenêtre estimée de sa Journée (nulle pour un Match manuel/Tournoi). Ne sert jamais au
-    /// masquage "Rdv passés", qui reste basé uniquement sur <see cref="MatchRow.StartsAt"/> réel.
+    /// masquage "Rdv passés", qui reste basé uniquement sur la date réelle.
     /// </summary>
-    private static DateTime? EffectiveSortDate(MatchRow match) => match.StartsAt ?? match.EstimatedWindowStart;
+    private static DateTime? EffectiveSortDate(DateTime? startsAt, DateTime? estimatedWindowStart) =>
+        startsAt ?? estimatedWindowStart;
 
     /// <summary>
     /// Réponse résumée pour l'affichage carte Match : la valeur (spec CONTEXT.md) et l'id de la
@@ -605,7 +668,8 @@ public sealed class MatchService
         return matches
             .Where(m => m.StartsAt is null || !RdvVisibility.IsHidden(
                 TimeZoneInfo.ConvertTimeFromUtc(m.StartsAt.Value, TrainingService.ParisTimeZone).Date, todayParis, pastVisibility))
-            .Where(m => EffectiveSortDate(m) is null || cutoff is null || EffectiveSortDate(m) <= cutoff)
+            .Where(m => EffectiveSortDate(m.StartsAt, m.EstimatedWindowStart) is null || cutoff is null
+                || EffectiveSortDate(m.StartsAt, m.EstimatedWindowStart) <= cutoff)
             .ToList();
     }
 }
