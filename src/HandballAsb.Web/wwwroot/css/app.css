@@ -1068,19 +1068,19 @@ body {
     cursor: pointer;
 }
 
-/* Écran Entraînement uniquement (issue #159, retour Thomas) : le filtre Équipe et le bouton
-   "+ Créer" empilés, tous deux alignés à gauche, plutôt que côte à côte — écran Match (.list-actions
-   seul, #160 pas encore fait) non concerné, garde le bouton seul aligné à droite. */
+/* Écran Entraînement (issue #159) et Match (issue #160, retour Thomas) : le filtre (Équipe ou
+   Compétition) et le bouton "+ Créer" empilés, tous deux alignés à gauche, plutôt que côte à côte. */
 .list-actions--stacked {
     flex-direction: column;
     align-items: flex-start;
     justify-content: flex-start;
 }
 
-/* Chips de filtre Équipe (issue #159, Variante B actée sur le prototype #147) — max-width borne la
-   largeur au conteneur (empilé sous le bouton, #159) pour que le défilement horizontal reste
-   possible plutôt que de déborder, si beaucoup d'Équipes. */
-.team-selector {
+/* Chips de filtre Équipe (Entraînement, issue #159) et Compétition (Match, issue #160), Variante B
+   actée sur le prototype #147 — max-width borne la largeur au conteneur (empilé sous le bouton) pour
+   que le défilement horizontal reste possible plutôt que de déborder, si beaucoup d'Équipes/Compétitions. */
+.team-selector,
+.competition-selector {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -1088,7 +1088,8 @@ body {
     max-width: 100%;
 }
 
-.team-selector button {
+.team-selector button,
+.competition-selector button {
     flex-shrink: 0;
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -1100,7 +1101,8 @@ body {
     white-space: nowrap;
 }
 
-.team-selector button.active {
+.team-selector button.active,
+.competition-selector button.active {
     background: var(--accent);
     border-color: var(--accent);
     color: #fff;

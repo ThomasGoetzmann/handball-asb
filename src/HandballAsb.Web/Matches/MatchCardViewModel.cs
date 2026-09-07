@@ -22,10 +22,14 @@ public sealed record PresentPlayer(Guid UserId, Guid ResponseId, string Name, bo
 // réglage "Cacher les rdv passés" qui gouverne la présence même de la carte dans la liste : vrai
 // dès que StartsAt est dépassé (un Match n'a pas de fin), quel que soit ce réglage.
 // EstimatedWindowStart/End (nul hors source=ffhb_scraping) sert à MatchCard.FormatDate tant que
-// StartsAt n'est pas encore connu.
+// StartsAt n'est pas encore connu. CompetitionId et TeamId (issue #160) identifient respectivement
+// la Compétition (filtre par chip) et l'Équipe propriétaire (vue combinée multi-Équipe, "Tous") de
+// la carte — jamais affichés en pastille d'Équipe sur MatchCard, contrairement à TrainingCard
+// (résolution #147/#160 : seule la pastille de Compétition existante reste visible côté Match).
 public sealed record MatchCardViewModel(
     Guid MatchId,
     DateTime? StartsAt,
+    Guid CompetitionId,
     string CompetitionLabel,
     string? Opponent,
     bool? IsHome,
@@ -37,6 +41,7 @@ public sealed record MatchCardViewModel(
     string Source,
     bool Cancelled,
     bool Finished,
+    Guid TeamId,
     IReadOnlyList<PresentPlayer> PresentPlayers,
     IReadOnlyList<string> AbsentNames,
     IReadOnlyList<string> UnknownNames,
