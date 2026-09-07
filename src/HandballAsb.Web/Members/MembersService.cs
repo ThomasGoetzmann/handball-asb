@@ -19,11 +19,16 @@ public sealed class MembersService
         _client = client;
     }
 
-    /// <summary>Toutes les Équipes existantes, pour construire les colonnes de la matrice.</summary>
+    /// <summary>
+    /// Toutes les Équipes existantes, pour construire les colonnes de la matrice. Triées ici (même
+    /// critère que <see cref="BuildMemberRows"/>) car Members.razor affiche l'en-tête depuis cette
+    /// liste et les cellules depuis <see cref="MemberRow.TeamRoles"/> — les deux doivent rester dans
+    /// le même ordre sous peine de décaler les colonnes (une Équipe s'affichant sous le nom d'une autre).
+    /// </summary>
     public async Task<IReadOnlyList<TeamRow>> LoadTeamsAsync()
     {
         var teams = await _client.From<TeamRow>().Get();
-        return teams.Models;
+        return teams.Models.OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
     }
 
     /// <summary>Tous les `user`, pour une ligne par Utilisateur (spec #75).</summary>
