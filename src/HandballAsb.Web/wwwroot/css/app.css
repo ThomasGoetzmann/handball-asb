@@ -965,6 +965,9 @@ body {
 }
 
 .selection-list li {
+    position: relative;
+    display: flex;
+    align-items: center;
     padding: 8px 10px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -975,6 +978,64 @@ body {
     align-items: center;
     gap: 8px;
     cursor: pointer;
+}
+
+/* Double sélection (issue #170) : icône cliquable/tapable (pas de survol, usage mobile) à côté du
+   nom. Le détail (.double-selection-dropdown) s'ancre verticalement sur la ligne (.selection-list
+   li, position: relative) mais se centre horizontalement sur sa pleine largeur plutôt que sur
+   l'icône elle-même — sur mobile l'icône est proche du bord droit, l'ancrer directement dessus
+   déborderait l'écran selon les joueurs. */
+.double-selection-wrap {
+    display: inline-flex;
+    margin-left: 4px;
+}
+
+.double-selection-trigger {
+    border: none;
+    background: none;
+    padding: 0;
+    line-height: 1;
+    cursor: pointer;
+    color: var(--accent);
+    font-size: 15px;
+}
+
+/* Calque transparent plein écran : un clic hors du détail le referme, sans JS interop (même
+   pattern que .menu-backdrop). */
+.double-selection-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9;
+}
+
+/* Ancré sur la ligne (.selection-list li, position: relative), pas sur l'icône : top: 100% place
+   le détail juste sous la ligne, left: 50% + translateX(-50%) le centre sur la pleine largeur de
+   la ligne (≈ largeur de l'écran en mobile) plutôt que sur la position de l'icône dans la ligne. */
+.double-selection-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-top: 4px;
+    background: var(--surface);
+    border: var(--card-border);
+    border-radius: var(--radius);
+    box-shadow: var(--card-shadow);
+    padding: 8px 12px;
+    min-width: 180px;
+    max-width: calc(100vw - 32px);
+    z-index: 10;
+}
+
+.double-selection-title {
+    margin: 0 0 4px;
+    font-weight: 700;
+}
+
+.double-selection-line {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
 }
 
 .selection-actions {

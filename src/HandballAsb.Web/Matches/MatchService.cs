@@ -413,6 +413,46 @@ public sealed class MatchService
     }
 
     /// <summary>
+    /// Double sélection (CONTEXT.md, issue #170) pour l'écran de Sélection : pour chaque Présent,
+    /// les autres Matchs de la même Équipe (Compétition différente) où il est déjà Sélectionné le
+    /// même weekend que <paramref name="currentMatch"/>. Indépendant du cache de
+    /// <see cref="LoadUpcomingAsync"/>, comme <see cref="LoadPresentPlayersAsync"/>.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<DoubleSelectionConflict>>> LoadDoubleSelectionConflictsAsync(MatchRow currentMatch)
+    {
+        if (currentMatch.StartsAt is null)
+        {
+            return new Dictionary<Guid, IReadOnlyList<DoubleSelectionConflict>>();
+        }
+
+        var otherMatches = (await _client.From<MatchRow>().Where(m => m.TeamId == currentMatch.TeamId).Get()).Models
+            .Select(FixTimestamps)
+            .Where(m => m.Id != currentMatch.Id)
+            .ToList();
+
+        var competitionsTask = _client.From<CompetitionRow>().Where(c => c.TeamId == currentMatch.TeamId).Get();
+        var responsesTask = LoadResponsesAsync(otherMatches.Select(m => m.Id).ToList());
+        await Task.WhenAll(competitionsTask, responsesTask);
+
+        var competitionLabelById = competitionsTask.Result.Models.ToDictionary(c => c.Id, c => c.Label);
+        var presentResponses = responsesTask.Result.Where(r => r.Value == "present").ToList();
+
+        var selections = presentResponses.Count == 0
+            ? []
+            : (await _client.From<MatchSelectionRow>()
+                .Filter(s => s.ResponseId, Constants.Operator.In, presentResponses.Select(r => r.Id).ToList())
+                .Get()).Models;
+        var selectedResponseIds = selections.Select(s => s.ResponseId).ToHashSet();
+
+        var selectedUserIdsByMatchId = presentResponses
+            .Where(r => selectedResponseIds.Contains(r.Id))
+            .GroupBy(r => r.MatchId!.Value)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)g.Select(r => r.UserId!.Value).ToList());
+
+        return FindDoubleSelectionConflicts(currentMatch, otherMatches, competitionLabelById, selectedUserIdsByMatchId);
+    }
+
+    /// <summary>
     /// Coche/décoche un Présent dans la Sélection (#118) — écriture immédiate en base, pas de
     /// brouillon, une ligne `match_selection` par Réponse Présent sélectionnée.
     /// </summary>
@@ -606,6 +646,74 @@ public sealed class MatchService
     /// Réponses/Entraînements passés. Pure — testée directement en unitaire.
     /// </summary>
     internal static bool IsSelectionReadOnly(DateTime startsAt, DateTime now) => startsAt <= now;
+
+    /// <summary>
+    /// Deux Matchs tombent-ils sur le même weekend (CONTEXT.md § Double sélection) : vendredi,
+    /// samedi et dimanche d'une même semaine civile, jour entier, à l'heure de Paris comme
+    /// <see cref="FilterByHorizon"/>. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static bool IsSameWeekend(DateTime a, DateTime b)
+    {
+        var anchorA = WeekendAnchor(TimeZoneInfo.ConvertTimeFromUtc(a, TrainingService.ParisTimeZone).Date);
+        var anchorB = WeekendAnchor(TimeZoneInfo.ConvertTimeFromUtc(b, TrainingService.ParisTimeZone).Date);
+        return anchorA is not null && anchorA == anchorB;
+    }
+
+    /// <summary>
+    /// Date du samedi d'ancrage du weekend contenant cette date — vendredi/samedi/dimanche
+    /// seulement, un Match en semaine (lundi-jeudi) n'appartient à aucun weekend.
+    /// </summary>
+    private static DateTime? WeekendAnchor(DateTime date) => date.DayOfWeek switch
+    {
+        DayOfWeek.Friday => date.AddDays(1),
+        DayOfWeek.Saturday => date,
+        DayOfWeek.Sunday => date.AddDays(-1),
+        _ => null,
+    };
+
+    /// <summary>
+    /// Double sélection (CONTEXT.md, issue #170) : pour chaque Joueur, les autres Matchs de la même
+    /// Équipe (Compétition différente) où il est déjà Sélectionné le même weekend que
+    /// <paramref name="currentMatch"/>. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static Dictionary<Guid, IReadOnlyList<DoubleSelectionConflict>> FindDoubleSelectionConflicts(
+        MatchRow currentMatch,
+        IReadOnlyList<MatchRow> otherMatchesSameTeam,
+        IReadOnlyDictionary<Guid, string> competitionLabelById,
+        IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> selectedUserIdsByMatchId)
+    {
+        var conflictsByUserId = new Dictionary<Guid, List<DoubleSelectionConflict>>();
+        var candidates = otherMatchesSameTeam.Where(m =>
+            !m.Cancelled
+            && m.CompetitionId != currentMatch.CompetitionId
+            && m.StartsAt is not null
+            && IsSameWeekend(m.StartsAt.Value, currentMatch.StartsAt!.Value));
+
+        foreach (var candidate in candidates)
+        {
+            if (!selectedUserIdsByMatchId.TryGetValue(candidate.Id, out var selectedUserIds))
+            {
+                continue;
+            }
+
+            var conflict = new DoubleSelectionConflict(
+                competitionLabelById.GetValueOrDefault(candidate.CompetitionId, "?"), candidate.StartsAt!.Value);
+            foreach (var userId in selectedUserIds)
+            {
+                if (!conflictsByUserId.TryGetValue(userId, out var conflicts))
+                {
+                    conflicts = [];
+                    conflictsByUserId[userId] = conflicts;
+                }
+
+                conflicts.Add(conflict);
+            }
+        }
+
+        return conflictsByUserId.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<DoubleSelectionConflict>)kv.Value);
+    }
+
+    public readonly record struct DoubleSelectionConflict(string CompetitionLabel, DateTime StartsAt);
 
     /// <summary>
     /// Texte copié pour le partage WhatsApp de la Sélection (variante C retenue, issue #90) — en-tête
