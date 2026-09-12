@@ -33,15 +33,24 @@ public sealed class AppVersionService
             buildInfo = null;
         }
 
-        return FormatVersionLabel(buildInfo?.Commit);
+        return FormatVersionLabel(buildInfo?.Commit, buildInfo?.DeployedAt);
     }
 
     /// <summary>
-    /// Formate le libellé affiché à partir du hash de commit court. Pure — testée directement en
-    /// unitaire.
+    /// Formate le libellé affiché à partir du hash de commit court et de la date de déploiement.
+    /// Pure — testée directement en unitaire.
     /// </summary>
-    internal static string FormatVersionLabel(string? commit) =>
-        $"commit : {(string.IsNullOrWhiteSpace(commit) ? "dev" : commit)}";
+    internal static string FormatVersionLabel(string? commit, string? deployedAt)
+    {
+        if (string.IsNullOrWhiteSpace(commit))
+        {
+            return "commit : dev";
+        }
 
-    private sealed record BuildInfo(string? Commit);
+        return string.IsNullOrWhiteSpace(deployedAt)
+            ? $"commit : {commit}"
+            : $"commit : {commit} — {deployedAt}";
+    }
+
+    private sealed record BuildInfo(string? Commit, string? DeployedAt);
 }
