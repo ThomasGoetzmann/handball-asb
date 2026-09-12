@@ -1,9 +1,11 @@
 @page "/matchs/{MatchId:guid}/selection"
 @layout AppLayout
 @inherits AuthenticatedPageBase
+@using System.Globalization
 @using HandballAsb.Web.Auth
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Models
+@using HandballAsb.Web.Trainings
 @inject MatchService MatchService
 @inject MatchSelectionClipboard MatchSelectionClipboard
 
@@ -70,6 +72,26 @@ else if (_match is not null)
                         }
                         @player.Name
                     </label>
+                    @if (_conflictsByUserId.TryGetValue(player.UserId, out var conflicts) && conflicts.Count > 0)
+                    {
+                        <span class="double-selection-wrap">
+                            <button type="button" class="double-selection-trigger"
+                                    @onclick="() => ToggleConflicts(player.UserId)" title="Double sélection">
+                                <i class="bi bi-exclamation-triangle"></i>
+                            </button>
+                            @if (_openConflictsForUserId == player.UserId)
+                            {
+                                <div class="double-selection-backdrop" @onclick="CloseConflicts"></div>
+                                <div class="double-selection-dropdown">
+                                    <p class="double-selection-title">Double sélection</p>
+                                    @foreach (var conflict in conflicts)
+                                    {
+                                        <p class="double-selection-line">@conflict.CompetitionLabel · @FormatConflictDate(conflict.StartsAt)</p>
+                                    }
+                                </div>
+                            }
+                        </span>
+                    }
                 </li>
             }
         </ul>
@@ -87,6 +109,9 @@ else if (_match is not null)
     private string? _actionError;
     private List<PresentPlayer> _players = [];
     private bool _copied;
+    private IReadOnlyDictionary<Guid, IReadOnlyList<MatchService.DoubleSelectionConflict>> _conflictsByUserId =
+        new Dictionary<Guid, IReadOnlyList<MatchService.DoubleSelectionConflict>>();
+    private Guid? _openConflictsForUserId;
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
@@ -107,10 +132,25 @@ else if (_match is not null)
         _currentUserId = authenticated.UserId;
         _readOnly = MatchService.IsSelectionReadOnly(match.StartsAt!.Value, DateTime.UtcNow);
         _players = (await MatchService.LoadPresentPlayersAsync(MatchId, match.TeamId)).ToList();
+        _conflictsByUserId = await MatchService.LoadDoubleSelectionConflictsAsync(match);
         _loading = false;
     }
 
     private static string Plural(int count) => count > 1 ? "s" : "";
+
+    private void ToggleConflicts(Guid userId) =>
+        _openConflictsForUserId = _openConflictsForUserId == userId ? null : userId;
+
+    private void CloseConflicts() => _openConflictsForUserId = null;
+
+    // Même convention d'affichage que MatchCard.FormatDate (heure de Paris), en abrégé (ex. "sam.
+    // 12") : le détail d'un conflit de Double sélection tient sur une ligne courte.
+    private static string FormatConflictDate(DateTime startsAt)
+    {
+        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone);
+        var culture = CultureInfo.GetCultureInfo("fr-FR");
+        return $"{startsAtParis.ToString("ddd", culture)} {startsAtParis.Day}";
+    }
 
     // Rang de Sélection (1er, 2e, ...) : indique à l'Entraîneur le combientième Joueur il est en
     // train de sélectionner. Basé sur SelectedAt, pas sur l'ordre d'affichage — recalculé à chaque
