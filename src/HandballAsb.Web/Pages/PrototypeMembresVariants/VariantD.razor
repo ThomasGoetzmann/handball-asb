@@ -1,9 +1,9 @@
 @* Variante D — reprend la Variante B retenue (colonne "Rôles" dédiée, nom = seul lien cliquable,
    compteur de résultats), mais résout la largeur en remplaçant les 2 colonnes fixes par Équipe par
    un filtre "Équipe" au-dessus du tableau : "Toutes les Équipes" affiche une colonne "Équipes"
-   compacte (texte, pas de matrice) ; sélectionner une Équipe précise réduit le tableau à ses 2
-   colonnes Joueur/Entraîneur (jamais plus de 2 colonnes de rôle à la fois, quel que soit le nombre
-   d'Équipes du Club). *@
+   compacte (texte, pas de matrice) et liste tout le monde ; sélectionner une Équipe précise réduit
+   le tableau à ses 2 colonnes Joueur/Entraîneur (jamais plus de 2 colonnes de rôle à la fois) ET
+   filtre la liste aux seuls Membres Joueur et/ou Entraîneur de cette Équipe (retenu sur #176). *@
 @using HandballAsb.Web.Pages.PrototypeMembresVariants
 
 <div class="proto-search-bar">
@@ -182,6 +182,7 @@ else
     {
         var value = (string?)e.Value;
         _selectedTeamId = string.IsNullOrEmpty(value) ? null : Guid.Parse(value);
+        ApplyFilter();
     }
 
     private void ApplyFilter()
@@ -189,6 +190,7 @@ else
         var needle = SearchNormalizer.Normalize(_search);
         _filtered = Members
             .Where(m => needle.Length == 0 || SearchNormalizer.Normalize(m.DisplayName).Contains(needle))
+            .Where(m => _selectedTeamId is null || m.TeamRoles.Any(t => t.TeamId == _selectedTeamId && (t.IsPlayer || t.IsCoach)))
             .ToList();
     }
 
