@@ -659,12 +659,6 @@ body {
     cursor: pointer;
 }
 
-/* Gestion d'équipes (issue #75, remplace l'Invitation) : formulaire de création (même structure que
-   .cancellation-form) + matrice Utilisateur × Équipe × Rôle. */
-.members-create-form {
-    margin-bottom: 14px;
-}
-
 .members-table {
     width: 100%;
     border-collapse: collapse;
@@ -736,8 +730,7 @@ body {
     font: inherit;
 }
 
-/* Nom du Membre (issue #180) : lien inerte pour l'instant, sans action — anticipe la navigation
-   vers la fiche Membre (issue #177, pas encore construite). */
+/* Nom du Membre (issue #180) : ouvre sa fiche d'édition (issue #181, MemberEditForm). */
 .members-list-name-link {
     color: var(--accent);
     text-decoration: underline;
@@ -758,6 +751,113 @@ body {
 .members-list-teams-summary {
     font-size: 12px;
     white-space: normal;
+}
+
+/* Parcours Inscrire et fiche Membre (résolutions #175/#177, issue #181) : même modèle
+   puces+accordéon+récapitulatif, prototypé sur les branches research/prototype-inscrire-175 et
+   research/prototype-fiche-membre-177 (classes proto-* renommées member-wizard-* et member-role-*). */
+/* Même gabarit que .cancellation-form > button (ex. "Relancer l'import FFHB", Administration.razor) :
+   pleine largeur, mêmes couleurs/bordure/rayon — pas un style propre à cet écran. */
+.members-inscrire-button {
+    display: block;
+    width: calc(100% - 32px);
+    margin: 0 16px 14px;
+    padding: 8px 0;
+    border-radius: var(--radius);
+    border: 1px solid var(--ink);
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.member-wizard-form {
+    margin-bottom: 14px;
+}
+
+.member-wizard-error-banner ul {
+    margin: 0.3rem 0 0;
+    padding-left: 1.2rem;
+}
+
+.member-role-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.4rem 0;
+}
+
+.member-role-chips .chip {
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    padding: 0.3rem 0.8rem;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.member-role-chips .chip.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+
+.member-role-accordion {
+    margin: 0.3rem 0 0.6rem;
+    padding: 0.5rem;
+    border-left: 3px solid var(--accent);
+}
+
+.member-wizard-nav {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+/* Même gabarit que .cancellation-form > button, pour que Confirmer matche visuellement les autres
+   boutons d'action primaires ; Modifier reprend le gabarit neutre de .block-toggle. */
+.member-wizard-nav button {
+    flex: 1;
+    padding: 8px 0;
+    border-radius: var(--radius);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.member-wizard-nav .member-wizard-btn-primary {
+    border: 1px solid var(--ink);
+    background: var(--accent);
+    color: #fff;
+}
+
+.member-wizard-nav .member-wizard-btn-secondary {
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+}
+
+.member-wizard-summary p {
+    margin: 0.25rem 0;
+}
+
+.member-wizard-confirmed {
+    margin: 0 16px 0.5rem;
+}
+
+.member-wizard-return-link {
+    display: block;
+    margin: 0.5rem 16px 1rem;
+    color: var(--accent);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.member-block-section {
+    margin: 0 16px 1rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 /* Boutons de tri des colonnes (écran Statistiques, issue #121) : rendu comme un simple en-tête

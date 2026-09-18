@@ -2,6 +2,7 @@
 @layout AppLayout
 @inherits AuthenticatedPageBase
 @using HandballAsb.Web.Auth
+@using HandballAsb.Web.Components.Members
 @using HandballAsb.Web.Members
 @using HandballAsb.Web.Models
 @inject MembersService MembersService
@@ -14,98 +15,121 @@
 else
 {
     <div class="panel-header">
-        <a href="/" class="back">← Retour</a>
+        @if (_editingMember is not null)
+        {
+            <button type="button" class="back" @onclick="() => _editingMember = null">← Retour</button>
+        }
+        else
+        {
+            <a href="/" class="back">← Retour</a>
+        }
         <b>Membres</b>
         <span></span>
     </div>
 
-    <div class="members-list-search-bar">
-        <input type="search" placeholder="Rechercher un Membre…" value="@_search" @oninput="OnSearchInput" />
-        <span class="members-list-search-count">@_filtered.Count résultat@(_filtered.Count > 1 ? "s" : "")</span>
-    </div>
-
-    <div class="members-list-team-filter">
-        <label>
-            Équipe
-            <select @onchange="OnTeamFilterChange">
-                <option value="" selected="@(_teamFilterValue == "")">Toutes les Équipes</option>
-                <option value="unassigned" selected="@(_teamFilterValue == "unassigned")">Bénévoles</option>
-                @foreach (var team in _teams)
-                {
-                    <option value="@team.Id" selected="@(_teamFilterValue == team.Id.ToString())">@team.Name</option>
-                }
-            </select>
-        </label>
-    </div>
-
-    @if (_filtered.Count == 0)
+    @if (_editingMember is { } editingMember)
     {
-        <p class="empty">Aucun Membre ne correspond à la recherche.</p>
+        <MemberEditForm Member="editingMember" Roles="_roles" CanManageUsers="_canManageUsers"
+                         OnSaved="ReloadAsync" OnReturn="() => _editingMember = null" />
     }
     else
     {
-        <table class="members-table">
-            <thead>
-                <tr>
-                    <th>Membre</th>
-                    <th>Rôles</th>
-                    @if (_filter.Kind == MemberTeamFilterKind.All)
+        <MemberCreateForm Teams="_teams" OnCreated="ReloadAsync" />
+
+        <div class="members-list-search-bar">
+            <input type="search" placeholder="Rechercher un Membre…" value="@_search" @oninput="OnSearchInput" />
+            <span class="members-list-search-count">@_filtered.Count résultat@(_filtered.Count > 1 ? "s" : "")</span>
+        </div>
+
+        <div class="members-list-team-filter">
+            <label>
+                Équipe
+                <select @onchange="OnTeamFilterChange">
+                    <option value="" selected="@(_teamFilterValue == "")">Toutes les Équipes</option>
+                    <option value="unassigned" selected="@(_teamFilterValue == "unassigned")">Bénévoles</option>
+                    @foreach (var team in _teams)
                     {
-                        <th>Équipes</th>
+                        <option value="@team.Id" selected="@(_teamFilterValue == team.Id.ToString())">@team.Name</option>
                     }
-                    else if (_filter.Kind == MemberTeamFilterKind.Team)
-                    {
-                        <th>Joueur</th>
-                        <th>Entraîneur</th>
-                    }
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var member in _filtered)
-                {
-                    var cell = _filter.Kind == MemberTeamFilterKind.Team
-                        ? member.TeamRoles.FirstOrDefault(t => t.TeamId == _filter.TeamId)
-                        : null;
+                </select>
+            </label>
+        </div>
+
+        @if (_filtered.Count == 0)
+        {
+            <p class="empty">Aucun Membre ne correspond à la recherche.</p>
+        }
+        else
+        {
+            <table class="members-table">
+                <thead>
                     <tr>
-                        <td><a class="members-list-name-link" href="javascript:void(0)">@member.DisplayName</a></td>
-                        <td class="members-list-roles-cell">
-                            @if (member.IsAdmin)
-                            {
-                                <span class="admin-badge">Admin</span>
-                            }
-                            @if (member.IsManager)
-                            {
-                                <span class="admin-badge">Responsable</span>
-                            }
-                            @if (member.IsVolunteer)
-                            {
-                                <span class="admin-badge">Bénévole</span>
-                            }
-                            @if (!member.IsAdmin && !member.IsManager && !member.IsVolunteer)
-                            {
-                                <span class="members-list-no-role">—</span>
-                            }
-                        </td>
+                        <th>Membre</th>
+                        <th>Rôles</th>
                         @if (_filter.Kind == MemberTeamFilterKind.All)
                         {
-                            <td class="members-list-teams-summary">@TeamsSummary(member)</td>
+                            <th>Équipes</th>
                         }
                         else if (_filter.Kind == MemberTeamFilterKind.Team)
                         {
-                            <td>@(cell is { IsPlayer: true } ? "✓" : "—")</td>
-                            <td>@(cell is { IsCoach: true } ? "✓" : "—")</td>
+                            <th>Joueur</th>
+                            <th>Entraîneur</th>
                         }
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach (var member in _filtered)
+                    {
+                        var cell = _filter.Kind == MemberTeamFilterKind.Team
+                            ? member.TeamRoles.FirstOrDefault(t => t.TeamId == _filter.TeamId)
+                            : null;
+                        <tr>
+                            <td><a class="members-list-name-link" href="javascript:void(0)" @onclick="() => _editingMember = member">@member.DisplayName</a></td>
+                            <td class="members-list-roles-cell">
+                                @if (member.IsAdmin)
+                                {
+                                    <span class="admin-badge">Admin</span>
+                                }
+                                @if (member.IsManager)
+                                {
+                                    <span class="admin-badge">Responsable</span>
+                                }
+                                @if (member.IsVolunteer)
+                                {
+                                    <span class="admin-badge">Bénévole</span>
+                                }
+                                @if (!member.IsAdmin && !member.IsManager && !member.IsVolunteer)
+                                {
+                                    <span class="members-list-no-role">—</span>
+                                }
+                            </td>
+                            @if (_filter.Kind == MemberTeamFilterKind.All)
+                            {
+                                <td class="members-list-teams-summary">@TeamsSummary(member)</td>
+                            }
+                            else if (_filter.Kind == MemberTeamFilterKind.Team)
+                            {
+                                <td>@(cell is { IsPlayer: true } ? "✓" : "—")</td>
+                                <td>@(cell is { IsCoach: true } ? "✓" : "—")</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
     }
 }
 
 @code {
     private IReadOnlyList<TeamRow> _teams = [];
+    private IReadOnlyList<RoleRow> _roles = [];
     private IReadOnlyList<MemberListRow>? _rows;
     private List<MemberListRow> _filtered = [];
+    private bool _canManageUsers;
+
+    // Membre dont la fiche est ouverte (issue #181) — null = liste ; remplace la recherche/le
+    // tableau plutôt qu'une route dédiée (même geste "sur place" que le bouton + Inscrire).
+    private MemberListRow? _editingMember;
 
     private string _search = string.Empty;
 
@@ -121,10 +145,28 @@ else
             return;
         }
 
+        _canManageUsers = true;
+        _roles = await MembersService.LoadRolesAsync();
+        await ReloadAsync();
+    }
+
+    /// <summary>
+    /// Recharge Équipes/Membres (création Inscrire, sauvegarde fiche, ou Blocage — issue #181) et
+    /// réapplique le filtre courant. Si une fiche est ouverte, la resynchronise avec l'état serveur
+    /// tout juste écrit plutôt que de la fermer — <see cref="MembersList"/> reste sur la fiche,
+    /// le lien "← Retour" explicite ramène à la liste.
+    /// </summary>
+    private async Task ReloadAsync()
+    {
         _teams = await MembersService.LoadTeamsAsync();
         var rows = await MembersService.LoadMemberListRowsAsync(_teams);
         _rows = rows;
         ApplyFilter();
+
+        if (_editingMember is { } editing)
+        {
+            _editingMember = rows.FirstOrDefault(r => r.UserId == editing.UserId) ?? _editingMember;
+        }
     }
 
     private void OnSearchInput(ChangeEventArgs e)

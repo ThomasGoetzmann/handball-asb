@@ -5,8 +5,12 @@ namespace HandballAsb.Web.Members;
 
 /// <summary>
 /// Client de l'Edge Function <c>create-user</c> (supabase/functions/create-user, issue #75) :
-/// appelée avec le JWT de l'Entraîneur/Admin déjà connecté — c'est cette identité qui prouve son
+/// appelée avec le JWT de l'Admin/Responsable déjà connecté — c'est cette identité qui prouve son
 /// autorisation côté Function, pas de logique de rôle dupliquée ici.
+///
+/// Réécriture atomique (issue #181, parcours Inscrire) : Adhésions Joueur/Entraîneur
+/// (playerTeamIds/coachTeamIds) et Rôles globaux Bénévole/Responsable (globalRoles) créés dans le
+/// même appel que l'identité — jamais en plusieurs étapes séparées.
 /// </summary>
 public sealed class CreateUserClient
 {
@@ -26,7 +30,12 @@ public sealed class CreateUserClient
             ?? throw new InvalidOperationException("Configuration manquante : Supabase:AnonKey (wwwroot/appsettings.json).");
     }
 
-    public async Task<CreateUserResponse> CreateAsync(string email, string displayName)
+    public async Task<CreateUserResponse> CreateAsync(
+        string email,
+        string displayName,
+        IReadOnlyList<Guid> playerTeamIds,
+        IReadOnlyList<Guid> coachTeamIds,
+        IReadOnlyList<string> globalRoles)
     {
         var accessToken = _client.Auth.CurrentSession?.AccessToken;
         if (accessToken is null)
@@ -38,7 +47,7 @@ public sealed class CreateUserClient
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, $"{_supabaseUrl}/functions/v1/create-user")
             {
-                Content = JsonContent.Create(new { email, displayName }),
+                Content = JsonContent.Create(new { email, displayName, playerTeamIds, coachTeamIds, globalRoles }),
             };
             request.Headers.Add("apikey", _anonKey);
             request.Headers.Add("Authorization", $"Bearer {accessToken}");

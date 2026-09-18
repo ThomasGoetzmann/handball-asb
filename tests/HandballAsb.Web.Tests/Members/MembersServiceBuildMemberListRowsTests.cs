@@ -54,9 +54,23 @@ public class MembersServiceBuildMemberListRowsTests
 
         // Assert
         var row = Assert.Single(rows);
-        Assert.True(row is { IsAdmin: false, IsManager: false, IsVolunteer: false });
+        Assert.True(row is { IsAdmin: false, IsManager: false, IsVolunteer: false, Blocked: false });
         var cell = Assert.Single(row.TeamRoles);
         Assert.True(cell is { TeamName: "SM", IsPlayer: false, IsCoach: false });
+    }
+
+    [Fact]
+    public void UnUtilisateurBloqueReporteLeFlagBlocked()
+    {
+        // Arrange : Blocage (issue #181, fiche Membre) — porté par `user.blocked`, indépendant des Rôles.
+        var user = User("Jojo");
+        user.Blocked = true;
+
+        // Act
+        var rows = MembersService.BuildMemberListRows([user], [], [], Roles, []);
+
+        // Assert
+        Assert.True(Assert.Single(rows).Blocked);
     }
 
     [Fact]

@@ -1,0 +1,210 @@
+@using HandballAsb.Web.Members
+@using HandballAsb.Web.Models
+@inject CreateUserClient CreateUserClient
+
+@* Parcours Inscrire (résolution #175, Variante D, issue #181) : Identité d'abord, puis puces de
+   Rôle (Joueur/Entraîneur/Responsable/Bénévole) — Joueur et/ou Entraîneur ouvre un accordéon
+   d'Équipes par Rôle scopé. Validation groupée à la soumission, puis récapitulatif
+   (Modifier/Confirmer) avant l'appel atomique réel à create-user. Bouton "+ Inscrire" en haut de
+   l'écran Membres, repliant/dépliant ce formulaire sur place — pas de route dédiée. *@
+
+@if (!_expanded)
+{
+    <button type="button" class="members-inscrire-button" @onclick="() => _expanded = true">+ Inscrire</button>
+}
+else if (_reviewing)
+{
+    <div class="cancellation-form member-wizard-form">
+        @if (_submitError is not null)
+        {
+            <p class="error">@_submitError</p>
+        }
+        <div class="member-wizard-summary">
+            <p><b>Email</b> — @_email</p>
+            <p><b>Nom affiché</b> — @_displayName</p>
+            <p><b>Rôles</b> — @RolesSummary()</p>
+            @if (_isPlayer)
+            {
+                <p><b>Équipes (Joueur)</b> — @TeamsSummary(_playerTeams)</p>
+            }
+            @if (_isCoach)
+            {
+                <p><b>Équipes (Entraîneur)</b> — @TeamsSummary(_coachTeams)</p>
+            }
+        </div>
+        <div class="member-wizard-nav">
+            <button type="button" class="member-wizard-btn-secondary" @onclick="() => _reviewing = false">Modifier</button>
+            <button type="button" class="member-wizard-btn-primary" disabled="@_submitting" @onclick="ConfirmAsync">
+                @(_submitting ? "Création…" : "Confirmer")
+            </button>
+        </div>
+    </div>
+}
+else
+{
+    <div class="cancellation-form member-wizard-form">
+        @if (_errors.Count > 0)
+        {
+            <div class="error member-wizard-error-banner">
+                <b>Corrige avant de continuer :</b>
+                <ul>
+                    @foreach (var error in _errors)
+                    {
+                        <li>@error</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <label>
+            Email
+            <input type="email" @bind="_email" @bind:event="oninput" required />
+        </label>
+        <label>
+            Nom affiché
+            <input type="text" @bind="_displayName" @bind:event="oninput" required />
+        </label>
+
+        <div class="member-role-chips">
+            <button type="button" class="@(_isPlayer ? "chip active" : "chip")" @onclick="() => _isPlayer = !_isPlayer">Joueur</button>
+            <button type="button" class="@(_isCoach ? "chip active" : "chip")" @onclick="() => _isCoach = !_isCoach">Entraîneur</button>
+            <button type="button" class="@(_isManager ? "chip active" : "chip")" @onclick="() => _isManager = !_isManager">Responsable</button>
+            <button type="button" class="@(_isVolunteer ? "chip active" : "chip")" @onclick="() => _isVolunteer = !_isVolunteer">Bénévole</button>
+        </div>
+
+        @if (_isPlayer)
+        {
+            <div class="member-role-accordion">
+                <b>Équipes comme Joueur</b>
+                <div class="member-role-chips">
+                    @foreach (var team in Teams)
+                    {
+                        <button type="button" class="@(_playerTeams.Contains(team.Id) ? "chip active" : "chip")" @onclick="() => ToggleTeam(_playerTeams, team.Id)">@team.Name</button>
+                    }
+                </div>
+            </div>
+        }
+        @if (_isCoach)
+        {
+            <div class="member-role-accordion">
+                <b>Équipes comme Entraîneur</b>
+                <div class="member-role-chips">
+                    @foreach (var team in Teams)
+                    {
+                        <button type="button" class="@(_coachTeams.Contains(team.Id) ? "chip active" : "chip")" @onclick="() => ToggleTeam(_coachTeams, team.Id)">@team.Name</button>
+                    }
+                </div>
+            </div>
+        }
+
+        <button type="button" @onclick="ReviewOrShowErrors">Créer l'Inscription</button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamRow> Teams { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public EventCallback OnCreated { get; set; }
+
+    private bool _expanded;
+    private bool _reviewing;
+    private string _email = string.Empty;
+    private string _displayName = string.Empty;
+    private bool _isPlayer;
+    private bool _isCoach;
+    private bool _isManager;
+    private bool _isVolunteer;
+    private readonly HashSet<Guid> _playerTeams = [];
+    private readonly HashSet<Guid> _coachTeams = [];
+    private readonly List<string> _errors = [];
+    private string? _submitError;
+    private bool _submitting;
+
+    private static void ToggleTeam(HashSet<Guid> set, Guid teamId)
+    {
+        if (!set.Remove(teamId))
+        {
+            set.Add(teamId);
+        }
+    }
+
+    private void ReviewOrShowErrors()
+    {
+        _errors.Clear();
+        if (_email.Length == 0)
+        {
+            _errors.Add("L'email est requis.");
+        }
+        if (_displayName.Length == 0)
+        {
+            _errors.Add("Le nom affiché est requis.");
+        }
+        _errors.AddRange(MembersService.ValidateRoleSelection(
+            _isPlayer, _isCoach, _isManager, _isVolunteer, _playerTeams.Count, _coachTeams.Count));
+
+        if (_errors.Count > 0)
+        {
+            return;
+        }
+
+        _submitError = null;
+        _reviewing = true;
+    }
+
+    private string RolesSummary()
+    {
+        var roles = new List<string>();
+        if (_isPlayer) roles.Add("Joueur");
+        if (_isCoach) roles.Add("Entraîneur");
+        if (_isManager) roles.Add("Responsable");
+        if (_isVolunteer) roles.Add("Bénévole");
+        return string.Join(", ", roles);
+    }
+
+    private string TeamsSummary(HashSet<Guid> teamIds) =>
+        string.Join(", ", Teams.Where(t => teamIds.Contains(t.Id)).Select(t => t.Name));
+
+    private async Task ConfirmAsync()
+    {
+        _submitting = true;
+        try
+        {
+            var globalRoles = new List<string>();
+            if (_isManager) globalRoles.Add("manager");
+            if (_isVolunteer) globalRoles.Add("volunteer");
+
+            var result = await CreateUserClient.CreateAsync(
+                _email, _displayName, _playerTeams.ToList(), _coachTeams.ToList(), globalRoles);
+            if (result.Id is null)
+            {
+                _submitError = result.Error;
+                return;
+            }
+
+            Reset();
+            await OnCreated.InvokeAsync();
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private void Reset()
+    {
+        _expanded = false;
+        _reviewing = false;
+        _email = string.Empty;
+        _displayName = string.Empty;
+        _isPlayer = false;
+        _isCoach = false;
+        _isManager = false;
+        _isVolunteer = false;
+        _playerTeams.Clear();
+        _coachTeams.Clear();
+        _errors.Clear();
+        _submitError = null;
+    }
+}

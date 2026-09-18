@@ -13,7 +13,7 @@ public class MembersServiceFilterMemberListRowsTests
     private static readonly MemberTeamRoleCell NoRoleOnTeam = new(TeamId, "SM", IsPlayer: false, IsCoach: false);
 
     private static MemberListRow Row(string displayName, MemberTeamRoleCell teamRole) =>
-        new(Guid.NewGuid(), displayName, IsAdmin: false, IsManager: false, IsVolunteer: false, [teamRole]);
+        new(Guid.NewGuid(), displayName, IsAdmin: false, IsManager: false, IsVolunteer: false, Blocked: false, [teamRole]);
 
     [Fact]
     public void RechercheVideEtFiltreToutesLesEquipesGardeToutesLesLignes()

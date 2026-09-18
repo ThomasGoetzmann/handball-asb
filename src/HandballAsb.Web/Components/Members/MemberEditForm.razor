@@ -1,0 +1,298 @@
+@using HandballAsb.Web.Members
+@using HandballAsb.Web.Models
+@using HandballAsb.Web.Profile
+@inject MembersService MembersService
+@inject SetUserBlockedClient SetUserBlockedClient
+
+@* Fiche Membre (résolution #177, Variante D, issue #181) : rapproche l'édition du modèle retenu
+   sur Inscrire (#175 D) plutôt que la matrice Équipe×Rôle de l'écran Équipe existant. Identité
+   d'abord, puces de Rôle, accordéon d'Équipes par Rôle scopé, validation groupée puis récapitulatif
+   (Modifier/Confirmer). Le Blocage reste hors de ce parcours : sous-section réservée
+   gerer_utilisateurs, sauvegarde immédiate. *@
+
+@if (_reviewing)
+{
+    <div class="cancellation-form member-wizard-form">
+        @if (_submitError is not null)
+        {
+            <p class="error">@_submitError</p>
+        }
+        <div class="member-wizard-summary">
+            <p><b>Nom affiché</b> — @_displayName</p>
+            <p><b>Rôles</b> — @RolesSummary()</p>
+            @if (_isPlayer)
+            {
+                <p><b>Équipes (Joueur)</b> — @TeamsSummary(_playerTeams)</p>
+            }
+            @if (_isCoach)
+            {
+                <p><b>Équipes (Entraîneur)</b> — @TeamsSummary(_coachTeams)</p>
+            }
+        </div>
+        <div class="member-wizard-nav">
+            <button type="button" class="member-wizard-btn-secondary" @onclick="() => _reviewing = false">Modifier</button>
+            <button type="button" class="member-wizard-btn-primary" disabled="@_submitting" @onclick="ConfirmAsync">
+                @(_submitting ? "Enregistrement…" : "Confirmer")
+            </button>
+        </div>
+    </div>
+}
+else if (_confirmed)
+{
+    <p class="member-wizard-confirmed">✓ Modifications enregistrées.</p>
+    <a href="javascript:void(0)" class="member-wizard-return-link" @onclick="() => OnReturn.InvokeAsync()">← Retour à la liste Membres</a>
+}
+else
+{
+    <div class="cancellation-form member-wizard-form">
+        @if (_errors.Count > 0)
+        {
+            <div class="error member-wizard-error-banner">
+                <b>Corrige avant de continuer :</b>
+                <ul>
+                    @foreach (var error in _errors)
+                    {
+                        <li>@error</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <label>
+            Nom affiché
+            <input type="text" @bind="_displayName" @bind:event="oninput" required />
+        </label>
+        @if (Member.IsAdmin)
+        {
+            <span class="admin-badge">Admin</span>
+        }
+
+        <div class="member-role-chips">
+            <button type="button" class="@(_isPlayer ? "chip active" : "chip")" @onclick="() => _isPlayer = !_isPlayer">Joueur</button>
+            <button type="button" class="@(_isCoach ? "chip active" : "chip")" @onclick="() => _isCoach = !_isCoach">Entraîneur</button>
+            <button type="button" class="@(_isManager ? "chip active" : "chip")" @onclick="() => _isManager = !_isManager">Responsable</button>
+            <button type="button" class="@(_isVolunteer ? "chip active" : "chip")" @onclick="() => _isVolunteer = !_isVolunteer">Bénévole</button>
+        </div>
+
+        @if (_isPlayer)
+        {
+            <div class="member-role-accordion">
+                <b>Équipes comme Joueur</b>
+                <div class="member-role-chips">
+                    @foreach (var team in Member.TeamRoles)
+                    {
+                        <button type="button" class="@(_playerTeams.Contains(team.TeamId) ? "chip active" : "chip")" @onclick="() => ToggleTeam(_playerTeams, team.TeamId)">@team.TeamName</button>
+                    }
+                </div>
+            </div>
+        }
+        @if (_isCoach)
+        {
+            <div class="member-role-accordion">
+                <b>Équipes comme Entraîneur</b>
+                <div class="member-role-chips">
+                    @foreach (var team in Member.TeamRoles)
+                    {
+                        <button type="button" class="@(_coachTeams.Contains(team.TeamId) ? "chip active" : "chip")" @onclick="() => ToggleTeam(_coachTeams, team.TeamId)">@team.TeamName</button>
+                    }
+                </div>
+            </div>
+        }
+
+        <button type="button" @onclick="ReviewOrShowErrors">Enregistrer les modifications</button>
+    </div>
+}
+
+@if (CanManageUsers)
+{
+    <span class="settings-section-title">Blocage</span>
+    <div class="member-block-section">
+        @if (_blockedError is not null)
+        {
+            <p class="error">@_blockedError</p>
+        }
+        @if (_blocked)
+        {
+            <span class="blocked-badge">Bloqué</span>
+        }
+        <button type="button" class="block-toggle" disabled="@_togglingBlocked" @onclick="ToggleBlockedAsync">
+            @(_blocked ? "Débloquer" : "Bloquer")
+        </button>
+    </div>
+}
+
+@if (!_reviewing && !_confirmed)
+{
+    <a href="javascript:void(0)" class="member-wizard-return-link" @onclick="() => OnReturn.InvokeAsync()">← Retour à la liste Membres</a>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public MemberListRow Member { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<RoleRow> Roles { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public bool CanManageUsers { get; set; }
+
+    // Invoqué juste après une sauvegarde réussie (rafraîchit les données du parent en tâche de fond,
+    // sans quitter la fiche — le message de confirmation reste visible jusqu'au clic sur Retour).
+    [Parameter, EditorRequired]
+    public EventCallback OnSaved { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback OnReturn { get; set; }
+
+    private Guid _playerRoleId;
+    private Guid _coachRoleId;
+    private Guid _managerRoleId;
+    private Guid _volunteerRoleId;
+
+    private string _displayName = string.Empty;
+    private bool _isPlayer;
+    private bool _isCoach;
+    private bool _isManager;
+    private bool _isVolunteer;
+    private bool _blocked;
+    private readonly HashSet<Guid> _playerTeams = [];
+    private readonly HashSet<Guid> _coachTeams = [];
+    private readonly List<string> _errors = [];
+    private bool _reviewing;
+    private bool _confirmed;
+    private bool _submitting;
+    private string? _submitError;
+    private bool _togglingBlocked;
+    private string? _blockedError;
+
+    protected override void OnParametersSet()
+    {
+        _playerRoleId = Roles.Single(r => r.Name == "player").Id;
+        _coachRoleId = Roles.Single(r => r.Name == "coach").Id;
+        _managerRoleId = Roles.Single(r => r.Name == "manager").Id;
+        _volunteerRoleId = Roles.Single(r => r.Name == "volunteer").Id;
+
+        _displayName = Member.DisplayName;
+        _isManager = Member.IsManager;
+        _isVolunteer = Member.IsVolunteer;
+        _blocked = Member.Blocked;
+
+        _playerTeams.Clear();
+        _coachTeams.Clear();
+        foreach (var team in Member.TeamRoles)
+        {
+            if (team.IsPlayer)
+            {
+                _playerTeams.Add(team.TeamId);
+            }
+            if (team.IsCoach)
+            {
+                _coachTeams.Add(team.TeamId);
+            }
+        }
+        _isPlayer = _playerTeams.Count > 0;
+        _isCoach = _coachTeams.Count > 0;
+    }
+
+    private static void ToggleTeam(HashSet<Guid> set, Guid teamId)
+    {
+        if (!set.Remove(teamId))
+        {
+            set.Add(teamId);
+        }
+    }
+
+    private void ReviewOrShowErrors()
+    {
+        _errors.Clear();
+        if (_displayName.Length == 0)
+        {
+            _errors.Add("Le nom affiché est requis.");
+        }
+        _errors.AddRange(MembersService.ValidateRoleSelection(
+            _isPlayer, _isCoach, _isManager, _isVolunteer, _playerTeams.Count, _coachTeams.Count));
+
+        if (_errors.Count > 0)
+        {
+            return;
+        }
+
+        _submitError = null;
+        _reviewing = true;
+    }
+
+    private string RolesSummary()
+    {
+        var roles = new List<string>();
+        if (_isPlayer) roles.Add("Joueur");
+        if (_isCoach) roles.Add("Entraîneur");
+        if (_isManager) roles.Add("Responsable");
+        if (_isVolunteer) roles.Add("Bénévole");
+        return roles.Count == 0 ? "aucun" : string.Join(", ", roles);
+    }
+
+    private string TeamsSummary(HashSet<Guid> teamIds) =>
+        string.Join(", ", Member.TeamRoles.Where(t => teamIds.Contains(t.TeamId)).Select(t => t.TeamName));
+
+    private async Task ConfirmAsync()
+    {
+        _submitting = true;
+        _submitError = null;
+        try
+        {
+            try
+            {
+                await MembersService.UpdateDisplayNameAsync(Member.UserId, _displayName);
+            }
+            catch (ArgumentException ex)
+            {
+                _submitError = ex.Message;
+                return;
+            }
+            catch (DisplayNameAlreadyTakenException)
+            {
+                _submitError = "Ce nom d'affichage est déjà pris.";
+                return;
+            }
+
+            foreach (var team in Member.TeamRoles)
+            {
+                await MembersService.SetRoleAsync(Member.UserId, team.TeamId, _playerRoleId, _playerTeams.Contains(team.TeamId));
+                await MembersService.SetRoleAsync(Member.UserId, team.TeamId, _coachRoleId, _coachTeams.Contains(team.TeamId));
+            }
+
+            await MembersService.SetGlobalRoleAsync(Member.UserId, _managerRoleId, _isManager);
+            await MembersService.SetGlobalRoleAsync(Member.UserId, _volunteerRoleId, _isVolunteer);
+
+            _reviewing = false;
+            _confirmed = true;
+            await OnSaved.InvokeAsync();
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private async Task ToggleBlockedAsync()
+    {
+        _togglingBlocked = true;
+        _blockedError = null;
+        try
+        {
+            var result = await SetUserBlockedClient.SetBlockedAsync(Member.UserId, !_blocked);
+            if (!result.Ok)
+            {
+                _blockedError = result.Error;
+                return;
+            }
+
+            _blocked = !_blocked;
+            await OnSaved.InvokeAsync();
+        }
+        finally
+        {
+            _togglingBlocked = false;
+        }
+    }
+}

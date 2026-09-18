@@ -14,6 +14,19 @@ function unusedDeps() {
   };
 }
 
+// Un corps de requête valide minimal : au moins un Rôle (ici Bénévole), condition requise
+// depuis la réécriture atomique (issue #181).
+function validBody(overrides: Record<string, unknown> = {}) {
+  return {
+    email: "joueur@example.test",
+    displayName: "Jojo",
+    playerTeamIds: [],
+    coachTeamIds: [],
+    globalRoles: ["volunteer"],
+    ...overrides,
+  };
+}
+
 Deno.test("répond 204 à une requête de préflight CORS (OPTIONS)", async () => {
   // Arrange
   const handle = createHandler(unusedDeps());
@@ -69,6 +82,66 @@ Deno.test("répond 400 si email ou displayName est absent du corps", async () =>
   assertEquals(response.status, 400);
 });
 
+Deno.test("répond 400 si aucun Rôle n'est fourni (ni Équipe ni Rôle global) — création atomique, issue #181", async () => {
+  // Arrange
+  const handle = createHandler(unusedDeps());
+  const request = new Request("https://example.test/create-user", {
+    method: "POST",
+    headers: { Authorization: "Bearer un-jwt" },
+    body: JSON.stringify(validBody({ playerTeamIds: [], coachTeamIds: [], globalRoles: [] })),
+  });
+
+  // Act
+  const response = await handle(request);
+
+  // Assert
+  assertEquals(response.status, 400);
+});
+
+Deno.test("répond 400 si globalRoles contient 'admin' (jamais assignable via l'UI, issue #181)", async () => {
+  // Arrange
+  const handle = createHandler(unusedDeps());
+  const request = new Request("https://example.test/create-user", {
+    method: "POST",
+    headers: { Authorization: "Bearer un-jwt" },
+    body: JSON.stringify(validBody({ globalRoles: ["admin"] })),
+  });
+
+  // Act
+  const response = await handle(request);
+
+  // Assert
+  assertEquals(response.status, 400);
+});
+
+Deno.test("transmet playerTeamIds/coachTeamIds/globalRoles à createUser (appel atomique, issue #181)", async () => {
+  // Arrange
+  const teamId = "10000000-0000-0000-0000-000000000001";
+  let receivedRoles: unknown;
+  const handle = createHandler({
+    isAuthorizedCaller: () => Promise.resolve(true),
+    createUser: (_email, _displayName, roles) => {
+      receivedRoles = roles;
+      return Promise.resolve({ id: "b6e6a0a0-0000-4000-8000-000000000000" });
+    },
+  });
+  const request = new Request("https://example.test/create-user", {
+    method: "POST",
+    headers: { Authorization: "Bearer un-jwt" },
+    body: JSON.stringify(validBody({
+      playerTeamIds: [teamId],
+      coachTeamIds: [],
+      globalRoles: ["manager"],
+    })),
+  });
+
+  // Act
+  await handle(request);
+
+  // Assert
+  assertEquals(receivedRoles, { playerTeamIds: [teamId], coachTeamIds: [], globalRoles: ["manager"] });
+});
+
 Deno.test("répond 403 quand l'appelant n'est ni Admin ni Responsable", async () => {
   // Arrange
   const handle = createHandler({
@@ -80,7 +153,7 @@ Deno.test("répond 403 quand l'appelant n'est ni Admin ni Responsable", async ()
   const request = new Request("https://example.test/create-user", {
     method: "POST",
     headers: { Authorization: "Bearer un-jwt" },
-    body: JSON.stringify({ email: "joueur@example.test", displayName: "Jojo" }),
+    body: JSON.stringify(validBody()),
   });
 
   // Act
@@ -99,7 +172,7 @@ Deno.test("répond 200 avec l'id créé quand l'appelant est autorisé", async (
   const request = new Request("https://example.test/create-user", {
     method: "POST",
     headers: { Authorization: "Bearer un-jwt" },
-    body: JSON.stringify({ email: "joueur@example.test", displayName: "Jojo" }),
+    body: JSON.stringify(validBody()),
   });
 
   // Act
@@ -119,7 +192,7 @@ Deno.test("répond 400 quand createUser échoue (ex. email déjà existant)", as
   const request = new Request("https://example.test/create-user", {
     method: "POST",
     headers: { Authorization: "Bearer un-jwt" },
-    body: JSON.stringify({ email: "joueur@example.test", displayName: "Jojo" }),
+    body: JSON.stringify(validBody()),
   });
 
   // Act

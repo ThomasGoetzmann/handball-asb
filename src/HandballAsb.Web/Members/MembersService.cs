@@ -8,9 +8,11 @@ using Supabase.Postgrest.Exceptions;
 namespace HandballAsb.Web.Members;
 
 /// <summary>
-/// Écran Gestion d'équipes (issue #75, remplace l'Invitation) : création directe d'Utilisateur (Edge Function
-/// create-user), matrice Équipe × Rôle en écriture directe sur `membership`, Blocage (Edge Function
-/// set-user-blocked). Visible Entraîneur/Admin ; le Blocage reste réservé à l'Admin (CONTEXT.md).
+/// Écran Gestion d'équipes (issue #75, remplace l'Invitation) : matrice Équipe × Rôle en écriture
+/// directe sur `membership`, Blocage (Edge Function set-user-blocked). La création d'Utilisateur a
+/// été retirée de cet écran (issue #181) : exclusivement via le parcours Inscrire (écran Membres,
+/// `/membres`) depuis la réécriture atomique de `create-user`. Visible Admin/Responsable
+/// (`gerer_adhesions`, résolution #174) ; le Blocage reste réservé à `gerer_utilisateurs`.
 /// </summary>
 public sealed class MembersService
 {
@@ -219,6 +221,80 @@ public sealed class MembersService
         }
     }
 
+    /// <summary>
+    /// Détermine l'action à effectuer sur `user_role` quand une puce de Rôle global (Bénévole/
+    /// Responsable) est cochée/décochée sur le parcours Inscrire ou la fiche Membre (issue #181).
+    /// Contrairement à <see cref="ResolveRoleAssignment"/> (membership), pas de end_date à rouvrir :
+    /// une ligne (user_id, role_id) existe ou non. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static GlobalRoleAssignmentDecision ResolveGlobalRoleAssignment(
+        IReadOnlyList<UserRoleRow> existingForUser, Guid roleId, bool isChecked)
+    {
+        var existing = existingForUser.FirstOrDefault(ur => ur.RoleId == roleId);
+
+        if (isChecked)
+        {
+            return existing is null
+                ? new GlobalRoleAssignmentDecision(GlobalRoleAssignmentAction.Insert, null)
+                : new GlobalRoleAssignmentDecision(GlobalRoleAssignmentAction.NoOp, existing.Id);
+        }
+
+        return existing is null
+            ? new GlobalRoleAssignmentDecision(GlobalRoleAssignmentAction.NoOp, null)
+            : new GlobalRoleAssignmentDecision(GlobalRoleAssignmentAction.Delete, existing.Id);
+    }
+
+    /// <summary>
+    /// Coche/décoche un Rôle global (Bénévole/Responsable, jamais Admin — policy RLS/trigger
+    /// garde-fou déjà en place, issue #179) pour un Utilisateur, depuis la fiche Membre (issue #181).
+    /// Écriture directe sur `user_role`, gated côté base par `gerer_roles_globaux`.
+    /// </summary>
+    public async Task SetGlobalRoleAsync(Guid userId, Guid roleId, bool isChecked)
+    {
+        var existing = (await _client.From<UserRoleRow>().Where(ur => ur.UserId == userId).Get()).Models;
+        var decision = ResolveGlobalRoleAssignment(existing, roleId, isChecked);
+
+        switch (decision.Action)
+        {
+            case GlobalRoleAssignmentAction.Insert:
+                await _client.From<UserRoleRow>().Insert(new UserRoleRow { UserId = userId, RoleId = roleId });
+                break;
+
+            case GlobalRoleAssignmentAction.Delete:
+                await _client.From<UserRoleRow>().Where(ur => ur.Id == decision.UserRoleId!.Value).Delete();
+                break;
+
+            case GlobalRoleAssignmentAction.NoOp:
+            default:
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Validation groupée à la soumission du parcours Inscrire et de la fiche Membre (résolutions
+    /// #175/#177, issue #181) : au moins un Rôle coché, et au moins une Équipe cochée dès que Joueur
+    /// et/ou Entraîneur est coché. Bénévole/Responsable sont scopés Club (pas d'Équipe à cocher,
+    /// CONTEXT.md). Email et nom affiché restent de simples champs requis, vérifiés dans le
+    /// composant. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static IReadOnlyList<string> ValidateRoleSelection(
+        bool isPlayer, bool isCoach, bool isManager, bool isVolunteer, int playerTeamCount, int coachTeamCount)
+    {
+        var errors = new List<string>();
+
+        if (!isPlayer && !isCoach && !isManager && !isVolunteer)
+        {
+            errors.Add("Coche au moins un Rôle.");
+        }
+
+        if ((isPlayer || isCoach) && playerTeamCount == 0 && coachTeamCount == 0)
+        {
+            errors.Add("Coche au moins une Équipe pour Joueur ou Entraîneur.");
+        }
+
+        return errors;
+    }
+
     /// <summary>Toutes les lignes `user_role` (table `user_role`, issue #155/RBAC), pour résoudre les Rôles globaux de l'écran Membres (issue #180).</summary>
     public async Task<IReadOnlyList<UserRoleRow>> LoadAllUserRolesAsync()
     {
@@ -259,10 +335,10 @@ public sealed class MembersService
 
     /// <summary>
     /// Construit la liste des lignes de l'écran Membres (issue #180) : une ligne par `user`, avec
-    /// ses Rôles globaux (Bénévole/Responsable/Admin, table `user_role`) et ses Rôles par Équipe
-    /// (Joueur/Entraîneur, table `membership`) — même construction de colonnes Équipe que
-    /// <see cref="BuildMemberRows"/>, mais sans le Blocage (pas encore une Permission de cet
-    /// écran, voir issue #177). Pure — testée directement en unitaire.
+    /// ses Rôles globaux (Bénévole/Responsable/Admin, table `user_role`), ses Rôles par Équipe
+    /// (Joueur/Entraîneur, table `membership`) et son Blocage (issue #181, sous-section réservée
+    /// `gerer_utilisateurs` de la fiche Membre) — même construction de colonnes Équipe que
+    /// <see cref="BuildMemberRows"/>. Pure — testée directement en unitaire.
     /// </summary>
     internal static List<MemberListRow> BuildMemberListRows(
         IReadOnlyList<UserRow> users,
@@ -299,6 +375,7 @@ public sealed class MembersService
                     IsAdmin: globalRoleNames.Contains("admin"),
                     IsManager: globalRoleNames.Contains("manager"),
                     IsVolunteer: globalRoleNames.Contains("volunteer"),
+                    user.Blocked,
                     teamRoles);
             })
             .ToList();
