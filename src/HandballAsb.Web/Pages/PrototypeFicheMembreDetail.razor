@@ -50,6 +50,10 @@
     {
         <VariantC Member="_row" CanManageUsers="_canManageUsers" ReturnTo="ReturnToListAsync" />
     }
+    else if (_variant == "D")
+    {
+        <VariantD Member="_row" CanManageUsers="_canManageUsers" ReturnTo="ReturnToListAsync" />
+    }
     else
     {
         <VariantA Member="_row" CanManageUsers="_canManageUsers" ReturnTo="ReturnToListAsync" />
@@ -64,6 +68,7 @@
         ("A", "Sauvegarde immédiate (comme l'écran Équipe actuel)"),
         ("B", "Formulaire, bouton Enregistrer + Annuler"),
         ("C", "Cartes par section, sauvegarde par section"),
+        ("D", "Puces de Rôle + accordéon (modèle Inscrire #175 D) + récapitulatif"),
     ];
 
     [Parameter]
@@ -96,7 +101,7 @@
 
     protected override void OnParametersSet()
     {
-        _variant = VariantQuery?.ToUpperInvariant() is "B" or "C" ? VariantQuery.ToUpperInvariant() : "A";
+        _variant = VariantQuery?.ToUpperInvariant() is "B" or "C" or "D" ? VariantQuery.ToUpperInvariant() : "A";
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

@@ -1,0 +1,313 @@
+@* Variante D — rapproche la fiche du modèle retenu sur le parcours Inscrire (issue #175, Variante
+   D) plutôt que de la matrice Équipe×Rôle actuelle : Identité d'abord, puis des puces de Rôle
+   (Joueur/Entraîneur/Responsable/Bénévole) qui ouvrent un accordéon d'Équipes par Rôle scopé
+   (Joueur/Entraîneur) — remplace complètement le tableau Équipe×Joueur/Entraîneur de A/B/C.
+   Validation groupée à la soumission (bandeau d'erreurs, mêmes règles que #175 D), puis un
+   récapitulatif (Modifier/Confirmer) avant la "sauvegarde" — cohérent avec le geste déjà validé sur
+   Inscrire plutôt qu'un troisième modèle différent pour éditer. Le Blocage reste hors de ce
+   parcours, sauvegardé immédiatement (comme sur B/C — action sensible, pas un champ du formulaire). *@
+@using HandballAsb.Web.Members
+
+@if (_reviewing)
+{
+    <div class="cancellation-form proto-accordion-form">
+        @if (_submitError is not null)
+        {
+            <p class="error">@_submitError</p>
+        }
+        <div class="proto-summary">
+            <p><b>Nom affiché</b> — @_displayName</p>
+            <p><b>Rôles</b> — @RolesSummary()</p>
+            @if (_isPlayer)
+            {
+                <p><b>Équipes (Joueur)</b> — @TeamsSummary(_playerTeams)</p>
+            }
+            @if (_isCoach)
+            {
+                <p><b>Équipes (Entraîneur)</b> — @TeamsSummary(_coachTeams)</p>
+            }
+        </div>
+        <div class="proto-wizard-nav">
+            <button type="button" class="proto-btn-secondary" @onclick="() => _reviewing = false">Modifier</button>
+            <button type="button" class="proto-btn-primary" disabled="@_submitting" @onclick="ConfirmAsync">
+                @(_submitting ? "Enregistrement…" : "Confirmer")
+            </button>
+        </div>
+    </div>
+}
+else if (_confirmed)
+{
+    <p class="proto-note">✓ Modifications enregistrées (simulation).</p>
+    <a href="javascript:void(0)" class="proto-return-link" @onclick="() => ReturnTo.InvokeAsync()">← Retour à la liste Membres</a>
+}
+else
+{
+    <div class="cancellation-form proto-accordion-form">
+        @if (_errors.Count > 0)
+        {
+            <div class="error proto-error-banner">
+                <b>Corrige avant de continuer :</b>
+                <ul>
+                    @foreach (var error in _errors)
+                    {
+                        <li>@error</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <label>
+            Nom affiché
+            <input type="text" @bind="_displayName" @bind:event="oninput" required />
+        </label>
+        @if (Member.IsAdmin)
+        {
+            <span class="admin-badge">Admin</span>
+        }
+
+        <div class="proto-role-chips">
+            <button type="button" class="@(_isPlayer ? "chip active" : "chip")" @onclick="() => _isPlayer = !_isPlayer">Joueur</button>
+            <button type="button" class="@(_isCoach ? "chip active" : "chip")" @onclick="() => _isCoach = !_isCoach">Entraîneur</button>
+            <button type="button" class="@(_isManager ? "chip active" : "chip")" @onclick="() => _isManager = !_isManager">Responsable</button>
+            <button type="button" class="@(_isVolunteer ? "chip active" : "chip")" @onclick="() => _isVolunteer = !_isVolunteer">Bénévole</button>
+        </div>
+
+        @if (_isPlayer)
+        {
+            <div class="proto-accordion">
+                <b>Équipes comme Joueur</b>
+                <div class="proto-role-chips">
+                    @foreach (var team in Member.TeamRoles)
+                    {
+                        <button type="button" class="@(_playerTeams.Contains(team.TeamId) ? "chip active" : "chip")" @onclick="() => ToggleTeam(_playerTeams, team.TeamId)">@team.TeamName</button>
+                    }
+                </div>
+            </div>
+        }
+        @if (_isCoach)
+        {
+            <div class="proto-accordion">
+                <b>Équipes comme Entraîneur</b>
+                <div class="proto-role-chips">
+                    @foreach (var team in Member.TeamRoles)
+                    {
+                        <button type="button" class="@(_coachTeams.Contains(team.TeamId) ? "chip active" : "chip")" @onclick="() => ToggleTeam(_coachTeams, team.TeamId)">@team.TeamName</button>
+                    }
+                </div>
+            </div>
+        }
+
+        <button type="button" @onclick="ReviewOrShowErrors">Enregistrer les modifications</button>
+    </div>
+}
+
+@if (CanManageUsers)
+{
+    <span class="settings-section-title">Blocage</span>
+    <div class="proto-fiche-section">
+        @if (_blocked)
+        {
+            <span class="blocked-badge">Bloqué</span>
+        }
+        <button type="button" class="block-toggle" @onclick="() => _blocked = !_blocked">
+            @(_blocked ? "Débloquer" : "Bloquer")
+        </button>
+    </div>
+}
+
+@if (!_reviewing && !_confirmed)
+{
+    <a href="javascript:void(0)" class="proto-return-link" @onclick="() => ReturnTo.InvokeAsync()">← Retour à la liste Membres</a>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public FicheMembreRow Member { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public bool CanManageUsers { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback ReturnTo { get; set; }
+
+    private string _displayName = string.Empty;
+    private bool _isPlayer;
+    private bool _isCoach;
+    private bool _isManager;
+    private bool _isVolunteer;
+    private bool _blocked;
+    private readonly HashSet<Guid> _playerTeams = [];
+    private readonly HashSet<Guid> _coachTeams = [];
+    private readonly List<string> _errors = [];
+    private bool _reviewing;
+    private bool _confirmed;
+    private bool _submitting;
+    private string? _submitError;
+
+    protected override void OnParametersSet()
+    {
+        _displayName = Member.DisplayName;
+        _isManager = Member.IsManager;
+        _isVolunteer = Member.IsVolunteer;
+        _blocked = Member.Blocked;
+
+        foreach (var team in Member.TeamRoles)
+        {
+            if (team.IsPlayer)
+            {
+                _playerTeams.Add(team.TeamId);
+            }
+            if (team.IsCoach)
+            {
+                _coachTeams.Add(team.TeamId);
+            }
+        }
+        _isPlayer = _playerTeams.Count > 0;
+        _isCoach = _coachTeams.Count > 0;
+    }
+
+    private static void ToggleTeam(HashSet<Guid> set, Guid teamId)
+    {
+        if (!set.Remove(teamId))
+        {
+            set.Add(teamId);
+        }
+    }
+
+    private void ReviewOrShowErrors()
+    {
+        _errors.Clear();
+        if (_displayName.Length == 0)
+        {
+            _errors.Add("Le nom affiché est requis.");
+        }
+        if (!_isPlayer && !_isCoach && !_isManager && !_isVolunteer)
+        {
+            _errors.Add("Coche au moins un Rôle.");
+        }
+        if ((_isPlayer || _isCoach) && _playerTeams.Count == 0 && _coachTeams.Count == 0)
+        {
+            _errors.Add("Coche au moins une Équipe pour Joueur ou Entraîneur.");
+        }
+        if (_errors.Count > 0)
+        {
+            return;
+        }
+
+        _submitError = null;
+        _reviewing = true;
+    }
+
+    private string RolesSummary()
+    {
+        var roles = new List<string>();
+        if (_isPlayer) roles.Add("Joueur");
+        if (_isCoach) roles.Add("Entraîneur");
+        if (_isManager) roles.Add("Responsable");
+        if (_isVolunteer) roles.Add("Bénévole");
+        return roles.Count == 0 ? "aucun" : string.Join(", ", roles);
+    }
+
+    private string TeamsSummary(HashSet<Guid> teamIds) =>
+        string.Join(", ", Member.TeamRoles.Where(t => teamIds.Contains(t.TeamId)).Select(t => t.TeamName));
+
+    private async Task ConfirmAsync()
+    {
+        _submitting = true;
+        try
+        {
+            await Task.Delay(300);
+            _submitError = null;
+            _reviewing = false;
+            _confirmed = true;
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+}
+
+<style>
+    .proto-note {
+        margin: 0 1rem 0.75rem;
+        font-size: 0.85rem;
+        font-style: italic;
+        opacity: 0.75;
+    }
+
+    .proto-fiche-section {
+        margin: 0 1rem 1rem;
+    }
+
+    .proto-error-banner ul {
+        margin: 0.3rem 0 0;
+        padding-left: 1.2rem;
+    }
+
+    .proto-role-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 0.4rem 0;
+    }
+
+    .proto-role-chips .chip {
+        border: 1px solid rgba(128, 128, 128, 0.5);
+        border-radius: 999px;
+        background: transparent;
+        padding: 0.3rem 0.8rem;
+        font-size: 0.85rem;
+        cursor: pointer;
+    }
+
+    .proto-role-chips .chip.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+    }
+
+    .proto-accordion {
+        margin: 0.3rem 0 0.6rem;
+        padding: 0.5rem;
+        border-left: 3px solid var(--accent);
+    }
+
+    .proto-wizard-nav {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+    }
+
+    .proto-wizard-nav button {
+        flex: 1;
+        padding: 8px 0;
+        border-radius: var(--radius);
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .proto-wizard-nav .proto-btn-primary {
+        border: 1px solid var(--ink);
+        background: var(--accent);
+        color: #fff;
+    }
+
+    .proto-wizard-nav .proto-btn-secondary {
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--ink);
+    }
+
+    .proto-summary p {
+        margin: 0.25rem 0;
+    }
+
+    .proto-return-link {
+        display: block;
+        margin: 1rem 1rem 4rem;
+        color: var(--accent);
+        text-decoration: underline;
+        cursor: pointer;
+    }
+</style>
