@@ -3,7 +3,10 @@
    un filtre "Équipe" au-dessus du tableau : "Toutes les Équipes" affiche une colonne "Équipes"
    compacte (texte, pas de matrice) et liste tout le monde ; sélectionner une Équipe précise réduit
    le tableau à ses 2 colonnes Joueur/Entraîneur (jamais plus de 2 colonnes de rôle à la fois) ET
-   filtre la liste aux seuls Membres Joueur et/ou Entraîneur de cette Équipe (retenu sur #176). *@
+   filtre la liste aux seuls Membres Joueur et/ou Entraîneur de cette Équipe (retenu sur #176).
+   Entrée "Bénévole" dans le même filtre (pas une Équipe réelle) : liste les Membres du Club qui ne
+   sont Joueur ni Entraîneur sur aucune Équipe — aucune colonne de rôle par Équipe dans ce cas
+   (toujours vide pour eux par définition). *@
 @using HandballAsb.Web.Pages.PrototypeMembresVariants
 
 <div class="proto-search-bar">
@@ -14,11 +17,12 @@
 <div class="proto-team-filter">
     <label>
         Équipe
-        <select @onchange="OnTeamChange">
-            <option value="" selected="@(_selectedTeamId is null)">Toutes les Équipes</option>
+        <select @onchange="OnFilterChange">
+            <option value="" selected="@(_filter == "")">Toutes les Équipes</option>
+            <option value="unassigned" selected="@(_filter == "unassigned")">Bénévole</option>
             @foreach (var team in Teams)
             {
-                <option value="@team.Id" selected="@(_selectedTeamId == team.Id)">@team.Name</option>
+                <option value="@team.Id" selected="@(_filter == team.Id.ToString())">@team.Name</option>
             }
         </select>
     </label>
@@ -35,11 +39,11 @@ else
             <tr>
                 <th>Membre</th>
                 <th>Rôles</th>
-                @if (_selectedTeamId is null)
+                @if (_filter == "")
                 {
                     <th>Équipes</th>
                 }
-                else
+                else if (SelectedTeamId is not null)
                 {
                     <th>Joueur</th>
                     <th>Entraîneur</th>
@@ -49,7 +53,7 @@ else
         <tbody>
             @foreach (var member in _filtered)
             {
-                var cell = _selectedTeamId is null ? null : member.TeamRoles.FirstOrDefault(t => t.TeamId == _selectedTeamId);
+                var cell = SelectedTeamId is null ? null : member.TeamRoles.FirstOrDefault(t => t.TeamId == SelectedTeamId);
                 <tr>
                     <td>
                         <a href="javascript:void(0)" class="proto-name-link" @onclick="() => Navigate.InvokeAsync(member.UserId)">
@@ -74,11 +78,11 @@ else
                             <span class="proto-no-role">—</span>
                         }
                     </td>
-                    @if (_selectedTeamId is null)
+                    @if (_filter == "")
                     {
                         <td class="proto-teams-summary">@TeamsSummary(member)</td>
                     }
-                    else
+                    else if (SelectedTeamId is not null)
                     {
                         <td>@(cell is { IsPlayer: true } ? "✓" : "—")</td>
                         <td>@(cell is { IsCoach: true } ? "✓" : "—")</td>
@@ -159,7 +163,11 @@ else
     private string _search = string.Empty;
     private List<MembresPrototypeRow> _filtered = [];
     private List<(Guid Id, string Name)> Teams { get; set; } = [];
-    private Guid? _selectedTeamId;
+
+    /// <summary>"" = Toutes les Équipes, "unassigned" = Bénévole (aucune Équipe), sinon l'id d'une Équipe.</summary>
+    private string _filter = "";
+
+    private Guid? SelectedTeamId => Guid.TryParse(_filter, out var id) ? id : null;
 
     protected override void OnParametersSet()
     {
@@ -178,10 +186,9 @@ else
         ApplyFilter();
     }
 
-    private void OnTeamChange(ChangeEventArgs e)
+    private void OnFilterChange(ChangeEventArgs e)
     {
-        var value = (string?)e.Value;
-        _selectedTeamId = string.IsNullOrEmpty(value) ? null : Guid.Parse(value);
+        _filter = (string?)e.Value ?? "";
         ApplyFilter();
     }
 
@@ -190,9 +197,16 @@ else
         var needle = SearchNormalizer.Normalize(_search);
         _filtered = Members
             .Where(m => needle.Length == 0 || SearchNormalizer.Normalize(m.DisplayName).Contains(needle))
-            .Where(m => _selectedTeamId is null || m.TeamRoles.Any(t => t.TeamId == _selectedTeamId && (t.IsPlayer || t.IsCoach)))
+            .Where(MatchesTeamFilter)
             .ToList();
     }
+
+    private bool MatchesTeamFilter(MembresPrototypeRow member) => _filter switch
+    {
+        "" => true,
+        "unassigned" => member.TeamRoles.All(t => !t.IsPlayer && !t.IsCoach),
+        _ => member.TeamRoles.Any(t => t.TeamId == SelectedTeamId && (t.IsPlayer || t.IsCoach)),
+    };
 
     private static string TeamsSummary(MembresPrototypeRow member)
     {
