@@ -1,0 +1,73 @@
+@* PROTOTYPE JETABLE — issue #177 (carte #173). Point d'entrée : liste réelle des Membres
+   (MembersService), le nom est un lien vers /prototype-fiche-membre/{id} qui ouvre la fiche
+   d'édition en 3 variantes (voir Pages/PrototypeFicheMembreDetail.razor). La vraie liste Membres
+   (issue #176, colonne Rôles/filtre Équipe) n'existe pas encore dans l'app : cette liste minimale
+   sert uniquement à choisir un Membre à ouvrir, elle ne préjuge de rien sur #176.
+   À NE PAS FUSIONNER EN L'ÉTAT (voir SKILL wayfinder/prototype) : une fois une variante retenue sur
+   #177, capturer sur research/prototype-fiche-membre-177 puis supprimer ce dossier de main. *@
+@page "/prototype-fiche-membre"
+@layout AppLayout
+@inherits AuthenticatedPageBase
+@using HandballAsb.Web.Members
+@inject MembersService MembersService
+
+<div class="panel-header">
+    <a href="/equipes" class="back">← Retour</a>
+    <b>Prototype : fiche Membre (issue #177)</b>
+    <span></span>
+</div>
+
+<p class="proto-banner">Prototype jetable — choisis un Membre pour ouvrir sa fiche d'édition (3 variantes).</p>
+
+@if (_members is null)
+{
+    <p>Chargement…</p>
+}
+else if (_members.Count == 0)
+{
+    <p class="empty">Aucun Membre.</p>
+}
+else
+{
+    <ul class="proto-fiche-picker">
+        @foreach (var member in _members)
+        {
+            <li><a href="@($"/prototype-fiche-membre/{member.UserId}")">@member.DisplayName</a></li>
+        }
+    </ul>
+}
+
+<style>
+    .proto-banner {
+        margin: 0.5rem 1rem 1rem;
+        padding: 0.5rem 0.75rem;
+        background: color-mix(in srgb, var(--accent) 15%, transparent);
+        border: 1px dashed var(--accent);
+        border-radius: var(--radius);
+        font-size: 0.85rem;
+    }
+
+    .proto-fiche-picker {
+        list-style: none;
+        margin: 0 1rem;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .proto-fiche-picker a {
+        color: var(--accent);
+        text-decoration: underline;
+    }
+</style>
+
+@code {
+    private IReadOnlyList<MemberRow>? _members;
+
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
+    {
+        var teams = await MembersService.LoadTeamsAsync();
+        _members = await MembersService.LoadMemberRowsAsync(teams);
+    }
+}

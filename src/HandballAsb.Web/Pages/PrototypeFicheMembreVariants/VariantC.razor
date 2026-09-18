@@ -1,0 +1,227 @@
+@* Variante C — hiérarchie structurellement différente de A/B : sections en cartes bordées
+   distinctes (Identité, Rôles globaux, Équipes — une mini-carte par Équipe plutôt qu'une matrice
+   large, Zone Admin visuellement à part pour le Blocage), chacune avec son propre enregistrement
+   immédiat + confirmation "Enregistré ✓" locale. Retour via un bouton explicite en bas de page,
+   en plus du lien d'en-tête. *@
+@using HandballAsb.Web.Members
+
+<div class="proto-card">
+    <span class="settings-section-title">Identité</span>
+    <label>
+        Nom affiché
+        <input type="text" value="@_displayName" @onchange="OnDisplayNameChanged" />
+    </label>
+    @if (Member.IsAdmin)
+    {
+        <span class="admin-badge">Admin</span>
+    }
+    @if (_savedCards.Contains("identity"))
+    {
+        <span class="proto-saved-flag">Enregistré ✓</span>
+    }
+</div>
+
+<div class="proto-card">
+    <span class="settings-section-title">Rôles globaux</span>
+    <div class="proto-role-chips">
+        <button type="button" class="@(_isManager ? "chip active" : "chip")" @onclick="ToggleManager">Responsable</button>
+        <button type="button" class="@(_isVolunteer ? "chip active" : "chip")" @onclick="ToggleVolunteer">Bénévole</button>
+    </div>
+    @if (_savedCards.Contains("roles"))
+    {
+        <span class="proto-saved-flag">Enregistré ✓</span>
+    }
+</div>
+
+<div class="proto-card">
+    <span class="settings-section-title">Équipes & Rôles</span>
+    <div class="proto-team-cards">
+        @foreach (var cell in _teamRoles)
+        {
+            <div class="proto-team-card">
+                <b>@cell.TeamName</b>
+                <label class="proto-checkbox-row">
+                    <input type="checkbox" checked="@cell.IsPlayer" @onchange="e => ToggleRole(cell.TeamId, isCoach: false, (bool)e.Value!)" />
+                    Joueur
+                </label>
+                <label class="proto-checkbox-row">
+                    <input type="checkbox" checked="@cell.IsCoach" @onchange="e => ToggleRole(cell.TeamId, isCoach: true, (bool)e.Value!)" />
+                    Entraîneur
+                </label>
+            </div>
+        }
+    </div>
+    @if (_savedCards.Contains("teams"))
+    {
+        <span class="proto-saved-flag">Enregistré ✓</span>
+    }
+</div>
+
+@if (CanManageUsers)
+{
+    <div class="proto-card proto-card-danger">
+        <span class="settings-section-title">Zone Admin — Blocage</span>
+        @if (_blocked)
+        {
+            <span class="blocked-badge">Bloqué</span>
+        }
+        <button type="button" class="block-toggle" @onclick="() => _blocked = !_blocked">
+            @(_blocked ? "Débloquer" : "Bloquer")
+        </button>
+    </div>
+}
+
+<button type="button" class="proto-btn-primary proto-done-button" @onclick="() => ReturnTo.InvokeAsync()">Terminé — retour à la liste</button>
+
+@code {
+    [Parameter, EditorRequired]
+    public FicheMembreRow Member { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public bool CanManageUsers { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback ReturnTo { get; set; }
+
+    private string _displayName = string.Empty;
+    private bool _isManager;
+    private bool _isVolunteer;
+    private bool _blocked;
+    private List<MemberTeamRoleCell> _teamRoles = [];
+    private readonly HashSet<string> _savedCards = [];
+
+    protected override void OnParametersSet()
+    {
+        _displayName = Member.DisplayName;
+        _isManager = Member.IsManager;
+        _isVolunteer = Member.IsVolunteer;
+        _blocked = Member.Blocked;
+        _teamRoles = Member.TeamRoles.ToList();
+    }
+
+    private void OnDisplayNameChanged(ChangeEventArgs e)
+    {
+        _displayName = ((string?)e.Value ?? string.Empty).Trim();
+        _savedCards.Add("identity");
+    }
+
+    private void ToggleManager()
+    {
+        _isManager = !_isManager;
+        _savedCards.Add("roles");
+    }
+
+    private void ToggleVolunteer()
+    {
+        _isVolunteer = !_isVolunteer;
+        _savedCards.Add("roles");
+    }
+
+    private void ToggleRole(Guid teamId, bool isCoach, bool isChecked)
+    {
+        var index = _teamRoles.FindIndex(c => c.TeamId == teamId);
+        var cell = _teamRoles[index];
+        _teamRoles[index] = isCoach
+            ? cell with { IsCoach = isChecked }
+            : cell with { IsPlayer = isChecked };
+        _savedCards.Add("teams");
+    }
+}
+
+<style>
+    .proto-card {
+        margin: 0 1rem 1rem;
+        padding: 0.75rem 0.9rem;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .proto-card label {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 12px;
+        color: var(--muted);
+    }
+
+    .proto-card input[type="text"] {
+        padding: 8px;
+        font-size: 14px;
+        border-radius: var(--radius);
+        border: 1px solid var(--line);
+    }
+
+    .proto-card-danger {
+        border-color: var(--absent-text);
+    }
+
+    .proto-role-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+
+    .proto-role-chips .chip {
+        border: 1px solid rgba(128, 128, 128, 0.5);
+        border-radius: 999px;
+        background: transparent;
+        padding: 0.3rem 0.8rem;
+        font-size: 0.85rem;
+        cursor: pointer;
+    }
+
+    .proto-role-chips .chip.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+    }
+
+    .proto-team-cards {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+    }
+
+    .proto-team-card {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 0.5rem 0.7rem;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        min-width: 8rem;
+    }
+
+    .proto-checkbox-row {
+        flex-direction: row !important;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px !important;
+        color: var(--ink) !important;
+    }
+
+    .proto-saved-flag {
+        font-size: 12px;
+        color: var(--muted);
+        align-self: flex-start;
+    }
+
+    .proto-btn-primary {
+        border: 1px solid var(--ink);
+        background: var(--accent);
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+        border-radius: var(--radius);
+    }
+
+    .proto-done-button {
+        display: block;
+        margin: 0.5rem 1rem 5rem;
+        width: calc(100% - 2rem);
+        padding: 10px 0;
+    }
+</style>

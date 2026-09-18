@@ -1,0 +1,146 @@
+@* PROTOTYPE JETABLE — issue #177 (carte #173). Répond à : disposition de la fiche d'édition d'un
+   Membre existant (Nom affiché, Rôles globaux Bénévole/Responsable, Équipes+Rôles Joueur/
+   Entraîneur, Blocage réservé gerer_utilisateurs), modèle de sauvegarde (immédiate par toggle vs
+   bouton Enregistrer explicite), et retour vers la liste Membres.
+   A = sauvegarde immédiate (reprend le modèle actuel de Pages/Members.razor), écran plat.
+   B = formulaire à Enregistrer/Annuler explicite avec état "modifié" ; Blocage reste immédiat,
+   hors formulaire (action sensible).
+   C = sections en cartes bordées distinctes (Identité / Rôles globaux / Équipes en mini-cartes par
+   Équipe plutôt qu'une matrice large / zone Admin à part pour le Blocage), sauvegarde immédiate par
+   carte, retour via un bouton explicite en bas de page.
+   Switchables via ?variant=A|B|C (barre flottante en bas, ou flèches ←/→ clavier quand aucun champ
+   n'a le focus). Lecture des données réelles (MembersService) mais AUCUNE mutation réelle : Rôles
+   globaux Bénévole/Responsable simulés (pas encore portés par MembersService, voir #174/#177), et
+   Enregistrer/Annuler/Blocage sont des no-op locaux (règle "pas de mutation réelle dans un
+   prototype", voir SKILL wayfinder/prototype).
+   À NE PAS FUSIONNER EN L'ÉTAT : une fois une variante retenue, la capturer sur
+   research/prototype-fiche-membre-177 puis supprimer ce dossier de main. *@
+@page "/prototype-fiche-membre/{UserId:guid}"
+@layout AppLayout
+@inherits AuthenticatedPageBase
+@using HandballAsb.Web.Members
+@using HandballAsb.Web.Pages.PrototypeFicheMembreVariants
+@inject MembersService MembersService
+@inject PermissionChecker PermissionChecker
+
+<div class="proto-shell" tabindex="-1" @ref="_shellRef" @onkeydown="OnShellKeyDown">
+    <div class="panel-header">
+        <a href="/prototype-fiche-membre" class="back">← Retour</a>
+        <b>Prototype : fiche Membre (issue #177)</b>
+        <span></span>
+    </div>
+
+    <p class="proto-banner">
+        Prototype jetable, non fonctionnel — Rôles globaux simulés, Enregistrer/Annuler/Blocage sans effet réel.
+    </p>
+
+    @if (_notFound)
+    {
+        <p class="empty">Membre introuvable.</p>
+    }
+    else if (_row is null)
+    {
+        <p>Chargement…</p>
+    }
+    else if (_variant == "B")
+    {
+        <VariantB Member="_row" CanManageUsers="_canManageUsers" ReturnTo="ReturnToListAsync" />
+    }
+    else if (_variant == "C")
+    {
+        <VariantC Member="_row" CanManageUsers="_canManageUsers" ReturnTo="ReturnToListAsync" />
+    }
+    else
+    {
+        <VariantA Member="_row" CanManageUsers="_canManageUsers" ReturnTo="ReturnToListAsync" />
+    }
+</div>
+
+<PrototypeSwitcher Variants="_variantLabels" Current="_variant" OnChange="ChangeVariantAsync" />
+
+@code {
+    private static readonly (string Key, string Label)[] _variantLabels =
+    [
+        ("A", "Sauvegarde immédiate (comme l'écran Équipe actuel)"),
+        ("B", "Formulaire, bouton Enregistrer + Annuler"),
+        ("C", "Cartes par section, sauvegarde par section"),
+    ];
+
+    [Parameter]
+    public Guid UserId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "variant")]
+    [Parameter]
+    public string? VariantQuery { get; set; }
+
+    private FicheMembreRow? _row;
+    private bool _notFound;
+    private bool _canManageUsers;
+    private string _variant = "A";
+    private ElementReference _shellRef;
+
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
+    {
+        var teams = await MembersService.LoadTeamsAsync();
+        var members = await MembersService.LoadMemberRowsAsync(teams);
+        var member = members.FirstOrDefault(m => m.UserId == UserId);
+        if (member is null)
+        {
+            _notFound = true;
+            return;
+        }
+
+        _row = FicheMembreRow.FromMemberRow(member);
+        _canManageUsers = await PermissionChecker.HasPermissionAsync(authenticated.UserId, "gerer_utilisateurs");
+    }
+
+    protected override void OnParametersSet()
+    {
+        _variant = VariantQuery?.ToUpperInvariant() is "B" or "C" ? VariantQuery.ToUpperInvariant() : "A";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await _shellRef.FocusAsync();
+        }
+    }
+
+    private Task ChangeVariantAsync(string key)
+    {
+        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameter("variant", key));
+        return Task.CompletedTask;
+    }
+
+    private void OnShellKeyDown(KeyboardEventArgs e)
+    {
+        var index = Array.FindIndex(_variantLabels, v => v.Key == _variant);
+        if (e.Key == "ArrowRight")
+        {
+            _ = ChangeVariantAsync(_variantLabels[(index + 1) % _variantLabels.Length].Key);
+        }
+        else if (e.Key == "ArrowLeft")
+        {
+            _ = ChangeVariantAsync(_variantLabels[(index - 1 + _variantLabels.Length) % _variantLabels.Length].Key);
+        }
+    }
+
+    private Task ReturnToListAsync()
+    {
+        NavigationManager.NavigateTo("/prototype-fiche-membre");
+        return Task.CompletedTask;
+    }
+}
+
+<style>
+    .proto-shell:focus { outline: none; }
+    .proto-banner {
+        margin: 0.5rem 1rem 1rem;
+        padding: 0.5rem 0.75rem;
+        background: color-mix(in srgb, var(--accent) 15%, transparent);
+        border: 1px dashed var(--accent);
+        border-radius: var(--radius);
+        font-size: 0.85rem;
+    }
+</style>

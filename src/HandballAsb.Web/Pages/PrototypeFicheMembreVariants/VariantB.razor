@@ -1,0 +1,247 @@
+@* Variante B — formulaire explicite : Nom/Rôles globaux/Équipes s'accumulent en local, rien n'est
+   enregistré avant "Enregistrer les modifications" (barre collante en bas, visible seulement si
+   quelque chose a changé) ; "Annuler" revient à l'état chargé. Le Blocage reste hors du formulaire,
+   sauvegardé immédiatement (action sensible côté sécurité, pas un simple champ d'édition). *@
+@using HandballAsb.Web.Members
+
+<div class="cancellation-form proto-fiche-form">
+    <label>
+        Nom affiché
+        <input type="text" value="@_displayName" @oninput="OnDisplayNameChanged" />
+    </label>
+    @if (Member.IsAdmin)
+    {
+        <span class="admin-badge">Admin</span>
+    }
+</div>
+
+<span class="settings-section-title">Rôles globaux</span>
+<div class="proto-role-chips proto-fiche-section">
+    <button type="button" class="@(_isManager ? "chip active" : "chip")" @onclick="() => SetManager(!_isManager)">Responsable</button>
+    <button type="button" class="@(_isVolunteer ? "chip active" : "chip")" @onclick="() => SetVolunteer(!_isVolunteer)">Bénévole</button>
+</div>
+
+<span class="settings-section-title">Équipes & Rôles</span>
+<table class="members-table proto-fiche-section">
+    <thead>
+        <tr>
+            <th></th>
+            @foreach (var team in Member.TeamRoles)
+            {
+                <th colspan="2">@team.TeamName</th>
+            }
+        </tr>
+        <tr>
+            <th></th>
+            @foreach (var _ in Member.TeamRoles)
+            {
+                <th>Joueur</th>
+                <th>Entraîneur</th>
+            }
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td></td>
+            @foreach (var cell in _teamRoles)
+            {
+                <td><input type="checkbox" checked="@cell.IsPlayer" @onchange="e => ToggleRole(cell.TeamId, isCoach: false, (bool)e.Value!)" /></td>
+                <td><input type="checkbox" checked="@cell.IsCoach" @onchange="e => ToggleRole(cell.TeamId, isCoach: true, (bool)e.Value!)" /></td>
+            }
+        </tr>
+    </tbody>
+</table>
+
+@if (CanManageUsers)
+{
+    <span class="settings-section-title">Blocage</span>
+    <p class="proto-note">Le Blocage prend effet immédiatement, indépendamment du formulaire ci-dessus.</p>
+    <div class="proto-fiche-section">
+        @if (_blocked)
+        {
+            <span class="blocked-badge">Bloqué</span>
+        }
+        <button type="button" class="block-toggle" @onclick="() => _blocked = !_blocked">
+            @(_blocked ? "Débloquer" : "Bloquer")
+        </button>
+    </div>
+}
+
+<a href="javascript:void(0)" class="proto-return-link" @onclick="() => ReturnTo.InvokeAsync()">← Retour à la liste Membres</a>
+
+@if (IsDirty)
+{
+    <div class="proto-save-bar">
+        <span>Modifications non enregistrées</span>
+        <div class="proto-wizard-nav">
+            <button type="button" class="proto-btn-secondary" @onclick="Cancel">Annuler</button>
+            <button type="button" class="proto-btn-primary" @onclick="Save">Enregistrer les modifications</button>
+        </div>
+    </div>
+}
+else if (_justSaved)
+{
+    <p class="proto-note proto-saved-note">Enregistré.</p>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public FicheMembreRow Member { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public bool CanManageUsers { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback ReturnTo { get; set; }
+
+    private string _displayName = string.Empty;
+    private bool _isManager;
+    private bool _isVolunteer;
+    private bool _blocked;
+    private List<MemberTeamRoleCell> _teamRoles = [];
+    private bool _justSaved;
+
+    private bool IsDirty =>
+        _displayName != Member.DisplayName
+        || _isManager != Member.IsManager
+        || _isVolunteer != Member.IsVolunteer
+        || !_teamRoles.SequenceEqual(Member.TeamRoles);
+
+    protected override void OnParametersSet()
+    {
+        _displayName = Member.DisplayName;
+        _isManager = Member.IsManager;
+        _isVolunteer = Member.IsVolunteer;
+        _blocked = Member.Blocked;
+        _teamRoles = Member.TeamRoles.ToList();
+    }
+
+    private void OnDisplayNameChanged(ChangeEventArgs e)
+    {
+        _displayName = (string?)e.Value ?? string.Empty;
+        _justSaved = false;
+    }
+
+    private void SetManager(bool value)
+    {
+        _isManager = value;
+        _justSaved = false;
+    }
+
+    private void SetVolunteer(bool value)
+    {
+        _isVolunteer = value;
+        _justSaved = false;
+    }
+
+    private void ToggleRole(Guid teamId, bool isCoach, bool isChecked)
+    {
+        var index = _teamRoles.FindIndex(c => c.TeamId == teamId);
+        var cell = _teamRoles[index];
+        _teamRoles[index] = isCoach
+            ? cell with { IsCoach = isChecked }
+            : cell with { IsPlayer = isChecked };
+        _justSaved = false;
+    }
+
+    private void Cancel()
+    {
+        _displayName = Member.DisplayName;
+        _isManager = Member.IsManager;
+        _isVolunteer = Member.IsVolunteer;
+        _teamRoles = Member.TeamRoles.ToList();
+        _justSaved = false;
+    }
+
+    private void Save() => _justSaved = true;
+}
+
+<style>
+    .proto-note {
+        margin: 0 1rem 0.5rem;
+        font-size: 0.85rem;
+        font-style: italic;
+        opacity: 0.75;
+    }
+
+    .proto-fiche-section {
+        margin: 0 1rem 1rem;
+    }
+
+    .proto-fiche-form {
+        margin: 0 1rem 1rem;
+    }
+
+    .proto-role-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+
+    .proto-role-chips .chip {
+        border: 1px solid rgba(128, 128, 128, 0.5);
+        border-radius: 999px;
+        background: transparent;
+        padding: 0.3rem 0.8rem;
+        font-size: 0.85rem;
+        cursor: pointer;
+    }
+
+    .proto-role-chips .chip.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+    }
+
+    .proto-return-link {
+        display: block;
+        margin: 1rem 1rem 5rem;
+        color: var(--accent);
+        text-decoration: underline;
+        cursor: pointer;
+    }
+
+    .proto-save-bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 3.2rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.6rem 1rem;
+        background: var(--surface, #fff);
+        border-top: 1px solid var(--line);
+        font-size: 0.85rem;
+        z-index: 1500;
+    }
+
+    .proto-wizard-nav {
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    .proto-wizard-nav button {
+        padding: 6px 14px;
+        border-radius: var(--radius);
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .proto-wizard-nav .proto-btn-primary {
+        border: 1px solid var(--ink);
+        background: var(--accent);
+        color: #fff;
+    }
+
+    .proto-wizard-nav .proto-btn-secondary {
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--ink);
+    }
+
+    .proto-saved-note {
+        margin: 0 1rem 5rem;
+    }
+</style>

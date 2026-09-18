@@ -1,0 +1,153 @@
+@* Variante A — reprend tel quel le modèle d'interaction de l'écran Équipe actuel
+   (Pages/Members.razor) : chaque contrôle enregistre immédiatement (pas de bouton Enregistrer),
+   un seul écran plat (Identité, Rôles globaux, Équipes & Rôles en matrice, Blocage en bas). *@
+@using HandballAsb.Web.Members
+
+<p class="proto-note">Chaque champ enregistre immédiatement, comme sur l'écran Équipe actuel — pas de bouton "Enregistrer".</p>
+
+<div class="cancellation-form proto-fiche-form">
+    <label>
+        Nom affiché
+        <input type="text" value="@_displayName" @onchange="OnDisplayNameChanged" />
+    </label>
+    @if (Member.IsAdmin)
+    {
+        <span class="admin-badge">Admin</span>
+    }
+</div>
+
+<span class="settings-section-title">Rôles globaux</span>
+<div class="proto-role-chips proto-fiche-section">
+    <button type="button" class="@(_isManager ? "chip active" : "chip")" @onclick="() => _isManager = !_isManager">Responsable</button>
+    <button type="button" class="@(_isVolunteer ? "chip active" : "chip")" @onclick="() => _isVolunteer = !_isVolunteer">Bénévole</button>
+</div>
+
+<span class="settings-section-title">Équipes & Rôles</span>
+<table class="members-table proto-fiche-section">
+    <thead>
+        <tr>
+            <th></th>
+            @foreach (var team in Member.TeamRoles)
+            {
+                <th colspan="2">@team.TeamName</th>
+            }
+        </tr>
+        <tr>
+            <th></th>
+            @foreach (var _ in Member.TeamRoles)
+            {
+                <th>Joueur</th>
+                <th>Entraîneur</th>
+            }
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td></td>
+            @foreach (var cell in _teamRoles)
+            {
+                <td><input type="checkbox" checked="@cell.IsPlayer" @onchange="e => ToggleRole(cell.TeamId, isCoach: false, (bool)e.Value!)" /></td>
+                <td><input type="checkbox" checked="@cell.IsCoach" @onchange="e => ToggleRole(cell.TeamId, isCoach: true, (bool)e.Value!)" /></td>
+            }
+        </tr>
+    </tbody>
+</table>
+
+@if (CanManageUsers)
+{
+    <span class="settings-section-title">Blocage</span>
+    <div class="proto-fiche-section">
+        @if (_blocked)
+        {
+            <span class="blocked-badge">Bloqué</span>
+        }
+        <button type="button" class="block-toggle" @onclick="() => _blocked = !_blocked">
+            @(_blocked ? "Débloquer" : "Bloquer")
+        </button>
+    </div>
+}
+
+<a href="javascript:void(0)" class="proto-return-link" @onclick="() => ReturnTo.InvokeAsync()">← Retour à la liste Membres</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public FicheMembreRow Member { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public bool CanManageUsers { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback ReturnTo { get; set; }
+
+    private string _displayName = string.Empty;
+    private bool _isManager;
+    private bool _isVolunteer;
+    private bool _blocked;
+    private List<MemberTeamRoleCell> _teamRoles = [];
+
+    protected override void OnParametersSet()
+    {
+        _displayName = Member.DisplayName;
+        _isManager = Member.IsManager;
+        _isVolunteer = Member.IsVolunteer;
+        _blocked = Member.Blocked;
+        _teamRoles = Member.TeamRoles.ToList();
+    }
+
+    private void OnDisplayNameChanged(ChangeEventArgs e) => _displayName = ((string?)e.Value ?? string.Empty).Trim();
+
+    private void ToggleRole(Guid teamId, bool isCoach, bool isChecked)
+    {
+        var index = _teamRoles.FindIndex(c => c.TeamId == teamId);
+        var cell = _teamRoles[index];
+        _teamRoles[index] = isCoach
+            ? cell with { IsCoach = isChecked }
+            : cell with { IsPlayer = isChecked };
+    }
+}
+
+<style>
+    .proto-note {
+        margin: 0 1rem 0.75rem;
+        font-size: 0.85rem;
+        font-style: italic;
+        opacity: 0.75;
+    }
+
+    .proto-fiche-section {
+        margin: 0 1rem 1rem;
+    }
+
+    .proto-fiche-form {
+        margin: 0 1rem 1rem;
+    }
+
+    .proto-role-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+
+    .proto-role-chips .chip {
+        border: 1px solid rgba(128, 128, 128, 0.5);
+        border-radius: 999px;
+        background: transparent;
+        padding: 0.3rem 0.8rem;
+        font-size: 0.85rem;
+        cursor: pointer;
+    }
+
+    .proto-role-chips .chip.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+    }
+
+    .proto-return-link {
+        display: block;
+        margin: 1rem 1rem 4rem;
+        color: var(--accent);
+        text-decoration: underline;
+        cursor: pointer;
+    }
+</style>
