@@ -19,7 +19,7 @@
         Équipe
         <select @onchange="OnFilterChange">
             <option value="" selected="@(_filter == "")">Toutes les Équipes</option>
-            <option value="unassigned" selected="@(_filter == "unassigned")">Bénévole</option>
+            <option value="unassigned" selected="@(_filter == "unassigned")">Bénévoles</option>
             @foreach (var team in Teams)
             {
                 <option value="@team.Id" selected="@(_filter == team.Id.ToString())">@team.Name</option>
