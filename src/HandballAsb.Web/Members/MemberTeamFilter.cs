@@ -6,7 +6,7 @@ public enum MemberTeamFilterKind
     /// <summary>Toutes les Équipes : aucun filtrage par Équipe.</summary>
     All,
 
-    /// <summary>Entrée "Bénévoles" du filtre : Membres sans aucun Rôle Joueur/Entraîneur sur aucune Équipe.</summary>
+    /// <summary>Entrée "Bénévoles" du filtre : Membres portant un Rôle global au Club (Bénévole, Responsable ou Admin), qu'ils aient par ailleurs un Rôle Joueur/Entraîneur sur une Équipe ou non (Rôles club et équipe cumulables, voir CONTEXT.md).</summary>
     Unassigned,
 
     /// <summary>Une Équipe précise : ne garde que ses Joueur/Entraîneur actifs.</summary>

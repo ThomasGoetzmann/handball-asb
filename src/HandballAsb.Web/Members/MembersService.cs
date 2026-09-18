@@ -329,7 +329,7 @@ public sealed class MembersService
     private static bool MatchesTeamFilter(MemberListRow row, MemberTeamFilter filter) => filter.Kind switch
     {
         MemberTeamFilterKind.All => true,
-        MemberTeamFilterKind.Unassigned => row.TeamRoles.All(t => !t.IsPlayer && !t.IsCoach),
+        MemberTeamFilterKind.Unassigned => row.IsVolunteer || row.IsManager || row.IsAdmin,
         MemberTeamFilterKind.Team => row.TeamRoles.Any(t => t.TeamId == filter.TeamId && (t.IsPlayer || t.IsCoach)),
         _ => throw new ArgumentOutOfRangeException(nameof(filter)),
     };
