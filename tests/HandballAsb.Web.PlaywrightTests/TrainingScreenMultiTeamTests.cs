@@ -26,11 +26,7 @@ public sealed class TrainingScreenMultiTeamTests(TrainingScreenFixture fixture)
         Guid? userId = null;
         try
         {
-            var id = await CreateMemberAsync(adminPage, email, displayName);
-            userId = id;
-            var row = adminPage.Locator($".member-row[data-user-id='{id}']");
-            await ToggleCoachCheckboxAsync(adminPage, row, TeamA);
-            await ToggleCoachCheckboxAsync(adminPage, row, TeamB);
+            userId = await CreateCoachOnTeamsAsync(adminPage, email, displayName, TeamA, TeamB);
 
             // Act
             var page = await fixture.LoginAsync(email);
@@ -72,20 +68,14 @@ public sealed class TrainingScreenMultiTeamTests(TrainingScreenFixture fixture)
         }
     }
 
-    private static async Task OpenMembersPanelAsync(IPage page)
-    {
-        await page.Locator("button.gear-button").ClickAsync();
-        await page.Locator(".settings-menu button:has-text('Équipe')").ClickAsync();
-        await page.WaitForURLAsync("**/equipes");
-        await page.WaitForSelectorAsync(".members-table");
-    }
-
     /// <summary>
-    /// Crée un Utilisateur via le parcours Inscrire (écran Membres, issue #181 — la création a été
-    /// retirée de l'écran Équipe) avec le seul Rôle global Bénévole, puis rouvre le panneau Équipe
-    /// pour y cocher les Adhésions Entraîneur multi-Équipes de ce test.
+    /// Crée un Utilisateur via le parcours Inscrire (écran Membres, issue #181) avec le Rôle
+    /// Entraîneur et une Adhésion sur chacune des Équipes données en un seul appel atomique
+    /// (remplace l'ancien détour par la matrice de l'écran Équipe, retiré — issue #182). Retourne
+    /// son id, résolu via <see cref="TrainingScreenFixture.ResolveUserIdByEmailAsync"/> (l'écran
+    /// Membres n'expose pas <c>data-user-id</c> par ligne).
     /// </summary>
-    private static async Task<Guid> CreateMemberAsync(IPage page, string email, string displayName)
+    private async Task<Guid> CreateCoachOnTeamsAsync(IPage page, string email, string displayName, params string[] teamNames)
     {
         await page.GotoAsync($"{TrainingScreenFixture.BaseUrl}/membres");
         await page.WaitForSelectorAsync(".members-list-search-bar");
@@ -93,31 +83,16 @@ public sealed class TrainingScreenMultiTeamTests(TrainingScreenFixture fixture)
         await page.Locator(".members-inscrire-button").ClickAsync();
         await page.Locator(".member-wizard-form input[type=email]").FillAsync(email);
         await page.Locator(".member-wizard-form input[type=text]").FillAsync(displayName);
-        await page.Locator(".member-role-chips button:has-text('Bénévole')").ClickAsync();
+        await page.Locator(".member-role-chips button:has-text('Entraîneur')").ClickAsync();
+        foreach (var teamName in teamNames)
+        {
+            await page.Locator(".member-role-accordion .member-role-chips button", new PageLocatorOptions { HasTextString = teamName }).ClickAsync();
+        }
         await page.Locator(".member-wizard-form button:has-text(\"Créer l'Inscription\")").ClickAsync();
         await page.Locator(".member-wizard-btn-primary").ClickAsync();
 
-        await OpenMembersPanelAsync(page);
-        var row = page.Locator($".member-row:has-text('{displayName}')");
+        var row = page.Locator($"tr:has-text('{displayName}')");
         await Assertions.Expect(row).ToBeVisibleAsync();
-        var userId = await row.GetAttributeAsync("data-user-id");
-        return Guid.Parse(userId!);
-    }
-
-    /// <summary>
-    /// Coche la case Entraîneur de la colonne d'une Équipe donnée, identifiée par son nom d'en-tête
-    /// (colonnes dans l'ordre de <c>MembersService.LoadTeamsAsync</c>, deux cases par Équipe —
-    /// Joueur puis Entraîneur, voir Members.razor).
-    /// </summary>
-    private static async Task ToggleCoachCheckboxAsync(IPage page, ILocator row, string teamName)
-    {
-        var teamHeaders = await page.Locator(".members-table thead tr:first-child th[colspan='2']").AllTextContentsAsync();
-        var teamIndex = teamHeaders.ToList().IndexOf(teamName);
-        Assert.True(teamIndex >= 0, $"Colonne Équipe '{teamName}' introuvable dans l'en-tête Gestion d'équipes.");
-
-        var coachCheckbox = row.Locator("input[type=checkbox]").Nth(teamIndex * 2 + 1);
-        await coachCheckbox.CheckAsync();
-        await Assertions.Expect(coachCheckbox).ToBeCheckedAsync();
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        return await fixture.ResolveUserIdByEmailAsync(page, email);
     }
 }

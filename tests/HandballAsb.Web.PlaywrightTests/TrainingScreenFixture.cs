@@ -137,8 +137,30 @@ public sealed class TrainingScreenFixture : IAsyncLifetime
     }
 
     /// <summary>
+    /// Résout l'id d'un Utilisateur fixture par son email via la RPC `get_user_by_email` (déjà
+    /// utilisée par l'Edge Function send-test-reminder, issue #101) — l'écran Membres n'expose pas
+    /// <c>data-user-id</c> par ligne, contrairement à l'ancien écran Équipe (retiré, issue #182).
+    /// Nécessaire pour le nettoyage `DeleteUserAsync` en fin de test.
+    /// </summary>
+    public async Task<Guid> ResolveUserIdByEmailAsync(IPage page, string email)
+    {
+        var accessToken = await GetAccessTokenAsync(page);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_supabase.Url}/rest/v1/rpc/get_user_by_email")
+        {
+            Content = JsonContent.Create(new { p_email = email }),
+        };
+        request.Headers.Add("Authorization", $"Bearer {accessToken}");
+        request.Headers.Add("apikey", _supabase.AnonKey);
+
+        using var response = await Http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        var rows = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return rows.EnumerateArray().Single().GetProperty("id").GetGuid();
+    }
+
+    /// <summary>
     /// Nettoyage direct de l'Edge Function `delete-user` (jamais appelée depuis l'UI) : supprime
-    /// définitivement un Utilisateur fixture créé par un test Playwright (ex. MembersScreenTests), pour
+    /// définitivement un Utilisateur fixture créé par un test Playwright (ex. MembersListScreenTests), pour
     /// que les tests ne laissent plus de "Recrue …" trainer en base après chaque run.
     /// </summary>
     public async Task DeleteUserAsync(IPage page, Guid userId)

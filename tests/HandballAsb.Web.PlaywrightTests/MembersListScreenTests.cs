@@ -5,10 +5,10 @@ namespace HandballAsb.Web.PlaywrightTests;
 /// <summary>
 /// UI écran Membres (issue #180, liste en lecture seule + recherche ; issue #181, parcours Inscrire
 /// et fiche Membre), contre le vrai projet Supabase — comptes fixtures `admin@yopmail.com` (Admin)
-/// et `entraineur@yopmail.com` (Entraîneur), déjà en base. Coexiste avec l'écran Équipe (`/equipes`,
-/// voir MembersScreenTests.cs). Chaque test qui crée un Utilisateur via Inscrire le supprime ensuite
-/// via `delete-user` (finally) — jamais de suppression physique dans l'app réelle (CONTEXT.md), mais
-/// un fixture de test n'a pas vocation à persister.
+/// et `entraineur@yopmail.com` (Entraîneur), déjà en base. Remplace l'écran Équipe (`/equipes`,
+/// retiré — issue #182). Chaque test qui crée un Utilisateur via Inscrire le supprime ensuite via
+/// `delete-user` (finally) — jamais de suppression physique dans l'app réelle (CONTEXT.md), mais un
+/// fixture de test n'a pas vocation à persister.
 /// </summary>
 [Collection(BackendFixtureCollection.Name)]
 public sealed class MembersListScreenTests(TrainingScreenFixture fixture)
@@ -157,6 +157,7 @@ public sealed class MembersListScreenTests(TrainingScreenFixture fixture)
         // atomique create-user, ici avec le seul Rôle global Bénévole (pas d'Équipe à cocher).
         var page = await fixture.LoginAsync(AdminEmail);
         var displayName = $"Recrue {Guid.NewGuid():N}";
+        var email = $"membre-{Guid.NewGuid():N}@example.com";
         Guid? userId = null;
         try
         {
@@ -164,7 +165,7 @@ public sealed class MembersListScreenTests(TrainingScreenFixture fixture)
 
             // Act
             await page.Locator(".members-inscrire-button").ClickAsync();
-            await page.Locator(".member-wizard-form input[type=email]").FillAsync($"membre-{Guid.NewGuid():N}@example.com");
+            await page.Locator(".member-wizard-form input[type=email]").FillAsync(email);
             await page.Locator(".member-wizard-form input[type=text]").FillAsync(displayName);
             await page.Locator(".member-role-chips button:has-text('Bénévole')").ClickAsync();
             await page.Locator(".member-wizard-form button:has-text(\"Créer l'Inscription\")").ClickAsync();
@@ -175,7 +176,7 @@ public sealed class MembersListScreenTests(TrainingScreenFixture fixture)
             await Assertions.Expect(row).ToBeVisibleAsync();
             await Assertions.Expect(row.Locator(".admin-badge:has-text('Bénévole')")).ToBeVisibleAsync();
 
-            userId = await ResolveUserIdAsync(page, displayName);
+            userId = await fixture.ResolveUserIdByEmailAsync(page, email);
         }
         finally
         {
@@ -306,10 +307,10 @@ public sealed class MembersListScreenTests(TrainingScreenFixture fixture)
     /// <summary>
     /// Crée un Utilisateur via le parcours Inscrire (issue #181) avec un unique Rôle global
     /// (Bénévole/Responsable, pas d'Équipe à cocher), laisse la page sur la liste rechargée.
-    /// Retourne son id, résolu via <see cref="ResolveUserIdAsync"/> (la liste Membres n'expose pas
-    /// <c>data-user-id</c> par ligne, contrairement à l'écran Équipe).
+    /// Retourne son id, résolu via <see cref="TrainingScreenFixture.ResolveUserIdByEmailAsync"/> (la
+    /// liste Membres n'expose pas <c>data-user-id</c> par ligne).
     /// </summary>
-    private static async Task<Guid> CreateMemberViaInscrireAsync(IPage page, string email, string displayName, string globalRoleLabel)
+    private async Task<Guid> CreateMemberViaInscrireAsync(IPage page, string email, string displayName, string globalRoleLabel)
     {
         await OpenMembersListAsync(page);
         await page.Locator(".members-inscrire-button").ClickAsync();
@@ -321,24 +322,6 @@ public sealed class MembersListScreenTests(TrainingScreenFixture fixture)
 
         var row = page.Locator($"tr:has-text('{displayName}')");
         await Assertions.Expect(row).ToBeVisibleAsync();
-        return await ResolveUserIdAsync(page, displayName);
-    }
-
-    /// <summary>
-    /// Résout l'id d'un Membre par son nom d'affichage via le panneau Équipe (seule vue à exposer
-    /// <c>data-user-id</c> par ligne, spec #75 — la liste Membres, issue #180/#181, ne l'expose pas),
-    /// puis revient sur `/membres` là où le test l'attend. Nécessaire pour le nettoyage `delete-user`
-    /// en fin de test.
-    /// </summary>
-    private static async Task<Guid> ResolveUserIdAsync(IPage page, string displayName)
-    {
-        await page.GotoAsync($"{TrainingScreenFixture.BaseUrl}/equipes");
-        await page.WaitForSelectorAsync(".members-table");
-        var row = page.Locator($".member-row:has-text('{displayName}')");
-        await Assertions.Expect(row).ToBeVisibleAsync();
-        var userId = await row.GetAttributeAsync("data-user-id");
-
-        await OpenMembersListAsync(page);
-        return Guid.Parse(userId!);
+        return await fixture.ResolveUserIdByEmailAsync(page, email);
     }
 }
