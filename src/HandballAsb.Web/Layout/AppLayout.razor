@@ -8,6 +8,7 @@
 @inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
 @inject ThemePreferenceStore ThemePreferenceStore
 @inject TrainingService TrainingService
+@inject PermissionChecker PermissionChecker
 
 <div class="app-shell">
     <div class="topline">
@@ -42,6 +43,10 @@
                             <button type="button" @onclick="() => NavigateToMembers()"><i class="bi bi-people"></i>Équipe</button>
                             <button type="button" @onclick="() => NavigateToStatistics()"><i class="bi bi-bar-chart-line"></i>Statistiques</button>
                             <button type="button" @onclick="() => NavigateToCancellation()"><i class="bi bi-calendar-x"></i>Annuler des Entraînements</button>
+                        }
+                        @if (_canManageUsers)
+                        {
+                            <button type="button" @onclick="() => NavigateToMembersList()"><i class="bi bi-person-lines-fill"></i>Membres</button>
                         }
                         @if (_isAdmin)
                         {
@@ -80,6 +85,7 @@
     private bool _hasAnyTeam;
     private bool _isCoachOrAdmin;
     private bool _isAdmin;
+    private bool _canManageUsers;
     private bool _settingsMenuOpen;
     private string _displayName = string.Empty;
     private bool _isTrainingTab;
@@ -129,6 +135,9 @@
 
         _displayName = authenticated.DisplayName ?? authenticated.Email;
         _isAdmin = authenticated.IsAdmin;
+        // Écran Membres (issue #180) : Admin/Responsable uniquement, jamais l'Entraîneur — même
+        // Permission que la gestion du Blocage/nom d'un tiers (CONTEXT.md).
+        _canManageUsers = await PermissionChecker.HasPermissionAsync(authenticated.UserId, "gerer_utilisateurs");
         if (!_hasAnyTeam)
         {
             var teamOptions = await TrainingService.LoadTeamOptionsAsync(authenticated.UserId);
@@ -184,6 +193,12 @@
     {
         _settingsMenuOpen = false;
         NavigationManager.NavigateTo("/equipes");
+    }
+
+    private void NavigateToMembersList()
+    {
+        _settingsMenuOpen = false;
+        NavigationManager.NavigateTo("/membres");
     }
 
     private void NavigateToStatistics()
