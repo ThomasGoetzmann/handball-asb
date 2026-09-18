@@ -1,0 +1,207 @@
+@* Variante D — reprend la Variante B retenue (colonne "Rôles" dédiée, nom = seul lien cliquable,
+   compteur de résultats), mais résout la largeur en remplaçant les 2 colonnes fixes par Équipe par
+   un filtre "Équipe" au-dessus du tableau : "Toutes les Équipes" affiche une colonne "Équipes"
+   compacte (texte, pas de matrice) ; sélectionner une Équipe précise réduit le tableau à ses 2
+   colonnes Joueur/Entraîneur (jamais plus de 2 colonnes de rôle à la fois, quel que soit le nombre
+   d'Équipes du Club). *@
+@using HandballAsb.Web.Pages.PrototypeMembresVariants
+
+<div class="proto-search-bar">
+    <input type="search" placeholder="Rechercher un Membre…" value="@_search" @oninput="OnSearchInput" />
+    <span class="proto-search-count">@_filtered.Count résultat@(_filtered.Count > 1 ? "s" : "")</span>
+</div>
+
+<div class="proto-team-filter">
+    <label>
+        Équipe
+        <select @onchange="OnTeamChange">
+            <option value="" selected="@(_selectedTeamId is null)">Toutes les Équipes</option>
+            @foreach (var team in Teams)
+            {
+                <option value="@team.Id" selected="@(_selectedTeamId == team.Id)">@team.Name</option>
+            }
+        </select>
+    </label>
+</div>
+
+@if (_filtered.Count == 0)
+{
+    <p class="empty">Aucun Membre ne correspond à la recherche.</p>
+}
+else
+{
+    <table class="members-table">
+        <thead>
+            <tr>
+                <th>Membre</th>
+                <th>Rôles</th>
+                @if (_selectedTeamId is null)
+                {
+                    <th>Équipes</th>
+                }
+                else
+                {
+                    <th>Joueur</th>
+                    <th>Entraîneur</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var member in _filtered)
+            {
+                var cell = _selectedTeamId is null ? null : member.TeamRoles.FirstOrDefault(t => t.TeamId == _selectedTeamId);
+                <tr>
+                    <td>
+                        <a href="javascript:void(0)" class="proto-name-link" @onclick="() => Navigate.InvokeAsync(member.UserId)">
+                            @member.DisplayName
+                        </a>
+                    </td>
+                    <td class="proto-roles-cell">
+                        @if (member.IsAdmin)
+                        {
+                            <span class="admin-badge">Admin</span>
+                        }
+                        @if (member.IsManager)
+                        {
+                            <span class="admin-badge">Responsable</span>
+                        }
+                        @if (member.IsVolunteer)
+                        {
+                            <span class="admin-badge">Bénévole</span>
+                        }
+                        @if (!member.IsAdmin && !member.IsManager && !member.IsVolunteer)
+                        {
+                            <span class="proto-no-role">—</span>
+                        }
+                    </td>
+                    @if (_selectedTeamId is null)
+                    {
+                        <td class="proto-teams-summary">@TeamsSummary(member)</td>
+                    }
+                    else
+                    {
+                        <td>@(cell is { IsPlayer: true } ? "✓" : "—")</td>
+                        <td>@(cell is { IsCoach: true } ? "✓" : "—")</td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<style>
+    .proto-search-bar {
+        display: flex;
+        align-items: baseline;
+        gap: 0.6rem;
+        margin: 0 1rem 0.5rem;
+    }
+    .proto-search-bar input {
+        width: 100%;
+        max-width: 22rem;
+        padding: 8px 10px;
+        border-radius: var(--radius, 0.4rem);
+        border: 1px solid var(--line, #ccc);
+        background: var(--bg, #fff);
+        color: var(--ink, #111);
+        font: inherit;
+    }
+    .proto-search-count {
+        font-size: 12px;
+        color: var(--muted, #888);
+        white-space: nowrap;
+    }
+    .proto-team-filter {
+        margin: 0 1rem 0.75rem;
+    }
+    .proto-team-filter label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 13px;
+        color: var(--muted, #888);
+    }
+    .proto-team-filter select {
+        padding: 6px 8px;
+        border-radius: var(--radius, 0.4rem);
+        border: 1px solid var(--line, #ccc);
+        background: var(--bg, #fff);
+        color: var(--ink, #111);
+        font: inherit;
+    }
+    .proto-name-link {
+        color: var(--accent, #f0ad4e);
+        text-decoration: underline;
+        cursor: pointer;
+    }
+    .proto-roles-cell {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        justify-content: center;
+    }
+    .proto-no-role {
+        color: var(--muted, #888);
+    }
+    .proto-teams-summary {
+        font-size: 12px;
+        white-space: normal;
+    }
+</style>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MembresPrototypeRow> Members { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public EventCallback<Guid> Navigate { get; set; }
+
+    private string _search = string.Empty;
+    private List<MembresPrototypeRow> _filtered = [];
+    private List<(Guid Id, string Name)> Teams { get; set; } = [];
+    private Guid? _selectedTeamId;
+
+    protected override void OnParametersSet()
+    {
+        Teams = Members
+            .SelectMany(m => m.TeamRoles)
+            .Select(t => (Id: t.TeamId, Name: t.TeamName))
+            .Distinct()
+            .OrderBy(t => t.Name, StringComparer.Ordinal)
+            .ToList();
+        ApplyFilter();
+    }
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        _search = (string?)e.Value ?? string.Empty;
+        ApplyFilter();
+    }
+
+    private void OnTeamChange(ChangeEventArgs e)
+    {
+        var value = (string?)e.Value;
+        _selectedTeamId = string.IsNullOrEmpty(value) ? null : Guid.Parse(value);
+    }
+
+    private void ApplyFilter()
+    {
+        var needle = SearchNormalizer.Normalize(_search);
+        _filtered = Members
+            .Where(m => needle.Length == 0 || SearchNormalizer.Normalize(m.DisplayName).Contains(needle))
+            .ToList();
+    }
+
+    private static string TeamsSummary(MembresPrototypeRow member)
+    {
+        var parts = member.TeamRoles
+            .SelectMany(t => new[]
+            {
+                t.IsPlayer ? $"{t.TeamName} (J)" : null,
+                t.IsCoach ? $"{t.TeamName} (E)" : null,
+            })
+            .Where(p => p is not null);
+        var joined = string.Join(", ", parts);
+        return joined.Length == 0 ? "—" : joined;
+    }
+}

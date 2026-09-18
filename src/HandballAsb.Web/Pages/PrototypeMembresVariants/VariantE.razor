@@ -1,0 +1,192 @@
+@* Variante E — reprend la Variante B retenue (colonne "Rôles" dédiée, nom = seul lien cliquable,
+   compteur de résultats), mais résout la largeur en repliant les Équipes par défaut : le tableau de
+   base n'a que 3 colonnes étroites (chevron, Membre, Rôles), toujours au format mobile. Un chevron
+   par ligne déplie/replie une sous-ligne listant les Équipes de ce Membre (Joueur/Entraîneur), à la
+   demande plutôt que toujours visible. *@
+@using HandballAsb.Web.Pages.PrototypeMembresVariants
+
+<div class="proto-search-bar">
+    <input type="search" placeholder="Rechercher un Membre…" value="@_search" @oninput="OnSearchInput" />
+    <span class="proto-search-count">@_filtered.Count résultat@(_filtered.Count > 1 ? "s" : "")</span>
+</div>
+
+@if (_filtered.Count == 0)
+{
+    <p class="empty">Aucun Membre ne correspond à la recherche.</p>
+}
+else
+{
+    <table class="members-table proto-accordion">
+        <thead>
+            <tr>
+                <th></th>
+                <th>Membre</th>
+                <th>Rôles</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var member in _filtered)
+            {
+                var expanded = _expandedIds.Contains(member.UserId);
+                var active = member.TeamRoles.Where(t => t.IsPlayer || t.IsCoach).ToList();
+                <tr>
+                    <td>
+                        <button type="button" class="proto-chevron" @onclick="() => ToggleExpand(member.UserId)"
+                                aria-label="@(expanded ? "Replier" : "Déplier") les Équipes de @member.DisplayName">
+                            @(expanded ? "▾" : "▸")
+                        </button>
+                    </td>
+                    <td>
+                        <a href="javascript:void(0)" class="proto-name-link" @onclick="() => Navigate.InvokeAsync(member.UserId)">
+                            @member.DisplayName
+                        </a>
+                    </td>
+                    <td class="proto-roles-cell">
+                        @if (member.IsAdmin)
+                        {
+                            <span class="admin-badge">Admin</span>
+                        }
+                        @if (member.IsManager)
+                        {
+                            <span class="admin-badge">Responsable</span>
+                        }
+                        @if (member.IsVolunteer)
+                        {
+                            <span class="admin-badge">Bénévole</span>
+                        }
+                        @if (!member.IsAdmin && !member.IsManager && !member.IsVolunteer)
+                        {
+                            <span class="proto-no-role">—</span>
+                        }
+                    </td>
+                </tr>
+                @if (expanded)
+                {
+                    <tr class="proto-expanded-row">
+                        <td colspan="3">
+                            @if (active.Count == 0)
+                            {
+                                <span class="proto-no-role">Aucune Équipe.</span>
+                            }
+                            else
+                            {
+                                <ul class="proto-expanded-list">
+                                    @foreach (var cell in active)
+                                    {
+                                        @if (cell.IsPlayer)
+                                        {
+                                            <li>@cell.TeamName — Joueur</li>
+                                        }
+                                        @if (cell.IsCoach)
+                                        {
+                                            <li>@cell.TeamName — Entraîneur</li>
+                                        }
+                                    }
+                                </ul>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+}
+
+<style>
+    .proto-search-bar {
+        display: flex;
+        align-items: baseline;
+        gap: 0.6rem;
+        margin: 0 1rem 0.75rem;
+    }
+    .proto-search-bar input {
+        width: 100%;
+        max-width: 22rem;
+        padding: 8px 10px;
+        border-radius: var(--radius, 0.4rem);
+        border: 1px solid var(--line, #ccc);
+        background: var(--bg, #fff);
+        color: var(--ink, #111);
+        font: inherit;
+    }
+    .proto-search-count {
+        font-size: 12px;
+        color: var(--muted, #888);
+        white-space: nowrap;
+    }
+    .proto-accordion {
+        width: auto;
+        max-width: 26rem;
+    }
+    .proto-chevron {
+        background: none;
+        border: none;
+        cursor: pointer;
+        font-size: 14px;
+        color: var(--muted, #888);
+        padding: 0 4px;
+    }
+    .proto-name-link {
+        color: var(--accent, #f0ad4e);
+        text-decoration: underline;
+        cursor: pointer;
+    }
+    .proto-roles-cell {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        justify-content: center;
+    }
+    .proto-no-role {
+        color: var(--muted, #888);
+    }
+    .proto-expanded-row td {
+        background: color-mix(in srgb, var(--accent, #f0ad4e) 8%, transparent);
+        text-align: left;
+    }
+    .proto-expanded-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        font-size: 13px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+</style>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MembresPrototypeRow> Members { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public EventCallback<Guid> Navigate { get; set; }
+
+    private string _search = string.Empty;
+    private List<MembresPrototypeRow> _filtered = [];
+    private readonly HashSet<Guid> _expandedIds = [];
+
+    protected override void OnParametersSet() => ApplyFilter();
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        _search = (string?)e.Value ?? string.Empty;
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        var needle = SearchNormalizer.Normalize(_search);
+        _filtered = Members
+            .Where(m => needle.Length == 0 || SearchNormalizer.Normalize(m.DisplayName).Contains(needle))
+            .ToList();
+    }
+
+    private void ToggleExpand(Guid userId)
+    {
+        if (!_expandedIds.Add(userId))
+        {
+            _expandedIds.Remove(userId);
+        }
+    }
+}
