@@ -41,6 +41,13 @@ const deps: DeleteUserDeps = {
       return { error: membershipError.message };
     }
 
+    // Rôles globaux (user_role, issue #179) : même contrainte FK que membership (pas de cascade),
+    // et depuis l'Inscrire atomique (issue #181) un Utilisateur fixture peut désormais en porter un.
+    const { error: userRoleError } = await adminClient.from("user_role").delete().eq("user_id", userId);
+    if (userRoleError) {
+      return { error: userRoleError.message };
+    }
+
     // Cascade vers public.user (FK on delete cascade, migration init_schema).
     const { error: authError } = await adminClient.auth.admin.deleteUser(userId);
     if (authError) {

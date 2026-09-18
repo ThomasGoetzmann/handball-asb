@@ -84,14 +84,24 @@ public sealed class MatchScreenMultiTeamTests(TrainingScreenFixture fixture)
         await page.WaitForSelectorAsync(".members-table");
     }
 
+    /// <summary>
+    /// Crée un Utilisateur via le parcours Inscrire (écran Membres, issue #181 — la création a été
+    /// retirée de l'écran Équipe) avec le seul Rôle global Bénévole, puis rouvre le panneau Équipe
+    /// pour y cocher les Adhésions Entraîneur multi-Équipes de ce test.
+    /// </summary>
     private static async Task<Guid> CreateMemberAsync(IPage page, string email, string displayName)
     {
+        await page.GotoAsync($"{TrainingScreenFixture.BaseUrl}/membres");
+        await page.WaitForSelectorAsync(".members-list-search-bar");
+
+        await page.Locator(".members-inscrire-button").ClickAsync();
+        await page.Locator(".member-wizard-form input[type=email]").FillAsync(email);
+        await page.Locator(".member-wizard-form input[type=text]").FillAsync(displayName);
+        await page.Locator(".member-role-chips button:has-text('Bénévole')").ClickAsync();
+        await page.Locator(".member-wizard-form button:has-text(\"Créer l'Inscription\")").ClickAsync();
+        await page.Locator(".member-wizard-btn-primary").ClickAsync();
+
         await OpenMembersPanelAsync(page);
-
-        await page.Locator(".members-create-form input[type=email]").FillAsync(email);
-        await page.Locator(".members-create-form input[type=text]").FillAsync(displayName);
-        await page.Locator(".members-create-form > button").ClickAsync();
-
         var row = page.Locator($".member-row:has-text('{displayName}')");
         await Assertions.Expect(row).ToBeVisibleAsync();
         var userId = await row.GetAttributeAsync("data-user-id");

@@ -9,6 +9,10 @@ namespace HandballAsb.Web.PlaywrightTests;
 /// le supprime ensuite via `delete-user` (finally) : contrairement à l'app réelle (jamais de suppression
 /// physique côté Utilisateur/Adhésion, CONTEXT.md), un Utilisateur fixture de test n'a pas vocation à
 /// persister — sans ce nettoyage, chaque run laisserait un "Recrue …" de plus en base.
+///
+/// La création elle-même a été retirée de cet écran (issue #181, résolution #174) : passe désormais
+/// par le parcours Inscrire de l'écran Membres (`/membres`), réservé Admin/Responsable — l'Entraîneur
+/// a perdu gerer_adhesions/creer_utilisateur (#179) et n'a plus aucun accès à `/equipes` ni `/membres`.
 /// </summary>
 [Collection(BackendFixtureCollection.Name)]
 public sealed class MembersScreenTests(TrainingScreenFixture fixture)
@@ -40,17 +44,19 @@ public sealed class MembersScreenTests(TrainingScreenFixture fixture)
     }
 
     [Fact]
-    public async Task SettingsGear_MembersItemVisibleForCoach()
+    public async Task DirectUrlAccess_ByCoach_RedirectsAway()
     {
-        // Arrange
+        // Arrange : l'Entraîneur a perdu gerer_adhesions (issue #179, résolution #174) — jamais
+        // d'accès à cet écran, remplacé par la gestion des Membres réservée Admin/Responsable.
         var page = await fixture.LoginAsync(CoachEmail);
         try
         {
             // Act
-            await page.Locator("button.gear-button").ClickAsync();
+            await page.GotoAsync($"{TrainingScreenFixture.BaseUrl}/equipes");
 
-            // Assert : "Gestion d'équipes" renommé "Équipe" (issue #79)
-            await Assertions.Expect(page.Locator(".settings-menu button:has-text('Équipe')")).ToBeVisibleAsync();
+            // Assert
+            await page.WaitForSelectorAsync(".app-shell");
+            Assert.DoesNotContain("/equipes", page.Url);
         }
         finally
         {
@@ -59,33 +65,25 @@ public sealed class MembersScreenTests(TrainingScreenFixture fixture)
     }
 
     [Fact]
-    public async Task CreateUser_AddsRowWithNoRoleChecked()
+    public async Task SettingsGear_MembersItemVisibleForAdminHiddenForCoach()
     {
         // Arrange
-        var page = await fixture.LoginAsync(CoachEmail);
-        var displayName = $"Recrue {Guid.NewGuid():N}";
-        Guid? userId = null;
+        var adminPage = await fixture.LoginAsync(AdminEmail);
+        var coachPage = await fixture.LoginAsync(CoachEmail);
         try
         {
             // Act
-            userId = await CreateMemberAsync(page, $"membre-{Guid.NewGuid():N}@example.com", displayName);
+            await adminPage.Locator("button.gear-button").ClickAsync();
+            await coachPage.Locator("button.gear-button").ClickAsync();
 
-            // Assert : sans Adhésion à la création (spec #75) — aucune case cochée.
-            var row = page.Locator($".member-row:has-text('{displayName}')");
-            await Assertions.Expect(row.Locator("input[type=checkbox]")).ToHaveCountAsync(2);
-            foreach (var checkbox in await row.Locator("input[type=checkbox]").AllAsync())
-            {
-                await Assertions.Expect(checkbox).Not.ToBeCheckedAsync();
-            }
+            // Assert : "Gestion d'équipes" renommé "Équipe" (issue #79)
+            await Assertions.Expect(adminPage.Locator(".settings-menu button:has-text('Équipe')")).ToBeVisibleAsync();
+            await Assertions.Expect(coachPage.Locator(".settings-menu button:has-text('Équipe')")).Not.ToBeVisibleAsync();
         }
         finally
         {
-            if (userId is { } id)
-            {
-                await fixture.DeleteUserAsync(page, id);
-            }
-
-            await page.Context.CloseAsync();
+            await adminPage.Context.CloseAsync();
+            await coachPage.Context.CloseAsync();
         }
     }
 
@@ -93,7 +91,7 @@ public sealed class MembersScreenTests(TrainingScreenFixture fixture)
     public async Task ToggleRoleCheckbox_PersistsAfterReload()
     {
         // Arrange
-        var page = await fixture.LoginAsync(CoachEmail);
+        var page = await fixture.LoginAsync(AdminEmail);
         var displayName = $"Recrue {Guid.NewGuid():N}";
         var userId = await CreateMemberAsync(page, $"membre-{Guid.NewGuid():N}@example.com", displayName);
         try
@@ -137,26 +135,22 @@ public sealed class MembersScreenTests(TrainingScreenFixture fixture)
     }
 
     [Fact]
-    public async Task DisplayNameField_HiddenForCoachVisibleForAdmin()
+    public async Task DisplayNameField_VisibleForAdmin()
     {
-        // Arrange
-        var coachPage = await fixture.LoginAsync(CoachEmail);
-        var adminPage = await fixture.LoginAsync(AdminEmail);
+        // Arrange : correction du nom d'un tiers réservée à l'Admin/Responsable (issue #98/#174) —
+        // le cas Entraîneur (aucun accès à l'écran) est déjà couvert par DirectUrlAccess_ByCoach_RedirectsAway.
+        var page = await fixture.LoginAsync(AdminEmail);
         try
         {
             // Act
-            await OpenMembersPanelAsync(coachPage);
-            await OpenMembersPanelAsync(adminPage);
+            await OpenMembersPanelAsync(page);
 
-            // Assert : correction du nom d'un tiers réservée à l'Admin (issue #98) — un Entraîneur
-            // continue de voir le nom en lecture seule.
-            await Assertions.Expect(coachPage.Locator("input.display-name-input").First).Not.ToBeVisibleAsync();
-            await Assertions.Expect(adminPage.Locator("input.display-name-input").First).ToBeVisibleAsync();
+            // Assert
+            await Assertions.Expect(page.Locator("input.display-name-input").First).ToBeVisibleAsync();
         }
         finally
         {
-            await coachPage.Context.CloseAsync();
-            await adminPage.Context.CloseAsync();
+            await page.Context.CloseAsync();
         }
     }
 
@@ -219,25 +213,22 @@ public sealed class MembersScreenTests(TrainingScreenFixture fixture)
     }
 
     [Fact]
-    public async Task BlockAction_HiddenForCoachVisibleForAdmin()
+    public async Task BlockAction_VisibleForAdmin()
     {
-        // Arrange
-        var coachPage = await fixture.LoginAsync(CoachEmail);
-        var adminPage = await fixture.LoginAsync(AdminEmail);
+        // Arrange : réservé à gerer_utilisateurs (CONTEXT.md) — le cas Entraîneur (aucun accès à
+        // l'écran) est déjà couvert par DirectUrlAccess_ByCoach_RedirectsAway.
+        var page = await fixture.LoginAsync(AdminEmail);
         try
         {
             // Act
-            await OpenMembersPanelAsync(coachPage);
-            await OpenMembersPanelAsync(adminPage);
+            await OpenMembersPanelAsync(page);
 
-            // Assert : réservé à l'Admin (CONTEXT.md — jamais un Entraîneur).
-            await Assertions.Expect(coachPage.Locator("button.block-toggle").First).Not.ToBeVisibleAsync();
-            await Assertions.Expect(adminPage.Locator("button.block-toggle").First).ToBeVisibleAsync();
+            // Assert
+            await Assertions.Expect(page.Locator("button.block-toggle").First).ToBeVisibleAsync();
         }
         finally
         {
-            await coachPage.Context.CloseAsync();
-            await adminPage.Context.CloseAsync();
+            await page.Context.CloseAsync();
         }
     }
 
@@ -245,15 +236,11 @@ public sealed class MembersScreenTests(TrainingScreenFixture fixture)
     public async Task ToggleBlocked_TogglesLabelAndPersistsAfterReload()
     {
         // Arrange
-        var coachPage = await fixture.LoginAsync(CoachEmail);
-        var displayName = $"Recrue {Guid.NewGuid():N}";
-        var userId = await CreateMemberAsync(coachPage, $"membre-{Guid.NewGuid():N}@example.com", displayName);
-        await coachPage.Context.CloseAsync();
-
         var adminPage = await fixture.LoginAsync(AdminEmail);
+        var displayName = $"Recrue {Guid.NewGuid():N}";
+        var userId = await CreateMemberAsync(adminPage, $"membre-{Guid.NewGuid():N}@example.com", displayName);
         try
         {
-            await OpenMembersPanelAsync(adminPage);
             var row = adminPage.Locator($".member-row:has-text('{displayName}')");
 
             // Act
@@ -270,37 +257,7 @@ public sealed class MembersScreenTests(TrainingScreenFixture fixture)
         }
         finally
         {
-            // delete-user est autorisé comme create-user (Entraîneur/Admin) — le token Admin convient.
             await fixture.DeleteUserAsync(adminPage, userId);
-            await adminPage.Context.CloseAsync();
-        }
-    }
-
-    [Fact]
-    public async Task BlockedUser_HiddenFromCoachView()
-    {
-        // Arrange : un Utilisateur Bloqué — garde-fou si un fixture de test survit par erreur
-        // (échec/interruption avant le nettoyage delete-user d'un autre test).
-        var adminPage = await fixture.LoginAsync(AdminEmail);
-        var displayName = $"Recrue {Guid.NewGuid():N}";
-        var userId = await CreateMemberAsync(adminPage, $"membre-{Guid.NewGuid():N}@example.com", displayName);
-        var adminRow = adminPage.Locator($".member-row:has-text('{displayName}')");
-        await adminRow.Locator("button.block-toggle").ClickAsync();
-        await Assertions.Expect(adminRow.Locator("button.block-toggle:has-text('Débloquer')")).ToBeVisibleAsync();
-
-        var coachPage = await fixture.LoginAsync(CoachEmail);
-        try
-        {
-            // Act
-            await OpenMembersPanelAsync(coachPage);
-
-            // Assert
-            await Assertions.Expect(coachPage.Locator($".member-row:has-text('{displayName}')")).Not.ToBeVisibleAsync();
-        }
-        finally
-        {
-            await fixture.DeleteUserAsync(adminPage, userId);
-            await coachPage.Context.CloseAsync();
             await adminPage.Context.CloseAsync();
         }
     }
@@ -315,18 +272,26 @@ public sealed class MembersScreenTests(TrainingScreenFixture fixture)
     }
 
     /// <summary>
-    /// Ouvre le panneau et crée un Utilisateur via le formulaire (spec #75). Laisse la page sur le
-    /// panneau, table rechargée. Retourne son id (attribut <c>data-user-id</c> de la ligne créée),
-    /// pour le nettoyage `delete-user` en fin de test.
+    /// Crée un Utilisateur via le parcours Inscrire de l'écran Membres (issue #181 — la création a
+    /// été retirée de l'écran Équipe) avec le seul Rôle global Bénévole, puis rouvre le panneau
+    /// Équipe pour les tests qui exercent sa matrice/son édition (seule vue à exposer
+    /// <c>data-user-id</c> par ligne, spec #75 — la fiche Membre #181 ne l'expose pas). Retourne
+    /// son id, pour le nettoyage `delete-user` en fin de test. <paramref name="page"/> doit être
+    /// une session Admin/Responsable (seuls Rôles autorisés à Inscrire, résolution #174).
     /// </summary>
     private static async Task<Guid> CreateMemberAsync(IPage page, string email, string displayName)
     {
+        await page.GotoAsync($"{TrainingScreenFixture.BaseUrl}/membres");
+        await page.WaitForSelectorAsync(".members-list-search-bar");
+
+        await page.Locator(".members-inscrire-button").ClickAsync();
+        await page.Locator(".member-wizard-form input[type=email]").FillAsync(email);
+        await page.Locator(".member-wizard-form input[type=text]").FillAsync(displayName);
+        await page.Locator(".member-role-chips button:has-text('Bénévole')").ClickAsync();
+        await page.Locator(".member-wizard-form button:has-text(\"Créer l'Inscription\")").ClickAsync();
+        await page.Locator(".member-wizard-btn-primary").ClickAsync();
+
         await OpenMembersPanelAsync(page);
-
-        await page.Locator(".members-create-form input[type=email]").FillAsync(email);
-        await page.Locator(".members-create-form input[type=text]").FillAsync(displayName);
-        await page.Locator(".members-create-form > button").ClickAsync();
-
         var row = page.Locator($".member-row:has-text('{displayName}')");
         await Assertions.Expect(row).ToBeVisibleAsync();
         var userId = await row.GetAttributeAsync("data-user-id");

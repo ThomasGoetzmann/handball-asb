@@ -7,7 +7,6 @@
 @using HandballAsb.Web.Profile
 @inject MembersService MembersService
 @inject PermissionChecker PermissionChecker
-@inject CreateUserClient CreateUserClient
 @inject SetUserBlockedClient SetUserBlockedClient
 
 @if (Authenticated is null)
@@ -20,23 +19,6 @@ else
         <a href="/" class="back">← Retour</a>
         <b>Gestion d'équipes</b>
         <span></span>
-    </div>
-
-    <div class="cancellation-form members-create-form">
-        @if (_createError is not null)
-        {
-            <p class="error">@_createError</p>
-        }
-
-        <label>
-            Email
-            <input type="email" @bind="_newEmail" @bind:event="oninput" required />
-        </label>
-        <label>
-            Nom affiché
-            <input type="text" @bind="_newDisplayName" @bind:event="oninput" required />
-        </label>
-        <button type="button" disabled="@_creating" @onclick="CreateUserAsync">Créer l'Utilisateur</button>
     </div>
 
     @if (_members.Count == 0)
@@ -126,11 +108,6 @@ else
     private Guid _playerRoleId;
     private Guid _coachRoleId;
 
-    private string _newEmail = string.Empty;
-    private string _newDisplayName = string.Empty;
-    private bool _creating;
-    private string? _createError;
-
     private Guid? _displayNameErrorUserId;
     private string? _displayNameError;
 
@@ -161,34 +138,6 @@ else
         _teams = await MembersService.LoadTeamsAsync();
         var allMembers = await MembersService.LoadMemberRowsAsync(_teams);
         _members = MembersService.FilterForViewer(allMembers, _canManageUsers);
-    }
-
-    private async Task CreateUserAsync()
-    {
-        if (Authenticated is not { } authenticated)
-        {
-            return;
-        }
-
-        _createError = null;
-        _creating = true;
-        try
-        {
-            var result = await CreateUserClient.CreateAsync(_newEmail, _newDisplayName);
-            if (result.Id is null)
-            {
-                _createError = result.Error;
-                return;
-            }
-
-            _newEmail = string.Empty;
-            _newDisplayName = string.Empty;
-            await ReloadAsync(authenticated.UserId);
-        }
-        finally
-        {
-            _creating = false;
-        }
     }
 
     private Task TogglePlayerAsync(Guid userId, Guid teamId, bool isChecked) => ToggleRoleAsync(userId, teamId, _playerRoleId, isChecked);
