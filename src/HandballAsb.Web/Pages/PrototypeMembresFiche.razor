@@ -6,6 +6,7 @@
 @layout AppLayout
 @inherits AuthenticatedPageBase
 @using HandballAsb.Web.Members
+@using HandballAsb.Web.Pages.PrototypeMembresVariants
 @inject MembersService MembersService
 
 <div class="panel-header">
@@ -51,6 +52,12 @@ else
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
+        if (UserId == MembresPrototypeRow.FakeCumulUserId)
+        {
+            _displayName = "Camille Test (fictif)";
+            return;
+        }
+
         var users = await MembersService.LoadAllUsersAsync();
         _displayName = users.FirstOrDefault(u => u.Id == UserId)?.DisplayName ?? "Membre introuvable";
     }
