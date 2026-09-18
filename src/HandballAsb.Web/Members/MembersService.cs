@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using HandballAsb.Web.Models;
 using HandballAsb.Web.Profile;
 using HandballAsb.Web.Users;
@@ -216,6 +218,115 @@ public sealed class MembersService
                 break;
         }
     }
+
+    /// <summary>Toutes les lignes `user_role` (table `user_role`, issue #155/RBAC), pour résoudre les Rôles globaux de l'écran Membres (issue #180).</summary>
+    public async Task<IReadOnlyList<UserRoleRow>> LoadAllUserRolesAsync()
+    {
+        var userRoles = await _client.From<UserRoleRow>().Get();
+        return userRoles.Models;
+    }
+
+    /// <summary>Charge et assemble les lignes de l'écran Membres (issue #180) — voir <see cref="BuildMemberListRows"/>.</summary>
+    public async Task<IReadOnlyList<MemberListRow>> LoadMemberListRowsAsync(IReadOnlyList<TeamRow> teams)
+    {
+        var users = await LoadAllUsersAsync();
+        var memberships = await LoadAllMembershipsAsync();
+        var roles = await LoadRolesAsync();
+        var userRoles = await LoadAllUserRolesAsync();
+        return BuildMemberListRows(users, memberships, teams, roles, userRoles);
+    }
+
+    /// <summary>
+    /// Normalise un nom pour la recherche de l'écran Membres (issue #180) : insensible à la casse
+    /// et aux accents (ex. "elodie" retrouve "Élodie"). Décompose les caractères accentués
+    /// (NFD) puis retire les marques diacritiques avant de passer en majuscules invariantes.
+    /// Pure — testée directement en unitaire.
+    /// </summary>
+    internal static string NormalizeForSearch(string value)
+    {
+        var decomposed = value.Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (var c in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+            {
+                builder.Append(c);
+            }
+        }
+
+        return builder.ToString().ToUpperInvariant();
+    }
+
+    /// <summary>
+    /// Construit la liste des lignes de l'écran Membres (issue #180) : une ligne par `user`, avec
+    /// ses Rôles globaux (Bénévole/Responsable/Admin, table `user_role`) et ses Rôles par Équipe
+    /// (Joueur/Entraîneur, table `membership`) — même construction de colonnes Équipe que
+    /// <see cref="BuildMemberRows"/>, mais sans le Blocage (pas encore une Permission de cet
+    /// écran, voir issue #177). Pure — testée directement en unitaire.
+    /// </summary>
+    internal static List<MemberListRow> BuildMemberListRows(
+        IReadOnlyList<UserRow> users,
+        IReadOnlyList<MembershipRow> memberships,
+        IReadOnlyList<TeamRow> teams,
+        IReadOnlyList<RoleRow> roles,
+        IReadOnlyList<UserRoleRow> userRoles)
+    {
+        var orderedTeams = teams.OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
+        var roleNameById = roles.ToDictionary(r => r.Id, r => r.Name);
+        var globalRoleNamesByUserId = userRoles
+            .ToLookup(ur => ur.UserId, ur => roleNameById.GetValueOrDefault(ur.RoleId));
+
+        return users
+            .OrderBy(u => u.DisplayName, StringComparer.Ordinal)
+            .Select(user =>
+            {
+                var activeRolesByTeam = memberships
+                    .Where(m => m.UserId == user.Id && m.EndDate is null)
+                    .ToLookup(m => m.TeamId, m => roleNameById.GetValueOrDefault(m.RoleId));
+
+                var teamRoles = orderedTeams
+                    .Select(team => new MemberTeamRoleCell(
+                        team.Id,
+                        team.Name,
+                        activeRolesByTeam[team.Id].Contains("player"),
+                        activeRolesByTeam[team.Id].Contains("coach")))
+                    .ToList();
+
+                var globalRoleNames = globalRoleNamesByUserId[user.Id];
+                return new MemberListRow(
+                    user.Id,
+                    user.DisplayName,
+                    IsAdmin: globalRoleNames.Contains("admin"),
+                    IsManager: globalRoleNames.Contains("manager"),
+                    IsVolunteer: globalRoleNames.Contains("volunteer"),
+                    teamRoles);
+            })
+            .ToList();
+    }
+
+    /// <summary>
+    /// Applique la recherche par nom (insensible casse/accents, <see cref="NormalizeForSearch"/>)
+    /// et le filtre Équipe (<see cref="MemberTeamFilter"/>) de l'écran Membres (issue #180) — les
+    /// deux combinés (ET), sans retrier (déjà trié par <see cref="BuildMemberListRows"/>). Pure —
+    /// testée directement en unitaire.
+    /// </summary>
+    internal static IReadOnlyList<MemberListRow> FilterMemberListRows(
+        IReadOnlyList<MemberListRow> rows, string search, MemberTeamFilter filter)
+    {
+        var needle = NormalizeForSearch(search);
+        return rows
+            .Where(r => needle.Length == 0 || NormalizeForSearch(r.DisplayName).Contains(needle))
+            .Where(r => MatchesTeamFilter(r, filter))
+            .ToList();
+    }
+
+    private static bool MatchesTeamFilter(MemberListRow row, MemberTeamFilter filter) => filter.Kind switch
+    {
+        MemberTeamFilterKind.All => true,
+        MemberTeamFilterKind.Unassigned => row.TeamRoles.All(t => !t.IsPlayer && !t.IsCoach),
+        MemberTeamFilterKind.Team => row.TeamRoles.Any(t => t.TeamId == filter.TeamId && (t.IsPlayer || t.IsCoach)),
+        _ => throw new ArgumentOutOfRangeException(nameof(filter)),
+    };
 
     /// <summary>
     /// Charge et assemble les Saisons éligibles pour la section Anonymisation RGPD de l'écran

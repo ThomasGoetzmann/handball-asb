@@ -690,6 +690,76 @@ body {
     padding-bottom: 3px;
 }
 
+/* Écran Membres (issue #180) : recherche par nom + filtre Équipe au-dessus du tableau. */
+.members-list-search-bar {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0 16px 8px;
+}
+
+.members-list-search-bar input {
+    width: 100%;
+    max-width: 22rem;
+    padding: 8px 10px;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+}
+
+.members-list-search-count {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.members-list-team-filter {
+    margin: 0 16px 12px;
+}
+
+.members-list-team-filter label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.members-list-team-filter select {
+    padding: 6px 8px;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+}
+
+/* Nom du Membre (issue #180) : lien inerte pour l'instant, sans action — anticipe la navigation
+   vers la fiche Membre (issue #177, pas encore construite). */
+.members-list-name-link {
+    color: var(--accent);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.members-list-roles-cell {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    justify-content: center;
+}
+
+.members-list-no-role {
+    color: var(--muted);
+}
+
+.members-list-teams-summary {
+    font-size: 12px;
+    white-space: normal;
+}
+
 /* Boutons de tri des colonnes (écran Statistiques, issue #121) : rendu comme un simple en-tête
    cliquable, pas comme un bouton classique. */
 .sort-button {
