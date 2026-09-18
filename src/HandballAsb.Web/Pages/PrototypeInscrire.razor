@@ -1,0 +1,134 @@
+@* PROTOTYPE JETABLE — issue #175 (carte #173). Répond à : forme du parcours Inscrire (étapes vs
+   écran unique), widget de sélection Équipes par Rôle, emplacement de l'entrée de menu, et
+   moment de la validation. Trois variantes structurellement différentes, switchables via
+   ?variant=A|B|C (barre flottante en bas, ou flèches ←/→ clavier quand aucun champ n'a le focus).
+   Lecture seule : la création "Confirmer l'inscription" est un stub en mémoire (aucun appel à
+   l'Edge Function create-user), voir StubSubmitAsync ci-dessous — emails/noms déjà réputés pris
+   pour tester le chemin d'erreur : existe@example.com / "Jean Dupont".
+   À NE PAS FUSIONNER EN L'ÉTAT : une fois une variante retenue, la capturer sur une branche
+   research/prototype-inscrire puis supprimer ce dossier de main (voir SKILL wayfinder/prototype). *@
+@page "/prototype-inscrire"
+@layout AppLayout
+@inherits AuthenticatedPageBase
+@using HandballAsb.Web.Members
+@using HandballAsb.Web.Models
+@using HandballAsb.Web.Pages.PrototypeInscrireVariants
+@inject MembersService MembersService
+
+<div class="proto-shell" tabindex="-1" @ref="_shellRef" @onkeydown="OnShellKeyDown">
+    <div class="panel-header">
+        <a href="/" class="back">← Retour</a>
+        <b>Prototype : Inscrire (issue #175)</b>
+        <span></span>
+    </div>
+
+    <p class="proto-banner">
+        Prototype jetable, non fonctionnel — la soumission finale est simulée (aucune écriture en base).
+    </p>
+
+    @if (_teams is null)
+    {
+        <p>Chargement…</p>
+    }
+    else if (_variant == "B")
+    {
+        <VariantB Teams="_teams" Submit="StubSubmitAsync" />
+    }
+    else if (_variant == "C")
+    {
+        <VariantC Teams="_teams" Submit="StubSubmitAsync" />
+    }
+    else if (_variant == "D")
+    {
+        <VariantD Teams="_teams" Submit="StubSubmitAsync" />
+    }
+    else
+    {
+        <VariantA Teams="_teams" Submit="StubSubmitAsync" />
+    }
+</div>
+
+<PrototypeSwitcher Variants="_variantLabels" Current="_variant" OnChange="ChangeVariantAsync" />
+
+@code {
+    private static readonly (string Key, string Label)[] _variantLabels =
+    [
+        ("A", "Écran unique, matrice partagée"),
+        ("B", "Assistant en 4 étapes, un widget par Rôle"),
+        ("C", "Accordéon par Rôle, validation à la soumission"),
+        ("D", "Accordéon (C), Identité en premier + récapitulatif avant validation"),
+    ];
+
+    private IReadOnlyList<TeamRow>? _teams;
+    private string _variant = "A";
+    private ElementReference _shellRef;
+
+    [SupplyParameterFromQuery(Name = "variant")]
+    [Parameter]
+    public string? VariantQuery { get; set; }
+
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
+    {
+        _teams = await MembersService.LoadTeamsAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        _variant = VariantQuery?.ToUpperInvariant() is "B" or "C" or "D" ? VariantQuery.ToUpperInvariant() : "A";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await _shellRef.FocusAsync();
+        }
+    }
+
+    private Task ChangeVariantAsync(string key)
+    {
+        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameter("variant", key));
+        return Task.CompletedTask;
+    }
+
+    private void OnShellKeyDown(KeyboardEventArgs e)
+    {
+        var index = Array.FindIndex(_variantLabels, v => v.Key == _variant);
+        if (e.Key == "ArrowRight")
+        {
+            _ = ChangeVariantAsync(_variantLabels[(index + 1) % _variantLabels.Length].Key);
+        }
+        else if (e.Key == "ArrowLeft")
+        {
+            _ = ChangeVariantAsync(_variantLabels[(index - 1 + _variantLabels.Length) % _variantLabels.Length].Key);
+        }
+    }
+
+    /// <summary>Stub : simule l'appel atomique unique à l'Edge Function create-user (Utilisateur + user_role +
+    /// membership), sans rien écrire. "existe@example.com" et "Jean Dupont" sont réputés déjà pris.</summary>
+    private static async Task<string?> StubSubmitAsync(string email, string displayName)
+    {
+        await Task.Delay(600);
+        if (string.Equals(email, "existe@example.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Cet email est déjà utilisé par un autre Utilisateur.";
+        }
+        if (string.Equals(displayName, "Jean Dupont", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Ce nom d'affichage est déjà pris.";
+        }
+        return null;
+    }
+}
+
+<style>
+    .proto-shell:focus { outline: none; }
+    .proto-banner {
+        margin: 0.5rem 1rem 1rem;
+        padding: 0.5rem 0.75rem;
+        background: color-mix(in srgb, var(--accent, #f0ad4e) 15%, transparent);
+        border: 1px dashed var(--accent, #f0ad4e);
+        border-radius: 0.4rem;
+        font-size: 0.85rem;
+    }
+</style>

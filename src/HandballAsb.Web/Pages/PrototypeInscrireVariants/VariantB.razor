@@ -1,0 +1,298 @@
+@* Variante B — assistant en 4 étapes (route/écran dédié), chaque étape validée avant de passer à
+   la suivante ; sélection des Équipes en un widget SÉPARÉ par Rôle scopé (pas de matrice
+   partagée) ; soumission atomique finale sur le récapitulatif seulement. *@
+@using HandballAsb.Web.Models
+
+<p class="proto-note">
+    Entrée de menu envisagée : sous-menu ⚙, en tête de liste — "Inscrire" avant "Statistiques"
+    (anticipe le retrait futur de "Équipe").
+</p>
+
+<ol class="proto-steps">
+    @for (var i = 0; i < _stepLabels.Length; i++)
+    {
+        var stepIndex = i;
+        <li class="@(stepIndex == _step ? "current" : stepIndex < _step ? "done" : "")">
+            @(stepIndex + 1). @_stepLabels[stepIndex]
+        </li>
+    }
+</ol>
+
+<div class="cancellation-form proto-wizard-step">
+    @switch (_step)
+    {
+        case 0:
+            <label>
+                Email
+                <input type="email" value="@_email" @oninput="e => { _email = (string)e.Value!; _identityError = null; }" required />
+            </label>
+            <label>
+                Nom affiché
+                <input type="text" value="@_displayName" @oninput="e => { _displayName = (string)e.Value!; _identityError = null; }" required />
+            </label>
+            @if (_identityError is not null)
+            {
+                <p class="error">@_identityError</p>
+            }
+            <button type="button" disabled="@(_email.Length == 0 || _displayName.Length == 0 || _checkingIdentity)" @onclick="ValidateIdentityAndAdvanceAsync">
+                @(_checkingIdentity ? "Vérification…" : "Suivant")
+            </button>
+            break;
+
+        case 1:
+            <div class="proto-role-cards">
+                <label class="proto-role-card"><input type="checkbox" checked="@_isPlayer" @onchange="e => _isPlayer = (bool)e.Value!" /><span><b>Joueur</b><br />Participe aux Entraînements/Matchs d'une ou plusieurs Équipes.</span></label>
+                <label class="proto-role-card"><input type="checkbox" checked="@_isCoach" @onchange="e => _isCoach = (bool)e.Value!" /><span><b>Entraîneur</b><br />Encadre une ou plusieurs Équipes.</span></label>
+                <label class="proto-role-card"><input type="checkbox" checked="@_isManager" @onchange="e => _isManager = (bool)e.Value!" /><span><b>Responsable</b><br />Gère les Membres et voit toutes les Équipes.</span></label>
+                <label class="proto-role-card"><input type="checkbox" checked="@_isVolunteer" @onchange="e => _isVolunteer = (bool)e.Value!" /><span><b>Bénévole</b><br />Rôle global au Club, sans Équipe.</span></label>
+            </div>
+            @if (_roleError is not null)
+            {
+                <p class="error">@_roleError</p>
+            }
+            <div class="proto-wizard-nav">
+                <button type="button" @onclick="() => _step = 0">Retour</button>
+                <button type="button" @onclick="AdvanceFromRoles">Suivant</button>
+            </div>
+            break;
+
+        case 2:
+            @if (!_isPlayer && !_isCoach)
+            {
+                <p class="empty">Aucune Équipe à choisir (uniquement des Rôles globaux).</p>
+            }
+            else
+            {
+                @if (_isPlayer)
+                {
+                    <div class="proto-role-widget">
+                        <b>Équipes comme Joueur</b>
+                        @foreach (var team in Teams)
+                        {
+                            <label><input type="checkbox" checked="@_playerTeams.Contains(team.Id)" @onchange="e => ToggleTeam(_playerTeams, team.Id, (bool)e.Value!)" /> @team.Name</label>
+                        }
+                    </div>
+                }
+                @if (_isCoach)
+                {
+                    <div class="proto-role-widget">
+                        <b>Équipes comme Entraîneur</b>
+                        @foreach (var team in Teams)
+                        {
+                            <label><input type="checkbox" checked="@_coachTeams.Contains(team.Id)" @onchange="e => ToggleTeam(_coachTeams, team.Id, (bool)e.Value!)" /> @team.Name</label>
+                        }
+                    </div>
+                }
+                @if (_teamError is not null)
+                {
+                    <p class="error">@_teamError</p>
+                }
+            }
+            <div class="proto-wizard-nav">
+                <button type="button" @onclick="() => _step = 1">Retour</button>
+                <button type="button" @onclick="AdvanceFromTeams">Suivant</button>
+            </div>
+            break;
+
+        case 3:
+            <div class="proto-summary">
+                <p><b>Email</b> — @_email</p>
+                <p><b>Nom affiché</b> — @_displayName</p>
+                <p><b>Rôles</b> — @RolesSummary()</p>
+                @if (_isPlayer)
+                {
+                    <p><b>Équipes (Joueur)</b> — @TeamsSummary(_playerTeams)</p>
+                }
+                @if (_isCoach)
+                {
+                    <p><b>Équipes (Entraîneur)</b> — @TeamsSummary(_coachTeams)</p>
+                }
+            </div>
+            @if (_submitError is not null)
+            {
+                <p class="error">@_submitError</p>
+            }
+            <div class="proto-wizard-nav">
+                <button type="button" @onclick="() => _step = (_isPlayer || _isCoach) ? 2 : 1">Modifier</button>
+                <button type="button" disabled="@_submitting" @onclick="SubmitAsync">
+                    @(_submitting ? "Création…" : "Confirmer l'inscription")
+                </button>
+            </div>
+            break;
+    }
+</div>
+
+@code {
+    private static readonly string[] _stepLabels = ["Identité", "Rôles", "Équipes", "Récapitulatif"];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamRow> Teams { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public Func<string, string, Task<string?>> Submit { get; set; } = default!;
+
+    private int _step;
+    private string _email = string.Empty;
+    private string _displayName = string.Empty;
+    private bool _isPlayer;
+    private bool _isCoach;
+    private bool _isManager;
+    private bool _isVolunteer;
+    private readonly HashSet<Guid> _playerTeams = [];
+    private readonly HashSet<Guid> _coachTeams = [];
+
+    private bool _checkingIdentity;
+    private string? _identityError;
+    private string? _roleError;
+    private string? _teamError;
+    private string? _submitError;
+    private bool _submitting;
+
+    private async Task ValidateIdentityAndAdvanceAsync()
+    {
+        _checkingIdentity = true;
+        _identityError = null;
+        try
+        {
+            await Task.Delay(400);
+            if (string.Equals(_email, "existe@example.com", StringComparison.OrdinalIgnoreCase))
+            {
+                _identityError = "Cet email est déjà utilisé.";
+                return;
+            }
+            if (string.Equals(_displayName, "Jean Dupont", StringComparison.OrdinalIgnoreCase))
+            {
+                _identityError = "Ce nom d'affichage est déjà pris.";
+                return;
+            }
+            _step = 1;
+        }
+        finally
+        {
+            _checkingIdentity = false;
+        }
+    }
+
+    private void AdvanceFromRoles()
+    {
+        if (!_isPlayer && !_isCoach && !_isManager && !_isVolunteer)
+        {
+            _roleError = "Coche au moins un Rôle.";
+            return;
+        }
+        _roleError = null;
+        _step = 2;
+    }
+
+    private void AdvanceFromTeams()
+    {
+        if ((_isPlayer || _isCoach) && _playerTeams.Count == 0 && _coachTeams.Count == 0)
+        {
+            _teamError = "Coche au moins une Équipe.";
+            return;
+        }
+        _teamError = null;
+        _step = 3;
+    }
+
+    private static void ToggleTeam(HashSet<Guid> set, Guid teamId, bool isChecked)
+    {
+        if (isChecked)
+        {
+            set.Add(teamId);
+        }
+        else
+        {
+            set.Remove(teamId);
+        }
+    }
+
+    private string RolesSummary()
+    {
+        var roles = new List<string>();
+        if (_isPlayer) roles.Add("Joueur");
+        if (_isCoach) roles.Add("Entraîneur");
+        if (_isManager) roles.Add("Responsable");
+        if (_isVolunteer) roles.Add("Bénévole");
+        return string.Join(", ", roles);
+    }
+
+    private string TeamsSummary(HashSet<Guid> teamIds) =>
+        string.Join(", ", Teams.Where(t => teamIds.Contains(t.Id)).Select(t => t.Name));
+
+    private async Task SubmitAsync()
+    {
+        _submitting = true;
+        try
+        {
+            _submitError = await Submit(_email, _displayName);
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+}
+
+<style>
+    .proto-steps {
+        display: flex;
+        gap: 0.75rem;
+        list-style: none;
+        padding: 0 1rem;
+        margin: 0 0 0.75rem;
+        font-size: 0.8rem;
+        opacity: 0.6;
+    }
+
+    .proto-steps .current {
+        opacity: 1;
+        font-weight: bold;
+    }
+
+    .proto-steps .done {
+        opacity: 0.9;
+        text-decoration: underline;
+    }
+
+    .proto-role-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+        gap: 0.6rem;
+        margin: 0.5rem 0;
+    }
+
+    .proto-role-card {
+        display: flex;
+        gap: 0.5rem;
+        align-items: flex-start;
+        border: 1px solid rgba(128, 128, 128, 0.4);
+        border-radius: 0.5rem;
+        padding: 0.5rem;
+        font-size: 0.85rem;
+        font-weight: normal;
+    }
+
+    .proto-role-widget {
+        margin: 0.5rem 0;
+        padding: 0.5rem;
+        border: 1px solid rgba(128, 128, 128, 0.3);
+        border-radius: 0.4rem;
+    }
+
+    .proto-role-widget label {
+        display: block;
+        font-weight: normal;
+        margin: 0.2rem 0;
+    }
+
+    .proto-wizard-nav {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+    }
+
+    .proto-summary p {
+        margin: 0.25rem 0;
+    }
+</style>

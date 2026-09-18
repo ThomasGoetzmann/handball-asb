@@ -1,0 +1,189 @@
+@* Variante C — écran unique, hiérarchie inversée (Rôles choisis en premier, sous forme de puces,
+   chacun ouvrant son propre accordéon d'Équipes) ; aucune validation avant la tentative de
+   soumission, toutes les erreurs remontent alors dans un seul bandeau en tête de formulaire. *@
+@using HandballAsb.Web.Models
+
+<p class="proto-note">
+    Entrée de menu envisagée : pas dans ⚙ — bouton "+ Inscrire" en haut du futur écran Membres
+    (issue #176). Repliée par défaut ci-dessous pour illustrer.
+</p>
+
+@if (!_expanded)
+{
+    <button type="button" class="proto-entry-button" @onclick="() => _expanded = true">+ Inscrire</button>
+}
+else
+{
+    <div class="cancellation-form proto-accordion-form">
+        @if (_errors.Count > 0)
+        {
+            <div class="error proto-error-banner">
+                <b>Corrige avant de continuer :</b>
+                <ul>
+                    @foreach (var error in _errors)
+                    {
+                        <li>@error</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <div class="proto-role-chips">
+            <button type="button" class="@(_isPlayer ? "chip active" : "chip")" @onclick="() => _isPlayer = !_isPlayer">Joueur</button>
+            <button type="button" class="@(_isCoach ? "chip active" : "chip")" @onclick="() => _isCoach = !_isCoach">Entraîneur</button>
+            <button type="button" class="@(_isManager ? "chip active" : "chip")" @onclick="() => _isManager = !_isManager">Responsable</button>
+            <button type="button" class="@(_isVolunteer ? "chip active" : "chip")" @onclick="() => _isVolunteer = !_isVolunteer">Bénévole</button>
+        </div>
+
+        @if (_isPlayer)
+        {
+            <div class="proto-accordion">
+                <b>Équipes comme Joueur</b>
+                <div class="proto-role-chips">
+                    @foreach (var team in Teams)
+                    {
+                        <button type="button" class="@(_playerTeams.Contains(team.Id) ? "chip active" : "chip")" @onclick="() => ToggleTeam(_playerTeams, team.Id)">@team.Name</button>
+                    }
+                </div>
+            </div>
+        }
+        @if (_isCoach)
+        {
+            <div class="proto-accordion">
+                <b>Équipes comme Entraîneur</b>
+                <div class="proto-role-chips">
+                    @foreach (var team in Teams)
+                    {
+                        <button type="button" class="@(_coachTeams.Contains(team.Id) ? "chip active" : "chip")" @onclick="() => ToggleTeam(_coachTeams, team.Id)">@team.Name</button>
+                    }
+                </div>
+            </div>
+        }
+
+        <label>
+            Email
+            <input type="email" @bind="_email" @bind:event="oninput" required />
+        </label>
+        <label>
+            Nom affiché
+            <input type="text" @bind="_displayName" @bind:event="oninput" required />
+        </label>
+
+        <button type="button" disabled="@_submitting" @onclick="SubmitAsync">
+            @(_submitting ? "Création…" : "Créer l'Inscription")
+        </button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamRow> Teams { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public Func<string, string, Task<string?>> Submit { get; set; } = default!;
+
+    private bool _expanded;
+    private string _email = string.Empty;
+    private string _displayName = string.Empty;
+    private bool _isPlayer;
+    private bool _isCoach;
+    private bool _isManager;
+    private bool _isVolunteer;
+    private readonly HashSet<Guid> _playerTeams = [];
+    private readonly HashSet<Guid> _coachTeams = [];
+    private readonly List<string> _errors = [];
+    private bool _submitting;
+
+    private static void ToggleTeam(HashSet<Guid> set, Guid teamId)
+    {
+        if (!set.Remove(teamId))
+        {
+            set.Add(teamId);
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        _errors.Clear();
+        if (_email.Length == 0)
+        {
+            _errors.Add("L'email est requis.");
+        }
+        if (_displayName.Length == 0)
+        {
+            _errors.Add("Le nom affiché est requis.");
+        }
+        if (!_isPlayer && !_isCoach && !_isManager && !_isVolunteer)
+        {
+            _errors.Add("Coche au moins un Rôle.");
+        }
+        if ((_isPlayer || _isCoach) && _playerTeams.Count == 0 && _coachTeams.Count == 0)
+        {
+            _errors.Add("Coche au moins une Équipe pour Joueur ou Entraîneur.");
+        }
+        if (_errors.Count > 0)
+        {
+            return;
+        }
+
+        _submitting = true;
+        try
+        {
+            var error = await Submit(_email, _displayName);
+            if (error is not null)
+            {
+                _errors.Add(error);
+            }
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+}
+
+<style>
+    .proto-entry-button {
+        margin: 0 1rem 1rem;
+        padding: 0.5rem 1rem;
+        border-radius: 999px;
+        border: none;
+        background: var(--accent, #2a6df4);
+        color: #fff;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+    .proto-error-banner ul {
+        margin: 0.3rem 0 0;
+        padding-left: 1.2rem;
+    }
+
+    .proto-role-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 0.4rem 0;
+    }
+
+    .proto-role-chips .chip {
+        border: 1px solid rgba(128, 128, 128, 0.5);
+        border-radius: 999px;
+        background: transparent;
+        padding: 0.3rem 0.8rem;
+        font-size: 0.85rem;
+        cursor: pointer;
+    }
+
+    .proto-role-chips .chip.active {
+        background: var(--accent, #2a6df4);
+        border-color: var(--accent, #2a6df4);
+        color: #fff;
+    }
+
+    .proto-accordion {
+        margin: 0.3rem 0 0.6rem;
+        padding: 0.5rem;
+        border-left: 3px solid var(--accent, #2a6df4);
+    }
+</style>

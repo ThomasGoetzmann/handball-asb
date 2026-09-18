@@ -1,0 +1,203 @@
+@* Variante A — écran unique, divulgation progressive : identité + rôles toujours visibles, la
+   matrice Équipe apparaît seulement si Joueur et/ou Entraîneur est coché, une seule matrice
+   partagée (mêmes colonnes que Pages/Members.razor) plutôt qu'un widget par Rôle. Validation
+   inline au blur (email/nom), avant la soumission atomique finale. *@
+@using HandballAsb.Web.Models
+
+<p class="proto-note">
+    Entrée de menu envisagée : sous-menu ⚙, bouton "Inscrire" juste après "Équipe" (même liste,
+    visible Admin/Responsable).
+</p>
+
+<div class="cancellation-form members-create-form">
+    @if (_submitError is not null)
+    {
+        <p class="error">@_submitError</p>
+    }
+
+    <label>
+        Email
+        <input type="email" value="@_email" @oninput="OnEmailInput" @onblur="ValidateEmail" required />
+        @if (_emailError is not null)
+        {
+            <span class="error">@_emailError</span>
+        }
+    </label>
+    <label>
+        Nom affiché
+        <input type="text" value="@_displayName" @oninput="OnDisplayNameInput" @onblur="ValidateDisplayName" required />
+        @if (_displayNameError is not null)
+        {
+            <span class="error">@_displayNameError</span>
+        }
+    </label>
+
+    <fieldset class="proto-roles">
+        <legend>Rôles</legend>
+        <label><input type="checkbox" checked="@_isPlayer" @onchange="e => _isPlayer = (bool)e.Value!" /> Joueur</label>
+        <label><input type="checkbox" checked="@_isCoach" @onchange="e => _isCoach = (bool)e.Value!" /> Entraîneur</label>
+        <label><input type="checkbox" checked="@_isManager" @onchange="e => _isManager = (bool)e.Value!" /> Responsable</label>
+        <label><input type="checkbox" checked="@_isVolunteer" @onchange="e => _isVolunteer = (bool)e.Value!" /> Bénévole</label>
+    </fieldset>
+
+    @if (_isPlayer || _isCoach)
+    {
+        <table class="members-table proto-matrix">
+            <thead>
+                <tr>
+                    <th>Équipe</th>
+                    @if (_isPlayer)
+                    {
+                        <th>Joueur</th>
+                    }
+                    @if (_isCoach)
+                    {
+                        <th>Entraîneur</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var team in Teams)
+                {
+                    <tr>
+                        <td>@team.Name</td>
+                        @if (_isPlayer)
+                        {
+                            <td><input type="checkbox" checked="@_playerTeams.Contains(team.Id)" @onchange="e => ToggleTeam(_playerTeams, team.Id, (bool)e.Value!)" /></td>
+                        }
+                        @if (_isCoach)
+                        {
+                            <td><input type="checkbox" checked="@_coachTeams.Contains(team.Id)" @onchange="e => ToggleTeam(_coachTeams, team.Id, (bool)e.Value!)" /></td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (_teamError is not null)
+        {
+            <p class="error">@_teamError</p>
+        }
+    }
+
+    <button type="button" disabled="@(!CanSubmit || _submitting)" @onclick="SubmitAsync">
+        @(_submitting ? "Création…" : "Créer l'Inscription")
+    </button>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamRow> Teams { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public Func<string, string, Task<string?>> Submit { get; set; } = default!;
+
+    private string _email = string.Empty;
+    private string _displayName = string.Empty;
+    private bool _isPlayer;
+    private bool _isCoach;
+    private bool _isManager;
+    private bool _isVolunteer;
+    private readonly HashSet<Guid> _playerTeams = [];
+    private readonly HashSet<Guid> _coachTeams = [];
+
+    private string? _emailError;
+    private string? _displayNameError;
+    private string? _teamError;
+    private string? _submitError;
+    private bool _submitting;
+
+    private bool CanSubmit =>
+        _email.Length > 0 && _displayName.Length > 0 &&
+        _emailError is null && _displayNameError is null &&
+        (_isPlayer || _isCoach || _isManager || _isVolunteer) &&
+        (!(_isPlayer || _isCoach) || _playerTeams.Count > 0 || _coachTeams.Count > 0);
+
+    private void OnEmailInput(ChangeEventArgs e)
+    {
+        _email = (string)e.Value!;
+        _emailError = null;
+    }
+
+    private void OnDisplayNameInput(ChangeEventArgs e)
+    {
+        _displayName = (string)e.Value!;
+        _displayNameError = null;
+    }
+
+    private void ValidateEmail()
+    {
+        _emailError = string.Equals(_email, "existe@example.com", StringComparison.OrdinalIgnoreCase)
+            ? "Cet email est déjà utilisé."
+            : null;
+    }
+
+    private void ValidateDisplayName()
+    {
+        _displayNameError = string.Equals(_displayName, "Jean Dupont", StringComparison.OrdinalIgnoreCase)
+            ? "Ce nom d'affichage est déjà pris."
+            : null;
+    }
+
+    private static void ToggleTeam(HashSet<Guid> set, Guid teamId, bool isChecked)
+    {
+        if (isChecked)
+        {
+            set.Add(teamId);
+        }
+        else
+        {
+            set.Remove(teamId);
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        _submitError = null;
+        _teamError = (_isPlayer || _isCoach) && _playerTeams.Count == 0 && _coachTeams.Count == 0
+            ? "Coche au moins une Équipe."
+            : null;
+        if (_teamError is not null)
+        {
+            return;
+        }
+
+        _submitting = true;
+        try
+        {
+            _submitError = await Submit(_email, _displayName);
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+}
+
+<style>
+    .proto-note {
+        margin: 0 1rem 0.5rem;
+        font-size: 0.85rem;
+        font-style: italic;
+        opacity: 0.75;
+    }
+
+    .proto-roles {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        border: none;
+        padding: 0;
+        margin: 0.5rem 0;
+    }
+
+    .proto-roles label {
+        display: flex;
+        align-items: center;
+        gap: 0.3rem;
+        font-weight: normal;
+    }
+
+    .proto-matrix {
+        margin-top: 0.5rem;
+    }
+</style>

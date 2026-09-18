@@ -1,0 +1,63 @@
+@* Barre flottante de bascule entre variantes — voir Pages/PrototypeInscrire.razor. *@
+<div class="proto-switcher">
+    <button type="button" @onclick="Prev" title="Variante précédente">←</button>
+    <span class="proto-switcher-label">@Current — @Label</span>
+    <button type="button" @onclick="Next" title="Variante suivante">→</button>
+</div>
+
+<style>
+    .proto-switcher {
+        position: fixed;
+        left: 50%;
+        bottom: 5rem;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 0.4rem 0.9rem;
+        background: #111;
+        color: #fff;
+        border-radius: 999px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+        z-index: 2000;
+        font-size: 0.85rem;
+    }
+
+    .proto-switcher button {
+        background: rgba(255, 255, 255, 0.15);
+        color: #fff;
+        border: none;
+        border-radius: 999px;
+        width: 1.8rem;
+        height: 1.8rem;
+        cursor: pointer;
+    }
+
+    .proto-switcher-label {
+        white-space: nowrap;
+    }
+</style>
+
+@code {
+    [Parameter, EditorRequired]
+    public (string Key, string Label)[] Variants { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string Current { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public EventCallback<string> OnChange { get; set; }
+
+    private string Label => Array.Find(Variants, v => v.Key == Current).Label ?? string.Empty;
+
+    private Task Prev() => Move(-1);
+
+    private Task Next() => Move(1);
+
+    private Task Move(int delta)
+    {
+        var index = Array.FindIndex(Variants, v => v.Key == Current);
+        var next = Variants[(index + delta + Variants.Length) % Variants.Length];
+        return OnChange.InvokeAsync(next.Key);
+    }
+}

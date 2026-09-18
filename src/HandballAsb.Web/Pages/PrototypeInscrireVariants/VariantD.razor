@@ -1,0 +1,277 @@
+@* Variante D — reprend C (accordéon par Rôle, entrée "+ Inscrire") avec deux changements demandés
+   par Thomas sur C : Identité (email + nom) affichée EN PREMIER, Rôles/Équipes en dessous ; et le
+   bouton de création n'appelle plus directement le stub, il affiche d'abord un récapitulatif
+   (Modifier / Confirmer) avant la soumission atomique réelle. *@
+@using HandballAsb.Web.Models
+
+<p class="proto-note">
+    Entrée de menu envisagée : pas dans ⚙ — bouton "+ Inscrire" en haut du futur écran Membres
+    (issue #176). Repliée par défaut ci-dessous pour illustrer.
+</p>
+
+@if (!_expanded)
+{
+    <button type="button" class="proto-entry-button" @onclick="() => _expanded = true">+ Inscrire</button>
+}
+else if (_reviewing)
+{
+    <div class="cancellation-form proto-accordion-form">
+        @if (_submitError is not null)
+        {
+            <p class="error">@_submitError</p>
+        }
+        <div class="proto-summary">
+            <p><b>Email</b> — @_email</p>
+            <p><b>Nom affiché</b> — @_displayName</p>
+            <p><b>Rôles</b> — @RolesSummary()</p>
+            @if (_isPlayer)
+            {
+                <p><b>Équipes (Joueur)</b> — @TeamsSummary(_playerTeams)</p>
+            }
+            @if (_isCoach)
+            {
+                <p><b>Équipes (Entraîneur)</b> — @TeamsSummary(_coachTeams)</p>
+            }
+        </div>
+        <div class="proto-wizard-nav">
+            <button type="button" class="proto-btn-secondary" @onclick="() => _reviewing = false">Modifier</button>
+            <button type="button" class="proto-btn-primary" disabled="@_submitting" @onclick="ConfirmAsync">
+                @(_submitting ? "Création…" : "Confirmer")
+            </button>
+        </div>
+    </div>
+}
+else
+{
+    <div class="cancellation-form proto-accordion-form">
+        @if (_errors.Count > 0)
+        {
+            <div class="error proto-error-banner">
+                <b>Corrige avant de continuer :</b>
+                <ul>
+                    @foreach (var error in _errors)
+                    {
+                        <li>@error</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <label>
+            Email
+            <input type="email" @bind="_email" @bind:event="oninput" required />
+        </label>
+        <label>
+            Nom affiché
+            <input type="text" @bind="_displayName" @bind:event="oninput" required />
+        </label>
+
+        <div class="proto-role-chips">
+            <button type="button" class="@(_isPlayer ? "chip active" : "chip")" @onclick="() => _isPlayer = !_isPlayer">Joueur</button>
+            <button type="button" class="@(_isCoach ? "chip active" : "chip")" @onclick="() => _isCoach = !_isCoach">Entraîneur</button>
+            <button type="button" class="@(_isManager ? "chip active" : "chip")" @onclick="() => _isManager = !_isManager">Responsable</button>
+            <button type="button" class="@(_isVolunteer ? "chip active" : "chip")" @onclick="() => _isVolunteer = !_isVolunteer">Bénévole</button>
+        </div>
+
+        @if (_isPlayer)
+        {
+            <div class="proto-accordion">
+                <b>Équipes comme Joueur</b>
+                <div class="proto-role-chips">
+                    @foreach (var team in Teams)
+                    {
+                        <button type="button" class="@(_playerTeams.Contains(team.Id) ? "chip active" : "chip")" @onclick="() => ToggleTeam(_playerTeams, team.Id)">@team.Name</button>
+                    }
+                </div>
+            </div>
+        }
+        @if (_isCoach)
+        {
+            <div class="proto-accordion">
+                <b>Équipes comme Entraîneur</b>
+                <div class="proto-role-chips">
+                    @foreach (var team in Teams)
+                    {
+                        <button type="button" class="@(_coachTeams.Contains(team.Id) ? "chip active" : "chip")" @onclick="() => ToggleTeam(_coachTeams, team.Id)">@team.Name</button>
+                    }
+                </div>
+            </div>
+        }
+
+        <button type="button" @onclick="ReviewOrShowErrors">Créer l'Inscription</button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TeamRow> Teams { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public Func<string, string, Task<string?>> Submit { get; set; } = default!;
+
+    private bool _expanded;
+    private bool _reviewing;
+    private string _email = string.Empty;
+    private string _displayName = string.Empty;
+    private bool _isPlayer;
+    private bool _isCoach;
+    private bool _isManager;
+    private bool _isVolunteer;
+    private readonly HashSet<Guid> _playerTeams = [];
+    private readonly HashSet<Guid> _coachTeams = [];
+    private readonly List<string> _errors = [];
+    private string? _submitError;
+    private bool _submitting;
+
+    private static void ToggleTeam(HashSet<Guid> set, Guid teamId)
+    {
+        if (!set.Remove(teamId))
+        {
+            set.Add(teamId);
+        }
+    }
+
+    private void ReviewOrShowErrors()
+    {
+        _errors.Clear();
+        if (_email.Length == 0)
+        {
+            _errors.Add("L'email est requis.");
+        }
+        if (_displayName.Length == 0)
+        {
+            _errors.Add("Le nom affiché est requis.");
+        }
+        if (!_isPlayer && !_isCoach && !_isManager && !_isVolunteer)
+        {
+            _errors.Add("Coche au moins un Rôle.");
+        }
+        if ((_isPlayer || _isCoach) && _playerTeams.Count == 0 && _coachTeams.Count == 0)
+        {
+            _errors.Add("Coche au moins une Équipe pour Joueur ou Entraîneur.");
+        }
+        if (_errors.Count > 0)
+        {
+            return;
+        }
+
+        _submitError = null;
+        _reviewing = true;
+    }
+
+    private string RolesSummary()
+    {
+        var roles = new List<string>();
+        if (_isPlayer) roles.Add("Joueur");
+        if (_isCoach) roles.Add("Entraîneur");
+        if (_isManager) roles.Add("Responsable");
+        if (_isVolunteer) roles.Add("Bénévole");
+        return string.Join(", ", roles);
+    }
+
+    private string TeamsSummary(HashSet<Guid> teamIds) =>
+        string.Join(", ", Teams.Where(t => teamIds.Contains(t.Id)).Select(t => t.Name));
+
+    private async Task ConfirmAsync()
+    {
+        _submitting = true;
+        try
+        {
+            _submitError = await Submit(_email, _displayName);
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+}
+
+@* Styles dupliqués depuis VariantA/B/C (classes proto-*) : chaque variante est un composant
+   Razor rendu indépendamment, un <style> vit seulement dans le DOM des variantes réellement
+   instanciées — les dupliquer ici évite que D, ouverte seule, perde le style des autres. *@
+<style>
+    .proto-note {
+        margin: 0 1rem 0.5rem;
+        font-size: 0.85rem;
+        font-style: italic;
+        opacity: 0.75;
+    }
+
+    .proto-entry-button {
+        margin: 0 1rem 1rem;
+        padding: 0.5rem 1rem;
+        border-radius: 999px;
+        border: none;
+        background: var(--accent, #2a6df4);
+        color: #fff;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+    .proto-error-banner ul {
+        margin: 0.3rem 0 0;
+        padding-left: 1.2rem;
+    }
+
+    .proto-role-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 0.4rem 0;
+    }
+
+    .proto-role-chips .chip {
+        border: 1px solid rgba(128, 128, 128, 0.5);
+        border-radius: 999px;
+        background: transparent;
+        padding: 0.3rem 0.8rem;
+        font-size: 0.85rem;
+        cursor: pointer;
+    }
+
+    .proto-role-chips .chip.active {
+        background: var(--accent, #2a6df4);
+        border-color: var(--accent, #2a6df4);
+        color: #fff;
+    }
+
+    .proto-accordion {
+        margin: 0.3rem 0 0.6rem;
+        padding: 0.5rem;
+        border-left: 3px solid var(--accent, #2a6df4);
+    }
+
+    .proto-wizard-nav {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+    }
+
+    /* Même gabarit que .cancellation-form > button (app.css) pour que Confirmer matche visuellement
+       "Créer l'Inscription" ; Modifier reprend la même forme en neutre/gris (action secondaire). */
+    .proto-wizard-nav button {
+        flex: 1;
+        padding: 8px 0;
+        border-radius: var(--radius);
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .proto-wizard-nav .proto-btn-primary {
+        border: 1px solid var(--ink);
+        background: var(--accent);
+        color: #fff;
+    }
+
+    /* Reprend le gabarit neutre de .block-toggle (app.css, Membres) plutôt qu'un gris fixe :
+       reste lisible dans les deux thèmes clair/sombre. */
+    .proto-wizard-nav .proto-btn-secondary {
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--ink);
+    }
+
+    .proto-summary p {
+        margin: 0.25rem 0;
+    }
+</style>
