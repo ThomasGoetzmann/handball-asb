@@ -677,13 +677,6 @@ body {
     text-align: left;
 }
 
-/* Lignes Utilisateur/Joueur de l'écran Équipe : espace vertical réduit par rapport au reste du
-   tableau (retour utilisateur), une ligne par personne doit rester compacte. */
-.members-table tbody tr.member-row td {
-    padding-top: 3px;
-    padding-bottom: 3px;
-}
-
 /* Écran Membres (issue #180) : recherche par nom + filtre Équipe au-dessus du tableau. */
 .members-list-search-bar {
     display: flex;

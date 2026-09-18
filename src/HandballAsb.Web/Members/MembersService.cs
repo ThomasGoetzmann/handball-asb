@@ -8,11 +8,11 @@ using Supabase.Postgrest.Exceptions;
 namespace HandballAsb.Web.Members;
 
 /// <summary>
-/// Écran Gestion d'équipes (issue #75, remplace l'Invitation) : matrice Équipe × Rôle en écriture
-/// directe sur `membership`, Blocage (Edge Function set-user-blocked). La création d'Utilisateur a
-/// été retirée de cet écran (issue #181) : exclusivement via le parcours Inscrire (écran Membres,
-/// `/membres`) depuis la réécriture atomique de `create-user`. Visible Admin/Responsable
-/// (`gerer_adhesions`, résolution #174) ; le Blocage reste réservé à `gerer_utilisateurs`.
+/// Écran Membres (Inscrire, issue #181, + fiche Membre, issue #180/#181 — remplace l'écran Équipe
+/// `/equipes` et son Invitation d'origine, issue #182) : Adhésions Joueur/Entraîneur en écriture
+/// directe sur `membership`, Rôles globaux Bénévole/Responsable sur `user_role`, Blocage (Edge
+/// Function set-user-blocked). Visible Admin/Responsable ; le Blocage reste réservé à
+/// `gerer_utilisateurs`, la création/l'édition d'Adhésion à `gerer_adhesions`/`gerer_utilisateurs`.
 /// </summary>
 public sealed class MembersService
 {
@@ -24,10 +24,11 @@ public sealed class MembersService
     }
 
     /// <summary>
-    /// Toutes les Équipes existantes, pour construire les colonnes de la matrice. Triées ici (même
-    /// critère que <see cref="BuildMemberRows"/>) car Members.razor affiche l'en-tête depuis cette
-    /// liste et les cellules depuis <see cref="MemberRow.TeamRoles"/> — les deux doivent rester dans
-    /// le même ordre sous peine de décaler les colonnes (une Équipe s'affichant sous le nom d'une autre).
+    /// Toutes les Équipes existantes, pour construire les colonnes de l'écran Membres. Triées ici
+    /// (même critère que <see cref="BuildMemberListRows"/>) car MembersList.razor affiche l'en-tête
+    /// depuis cette liste et les cellules depuis <see cref="MemberListRow.TeamRoles"/> — les deux
+    /// doivent rester dans le même ordre sous peine de décaler les colonnes (une Équipe s'affichant
+    /// sous le nom d'une autre).
     /// </summary>
     public async Task<IReadOnlyList<TeamRow>> LoadTeamsAsync()
     {
@@ -50,27 +51,11 @@ public sealed class MembersService
     }
 
     /// <summary>
-    /// Les `user_id` détenant le Rôle global Admin (table `user_role`, issue #155/RBAC — remplace
-    /// l'ex-colonne `user.is_admin`).
-    /// </summary>
-    public async Task<IReadOnlySet<Guid>> LoadAdminUserIdsAsync()
-    {
-        var adminRole = await _client.From<RoleRow>().Where(r => r.Name == "admin").Single();
-        if (adminRole is null)
-        {
-            return new HashSet<Guid>();
-        }
-
-        var userRoles = await _client.From<UserRoleRow>().Where(ur => ur.RoleId == adminRole.Id).Get();
-        return userRoles.Models.Select(ur => ur.UserId).ToHashSet();
-    }
-
-    /// <summary>
-    /// Corrige le nom d'affichage d'un tiers depuis l'écran Gestion d'équipes (Admin uniquement,
-    /// issue #98) — même validation et même gestion de la contrainte d'unicité que le self-service
-    /// de <see cref="ProfileService.UpdateDisplayNameAsync"/>, mais ciblée sur <paramref name="userId"/>
-    /// plutôt que l'appelant. Aucune vérification du flag Admin ici : réservée à l'appelant (Members.razor),
-    /// la policy RLS `user_update_self_or_admin` fait déjà foi côté base.
+    /// Corrige le nom d'affichage d'un tiers depuis la fiche Membre (Admin/Responsable, issue #98,
+    /// #181) — même validation et même gestion de la contrainte d'unicité que le self-service de
+    /// <see cref="ProfileService.UpdateDisplayNameAsync"/>, mais ciblée sur <paramref name="userId"/>
+    /// plutôt que l'appelant. Aucune vérification de permission ici : réservée à l'appelant
+    /// (MemberEditForm.razor), la policy RLS `user_update_self_or_admin` fait déjà foi côté base.
     /// </summary>
     public async Task UpdateDisplayNameAsync(Guid userId, string displayName)
     {
@@ -103,67 +88,11 @@ public sealed class MembersService
         return memberships.Models;
     }
 
-    /// <summary>Charge et assemble la matrice Utilisateur × Équipe × Rôle (<see cref="BuildMemberRows"/>) pour l'écran Gestion d'équipes.</summary>
-    public async Task<IReadOnlyList<MemberRow>> LoadMemberRowsAsync(IReadOnlyList<TeamRow> teams)
-    {
-        var users = await LoadAllUsersAsync();
-        var memberships = await LoadAllMembershipsAsync();
-        var roles = await LoadRolesAsync();
-        var adminUserIds = await LoadAdminUserIdsAsync();
-        return BuildMemberRows(users, memberships, teams, roles, adminUserIds);
-    }
-
     /// <summary>
-    /// Construit la matrice Utilisateur × Équipe × Rôle de l'écran Gestion d'équipes (spec #75) : une ligne par
-    /// `user`, une paire de colonnes (Joueur/Entraîneur) par Équipe existante — cochée seulement pour
-    /// une Adhésion active (end_date null). Pure — testée directement en unitaire.
-    /// </summary>
-    internal static List<MemberRow> BuildMemberRows(
-        IReadOnlyList<UserRow> users,
-        IReadOnlyList<MembershipRow> memberships,
-        IReadOnlyList<TeamRow> teams,
-        IReadOnlyList<RoleRow> roles,
-        IReadOnlySet<Guid> adminUserIds)
-    {
-        var orderedTeams = teams.OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
-        var roleNameById = roles.ToDictionary(r => r.Id, r => r.Name);
-
-        return users
-            .OrderBy(u => u.DisplayName, StringComparer.Ordinal)
-            .Select(user =>
-            {
-                var activeRolesByTeam = memberships
-                    .Where(m => m.UserId == user.Id && m.EndDate is null)
-                    .ToLookup(m => m.TeamId, m => roleNameById.GetValueOrDefault(m.RoleId));
-
-                var teamRoles = orderedTeams
-                    .Select(team => new MemberTeamRoleCell(
-                        team.Id,
-                        team.Name,
-                        activeRolesByTeam[team.Id].Contains("player"),
-                        activeRolesByTeam[team.Id].Contains("coach")))
-                    .ToList();
-
-                return new MemberRow(user.Id, user.DisplayName, adminUserIds.Contains(user.Id), user.Blocked, teamRoles);
-            })
-            .ToList();
-    }
-
-    /// <summary>
-    /// Filtre la matrice pour l'affichage de l'écran Gestion d'équipes : un Entraîneur ne voit pas les
-    /// Utilisateurs Bloqués (compte désactivé, rien à y faire sans les droits Admin) — un garde-fou
-    /// utile si un Utilisateur fixture de test survit par erreur (voir MembersScreenTests). Qui peut
-    /// gérer les Utilisateurs (gerer_utilisateurs) continue de tous les voir, pour pouvoir les
-    /// débloquer. Pure — testée directement en unitaire.
-    /// </summary>
-    internal static IReadOnlyList<MemberRow> FilterForViewer(IReadOnlyList<MemberRow> members, bool canManageUsers) =>
-        canManageUsers ? members : members.Where(m => !m.Blocked).ToList();
-
-    /// <summary>
-    /// Détermine l'action à effectuer sur `membership` quand une case de la matrice Gestion d'équipes est
-    /// cochée/décochée (spec #75) : jamais de nouvelle ligne pour un triplet user_id/team_id/role_id
-    /// déjà existant (contrainte unique), une Adhésion retirée est réouverte plutôt que dupliquée.
-    /// Pure — testée directement en unitaire.
+    /// Détermine l'action à effectuer sur `membership` quand une Adhésion Joueur/Entraîneur est
+    /// cochée/décochée depuis Inscrire ou la fiche Membre (issue #181) : jamais de nouvelle ligne
+    /// pour un triplet user_id/team_id/role_id déjà existant (contrainte unique), une Adhésion
+    /// retirée est réouverte plutôt que dupliquée. Pure — testée directement en unitaire.
     /// </summary>
     internal static RoleAssignmentDecision ResolveRoleAssignment(
         IReadOnlyList<MembershipRow> existingMembershipsForUser, Guid teamId, Guid roleId, bool isChecked)
@@ -191,10 +120,10 @@ public sealed class MembersService
     }
 
     /// <summary>
-    /// Coche/décoche un Rôle pour un Utilisateur sur une Équipe (case à cocher de la matrice
-    /// Gestion d'équipes, spec #75) : insère, réouvre (end_date = null) ou retire (end_date = aujourd'hui)
-    /// selon <see cref="ResolveRoleAssignment"/> — jamais de nouvelle ligne pour un même triplet
-    /// user_id/team_id/role_id (contrainte unique).
+    /// Coche/décoche une Adhésion Joueur/Entraîneur pour un Utilisateur sur une Équipe (Inscrire ou
+    /// fiche Membre, issue #181) : insère, réouvre (end_date = null) ou retire (end_date =
+    /// aujourd'hui) selon <see cref="ResolveRoleAssignment"/> — jamais de nouvelle ligne pour un
+    /// même triplet user_id/team_id/role_id (contrainte unique).
     /// </summary>
     public async Task SetRoleAsync(Guid userId, Guid teamId, Guid roleId, bool isChecked)
     {
