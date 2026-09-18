@@ -1,0 +1,183 @@
+@* Variante C — abandonne le tableau : une carte par Membre (nom + badges de Rôles globaux en
+   en-tête, puis uniquement les Équipes où il tient un Rôle, pas la matrice complète — hiérarchie
+   d'info radicalement différente des variantes A/B). Recherche : filtre à chaque frappe et
+   surligne la portion du nom qui correspond (casse/accents ignorés). Navigation : bouton explicite
+   "Voir la fiche →" par carte, pas de clic ambiant sur la carte ou le nom. *@
+@using HandballAsb.Web.Pages.PrototypeMembresVariants
+
+<div class="proto-search-bar">
+    <input type="search" placeholder="Rechercher un Membre…" value="@_search" @oninput="OnSearchInput" />
+</div>
+
+@if (_filtered.Count == 0)
+{
+    <p class="empty">Aucun Membre ne correspond à la recherche.</p>
+}
+else
+{
+    <div class="proto-card-grid">
+        @foreach (var member in _filtered)
+        {
+            <div class="proto-member-card">
+                <div class="proto-card-header">
+                    <span class="proto-card-name">@RenderHighlightedName(member.DisplayName)</span>
+                    <div class="proto-card-badges">
+                        @if (member.IsAdmin)
+                        {
+                            <span class="admin-badge">Admin</span>
+                        }
+                        @if (member.IsManager)
+                        {
+                            <span class="admin-badge">Responsable</span>
+                        }
+                        @if (member.IsVolunteer)
+                        {
+                            <span class="admin-badge">Bénévole</span>
+                        }
+                    </div>
+                </div>
+                @{
+                    var activeTeamRoles = member.TeamRoles.Where(t => t.IsPlayer || t.IsCoach).ToList();
+                }
+                @if (activeTeamRoles.Count == 0)
+                {
+                    <p class="proto-card-empty">Aucune Équipe.</p>
+                }
+                else
+                {
+                    <ul class="proto-card-tags">
+                        @foreach (var cell in activeTeamRoles)
+                        {
+                            @if (cell.IsPlayer)
+                            {
+                                <li>@cell.TeamName — Joueur</li>
+                            }
+                            @if (cell.IsCoach)
+                            {
+                                <li>@cell.TeamName — Entraîneur</li>
+                            }
+                        }
+                    </ul>
+                }
+                <button type="button" class="proto-card-fiche" @onclick="() => Navigate.InvokeAsync(member.UserId)">
+                    Voir la fiche →
+                </button>
+            </div>
+        }
+    </div>
+}
+
+<style>
+    .proto-search-bar {
+        margin: 0 1rem 0.75rem;
+    }
+    .proto-search-bar input {
+        width: 100%;
+        max-width: 22rem;
+        padding: 8px 10px;
+        border-radius: var(--radius, 0.4rem);
+        border: 1px solid var(--line, #ccc);
+        background: var(--bg, #fff);
+        color: var(--ink, #111);
+        font: inherit;
+    }
+    .proto-card-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 0.75rem;
+        margin: 0 1rem 1rem;
+    }
+    .proto-member-card {
+        border: 1px solid var(--line, #ccc);
+        border-radius: var(--radius, 0.4rem);
+        padding: 0.75rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    .proto-card-header {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .proto-card-name {
+        font-weight: 700;
+    }
+    .proto-card-name mark {
+        background: color-mix(in srgb, var(--accent, #f0ad4e) 45%, transparent);
+        color: inherit;
+        border-radius: 2px;
+    }
+    .proto-card-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+    .proto-card-tags {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        font-size: 13px;
+        color: var(--ink, #111);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .proto-card-empty {
+        margin: 0;
+        font-size: 13px;
+        color: var(--muted, #888);
+    }
+    .proto-card-fiche {
+        align-self: flex-start;
+        border: 1px solid var(--line, #ccc);
+        border-radius: var(--radius, 0.4rem);
+        background: var(--bg, #fff);
+        color: var(--ink, #111);
+        cursor: pointer;
+        padding: 6px 10px;
+        font-size: 12px;
+    }
+</style>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MembresPrototypeRow> Members { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public EventCallback<Guid> Navigate { get; set; }
+
+    private string _search = string.Empty;
+    private List<MembresPrototypeRow> _filtered = [];
+
+    protected override void OnParametersSet() => ApplyFilter();
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        _search = (string?)e.Value ?? string.Empty;
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        _filtered = Members
+            .Where(m => _search.Length == 0 || SearchNormalizer.TryFindMatch(m.DisplayName, _search) is not null)
+            .ToList();
+    }
+
+    private RenderFragment RenderHighlightedName(string name) => builder =>
+    {
+        var match = SearchNormalizer.TryFindMatch(name, _search);
+        if (match is not { } m)
+        {
+            builder.AddContent(0, name);
+            return;
+        }
+
+        builder.AddContent(0, name[..m.Start]);
+        builder.OpenElement(1, "mark");
+        builder.AddContent(2, name.Substring(m.Start, m.Length));
+        builder.CloseElement();
+        builder.AddContent(3, name[(m.Start + m.Length)..]);
+    };
+}

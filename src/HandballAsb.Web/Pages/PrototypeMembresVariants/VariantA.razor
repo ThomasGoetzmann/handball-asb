@@ -1,0 +1,124 @@
+@* Variante A — badges de Rôles globaux inline dans la cellule Nom (même style .admin-badge pour
+   les trois : Bénévole/Responsable/Admin), matrice Équipe×Joueur/Entraîneur inchangée mais en
+   lecture seule. Recherche : filtre la table à chaque frappe. Navigation : ligne entière cliquable
+   (curseur pointer, survol en évidence) — pas seulement le nom. *@
+@using HandballAsb.Web.Pages.PrototypeMembresVariants
+
+<div class="proto-search-bar">
+    <input type="search" placeholder="Rechercher un Membre…" value="@_search" @oninput="OnSearchInput" />
+</div>
+
+@if (_filtered.Count == 0)
+{
+    <p class="empty">Aucun Membre ne correspond à la recherche.</p>
+}
+else
+{
+    <table class="members-table proto-clickable-rows">
+        <thead>
+            <tr>
+                <th rowspan="2">Membre</th>
+                @foreach (var team in Teams)
+                {
+                    <th colspan="2">@team.Name</th>
+                }
+            </tr>
+            <tr>
+                @foreach (var _ in Teams)
+                {
+                    <th>Joueur</th>
+                    <th>Entraîneur</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var member in _filtered)
+            {
+                <tr @onclick="() => Navigate.InvokeAsync(member.UserId)">
+                    <td>
+                        @member.DisplayName
+                        @if (member.IsAdmin)
+                        {
+                            <span class="admin-badge">Admin</span>
+                        }
+                        @if (member.IsManager)
+                        {
+                            <span class="admin-badge">Responsable</span>
+                        }
+                        @if (member.IsVolunteer)
+                        {
+                            <span class="admin-badge">Bénévole</span>
+                        }
+                    </td>
+                    @foreach (var cell in member.TeamRoles)
+                    {
+                        <td>@(cell.IsPlayer ? "✓" : "—")</td>
+                        <td>@(cell.IsCoach ? "✓" : "—")</td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<style>
+    .proto-search-bar {
+        margin: 0 1rem 0.75rem;
+    }
+    .proto-search-bar input {
+        width: 100%;
+        max-width: 22rem;
+        padding: 8px 10px;
+        border-radius: var(--radius, 0.4rem);
+        border: 1px solid var(--line, #ccc);
+        background: var(--bg, #fff);
+        color: var(--ink, #111);
+        font: inherit;
+    }
+    .proto-clickable-rows tbody tr {
+        cursor: pointer;
+    }
+    .proto-clickable-rows tbody tr:hover {
+        background: color-mix(in srgb, var(--accent, #f0ad4e) 12%, transparent);
+    }
+    .proto-clickable-rows .admin-badge {
+        margin-left: 6px;
+    }
+</style>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MembresPrototypeRow> Members { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public EventCallback<Guid> Navigate { get; set; }
+
+    private string _search = string.Empty;
+    private List<MembresPrototypeRow> _filtered = [];
+    private List<(Guid Id, string Name)> Teams { get; set; } = [];
+
+    protected override void OnParametersSet()
+    {
+        Teams = Members
+            .SelectMany(m => m.TeamRoles)
+            .Select(t => (Id: t.TeamId, Name: t.TeamName))
+            .Distinct()
+            .OrderBy(t => t.Name, StringComparer.Ordinal)
+            .ToList();
+        ApplyFilter();
+    }
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        _search = (string?)e.Value ?? string.Empty;
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        var needle = SearchNormalizer.Normalize(_search);
+        _filtered = Members
+            .Where(m => needle.Length == 0 || SearchNormalizer.Normalize(m.DisplayName).Contains(needle))
+            .ToList();
+    }
+}

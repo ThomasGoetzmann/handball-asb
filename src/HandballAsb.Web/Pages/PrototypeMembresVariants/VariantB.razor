@@ -1,0 +1,147 @@
+@* Variante B — colonne "Rôles" dédiée (badges Bénévole/Responsable/Admin regroupés, séparés du
+   nom), matrice Équipe×Joueur/Entraîneur inchangée en lecture seule. Recherche : filtre à chaque
+   frappe + compteur de résultats sous le champ. Navigation : seul le nom est un lien (le reste de
+   la ligne n'est pas cliquable). *@
+@using HandballAsb.Web.Pages.PrototypeMembresVariants
+
+<div class="proto-search-bar">
+    <input type="search" placeholder="Rechercher un Membre…" value="@_search" @oninput="OnSearchInput" />
+    <span class="proto-search-count">@_filtered.Count résultat@(_filtered.Count > 1 ? "s" : "")</span>
+</div>
+
+@if (_filtered.Count == 0)
+{
+    <p class="empty">Aucun Membre ne correspond à la recherche.</p>
+}
+else
+{
+    <table class="members-table">
+        <thead>
+            <tr>
+                <th rowspan="2">Membre</th>
+                <th rowspan="2">Rôles</th>
+                @foreach (var team in Teams)
+                {
+                    <th colspan="2">@team.Name</th>
+                }
+            </tr>
+            <tr>
+                @foreach (var _ in Teams)
+                {
+                    <th>Joueur</th>
+                    <th>Entraîneur</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var member in _filtered)
+            {
+                <tr>
+                    <td>
+                        <a href="javascript:void(0)" class="proto-name-link" @onclick="() => Navigate.InvokeAsync(member.UserId)">
+                            @member.DisplayName
+                        </a>
+                    </td>
+                    <td class="proto-roles-cell">
+                        @if (member.IsAdmin)
+                        {
+                            <span class="admin-badge">Admin</span>
+                        }
+                        @if (member.IsManager)
+                        {
+                            <span class="admin-badge">Responsable</span>
+                        }
+                        @if (member.IsVolunteer)
+                        {
+                            <span class="admin-badge">Bénévole</span>
+                        }
+                        @if (!member.IsAdmin && !member.IsManager && !member.IsVolunteer)
+                        {
+                            <span class="proto-no-role">—</span>
+                        }
+                    </td>
+                    @foreach (var cell in member.TeamRoles)
+                    {
+                        <td>@(cell.IsPlayer ? "✓" : "—")</td>
+                        <td>@(cell.IsCoach ? "✓" : "—")</td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<style>
+    .proto-search-bar {
+        display: flex;
+        align-items: baseline;
+        gap: 0.6rem;
+        margin: 0 1rem 0.75rem;
+    }
+    .proto-search-bar input {
+        width: 100%;
+        max-width: 22rem;
+        padding: 8px 10px;
+        border-radius: var(--radius, 0.4rem);
+        border: 1px solid var(--line, #ccc);
+        background: var(--bg, #fff);
+        color: var(--ink, #111);
+        font: inherit;
+    }
+    .proto-search-count {
+        font-size: 12px;
+        color: var(--muted, #888);
+        white-space: nowrap;
+    }
+    .proto-name-link {
+        color: var(--accent, #f0ad4e);
+        text-decoration: underline;
+        cursor: pointer;
+    }
+    .proto-roles-cell {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        justify-content: center;
+    }
+    .proto-no-role {
+        color: var(--muted, #888);
+    }
+</style>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MembresPrototypeRow> Members { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public EventCallback<Guid> Navigate { get; set; }
+
+    private string _search = string.Empty;
+    private List<MembresPrototypeRow> _filtered = [];
+    private List<(Guid Id, string Name)> Teams { get; set; } = [];
+
+    protected override void OnParametersSet()
+    {
+        Teams = Members
+            .SelectMany(m => m.TeamRoles)
+            .Select(t => (Id: t.TeamId, Name: t.TeamName))
+            .Distinct()
+            .OrderBy(t => t.Name, StringComparer.Ordinal)
+            .ToList();
+        ApplyFilter();
+    }
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        _search = (string?)e.Value ?? string.Empty;
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        var needle = SearchNormalizer.Normalize(_search);
+        _filtered = Members
+            .Where(m => needle.Length == 0 || SearchNormalizer.Normalize(m.DisplayName).Contains(needle))
+            .ToList();
+    }
+}

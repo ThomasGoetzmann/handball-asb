@@ -1,0 +1,123 @@
+@* PROTOTYPE JETABLE — issue #176 (carte #173). Répond à : agencement des badges de Rôles globaux
+   (Bénévole/Responsable/Admin) à côté du nom dans la matrice Équipe×Joueur/Entraîneur en lecture
+   seule, comportement du champ de recherche (filtre par nom, client-side, insensible casse/accents),
+   et mécanisme de navigation clic-sur-nom → fiche Membre (issue #177, pas encore construite ici :
+   voir Pages/PrototypeMembresFiche.razor, une page stub). Trois variantes structurellement
+   différentes, switchables via ?variant=A|B|C (barre flottante en bas, ou flèches ←/→ clavier
+   quand aucun champ n'a le focus).
+   Lecture seule : données Équipe/Utilisateur réelles (MembersService), mais les Rôles globaux
+   Bénévole/Responsable sont simulés (voir MembresPrototypeRow — pas encore portés par le service).
+   À NE PAS FUSIONNER EN L'ÉTAT : une fois une variante retenue, la capturer sur une branche
+   research/prototype-membres-176 puis supprimer ce dossier de main (voir SKILL wayfinder/prototype). *@
+@page "/prototype-membres"
+@layout AppLayout
+@inherits AuthenticatedPageBase
+@using HandballAsb.Web.Members
+@using HandballAsb.Web.Pages.PrototypeMembresVariants
+@inject MembersService MembersService
+
+<div class="proto-shell" tabindex="-1" @ref="_shellRef" @onkeydown="OnShellKeyDown">
+    <div class="panel-header">
+        <a href="/" class="back">← Retour</a>
+        <b>Prototype : Membres (issue #176)</b>
+        <span></span>
+    </div>
+
+    <p class="proto-banner">
+        Prototype jetable, non fonctionnel — Rôles globaux Bénévole/Responsable simulés, navigation
+        vers une fiche stub (l'écran réel du ticket #177 n'existe pas encore).
+    </p>
+
+    @if (_rows is null)
+    {
+        <p>Chargement…</p>
+    }
+    else if (_variant == "B")
+    {
+        <VariantB Members="_rows" Navigate="NavigateToFicheAsync" />
+    }
+    else if (_variant == "C")
+    {
+        <VariantC Members="_rows" Navigate="NavigateToFicheAsync" />
+    }
+    else
+    {
+        <VariantA Members="_rows" Navigate="NavigateToFicheAsync" />
+    }
+</div>
+
+<PrototypeSwitcher Variants="_variantLabels" Current="_variant" OnChange="ChangeVariantAsync" />
+
+@code {
+    private static readonly (string Key, string Label)[] _variantLabels =
+    [
+        ("A", "Badges inline, ligne entière cliquable"),
+        ("B", "Colonne Rôles dédiée, lien sur le nom, compteur"),
+        ("C", "Cartes, recherche surlignée, bouton Fiche"),
+    ];
+
+    private IReadOnlyList<MembresPrototypeRow>? _rows;
+    private string _variant = "A";
+    private ElementReference _shellRef;
+
+    [SupplyParameterFromQuery(Name = "variant")]
+    [Parameter]
+    public string? VariantQuery { get; set; }
+
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
+    {
+        var teams = await MembersService.LoadTeamsAsync();
+        var members = await MembersService.LoadMemberRowsAsync(teams);
+        _rows = MembresPrototypeRow.FromMemberRows(members);
+    }
+
+    protected override void OnParametersSet()
+    {
+        _variant = VariantQuery?.ToUpperInvariant() is "B" or "C" ? VariantQuery.ToUpperInvariant() : "A";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await _shellRef.FocusAsync();
+        }
+    }
+
+    private Task ChangeVariantAsync(string key)
+    {
+        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameter("variant", key));
+        return Task.CompletedTask;
+    }
+
+    private void OnShellKeyDown(KeyboardEventArgs e)
+    {
+        var index = Array.FindIndex(_variantLabels, v => v.Key == _variant);
+        if (e.Key == "ArrowRight")
+        {
+            _ = ChangeVariantAsync(_variantLabels[(index + 1) % _variantLabels.Length].Key);
+        }
+        else if (e.Key == "ArrowLeft")
+        {
+            _ = ChangeVariantAsync(_variantLabels[(index - 1 + _variantLabels.Length) % _variantLabels.Length].Key);
+        }
+    }
+
+    private Task NavigateToFicheAsync(Guid userId)
+    {
+        NavigationManager.NavigateTo($"/prototype-membres/fiche/{userId}");
+        return Task.CompletedTask;
+    }
+}
+
+<style>
+    .proto-shell:focus { outline: none; }
+    .proto-banner {
+        margin: 0.5rem 1rem 1rem;
+        padding: 0.5rem 0.75rem;
+        background: color-mix(in srgb, var(--accent, #f0ad4e) 15%, transparent);
+        border: 1px dashed var(--accent, #f0ad4e);
+        border-radius: 0.4rem;
+        font-size: 0.85rem;
+    }
+</style>

@@ -1,0 +1,57 @@
+@* PROTOTYPE JETABLE — issue #176. Cible stub du clic sur un nom depuis Pages/PrototypeMembres.razor,
+   pour juger la route (/prototype-membres/fiche/{id}) et la transition (navigation Blazor standard,
+   pas d'animation ajoutée). La vraie fiche d'édition est un autre ticket (issue #177) : cette page
+   ne fait qu'afficher le nom retrouvé, en lecture seule. *@
+@page "/prototype-membres/fiche/{UserId:guid}"
+@layout AppLayout
+@inherits AuthenticatedPageBase
+@using HandballAsb.Web.Members
+@inject MembersService MembersService
+
+<div class="panel-header">
+    <a href="/prototype-membres" class="back">← Retour</a>
+    <b>Prototype : fiche Membre (stub)</b>
+    <span></span>
+</div>
+
+<p class="proto-banner">
+    Stub — la fiche réelle (édition Rôles/Équipes/Blocage) est le ticket #177, pas encore construite.
+</p>
+
+@if (_displayName is null)
+{
+    <p>Chargement…</p>
+}
+else
+{
+    <p class="proto-fiche-name">@_displayName</p>
+}
+
+<style>
+    .proto-banner {
+        margin: 0.5rem 1rem 1rem;
+        padding: 0.5rem 0.75rem;
+        background: color-mix(in srgb, var(--accent, #f0ad4e) 15%, transparent);
+        border: 1px dashed var(--accent, #f0ad4e);
+        border-radius: 0.4rem;
+        font-size: 0.85rem;
+    }
+    .proto-fiche-name {
+        margin: 0 1rem;
+        font-size: 1.4rem;
+        font-weight: 700;
+    }
+</style>
+
+@code {
+    [Parameter]
+    public Guid UserId { get; set; }
+
+    private string? _displayName;
+
+    protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
+    {
+        var users = await MembersService.LoadAllUsersAsync();
+        _displayName = users.FirstOrDefault(u => u.Id == UserId)?.DisplayName ?? "Membre introuvable";
+    }
+}
