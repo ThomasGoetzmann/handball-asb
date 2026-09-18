@@ -69,7 +69,7 @@ Deno.test("répond 400 si userId est absent du corps", async () => {
   assertEquals(response.status, 400);
 });
 
-Deno.test("répond 403 quand l'appelant n'est ni Entraîneur actif ni Admin", async () => {
+Deno.test("répond 403 quand l'appelant n'est ni Admin ni Responsable", async () => {
   // Arrange
   const handle = createHandler({
     isAuthorizedCaller: () => Promise.resolve(false),

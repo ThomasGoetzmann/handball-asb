@@ -2,7 +2,8 @@
 // isolée de son câblage Supabase (`index.ts`) pour rester testable sans stack Supabase réelle.
 //
 // Remplace le flux Invitation (#25/#51) : un Utilisateur est désormais créé directement par un
-// Entraîneur actif (sur n'importe quelle Équipe) ou un Admin, sans aucune Adhésion à la création.
+// Admin ou un Responsable (résolution #174 — l'Entraîneur n'a plus accès à la gestion des
+// Membres), sans aucune Adhésion à la création.
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
@@ -13,7 +14,7 @@ const CORS_HEADERS = {
 };
 
 export interface CreateUserDeps {
-  // Vérifie que l'appelant (JWT) est Entraîneur actif (n'importe quelle Équipe) ou Admin.
+  // Vérifie que l'appelant (JWT) est Admin ou Responsable (résolution #174).
   isAuthorizedCaller(jwt: string): Promise<boolean>;
   // Crée l'identité Auth (service_role, email_confirm: true) et la ligne public.user.
   createUser(email: string, displayName: string): Promise<{ id: string } | { error: string }>;
@@ -60,7 +61,7 @@ export function createHandler(deps: CreateUserDeps) {
     const jwt = authHeader.replace(/^Bearer\s+/i, "");
     const authorized = await deps.isAuthorizedCaller(jwt);
     if (!authorized) {
-      return new Response(JSON.stringify({ error: "Réservé à l'Entraîneur/Admin" }), {
+      return new Response(JSON.stringify({ error: "Réservé à l'Admin/Responsable" }), {
         status: 403,
         headers: { ...JSON_HEADERS, ...CORS_HEADERS },
       });

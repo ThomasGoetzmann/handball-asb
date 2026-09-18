@@ -13,8 +13,8 @@ const CORS_HEADERS = {
 };
 
 export interface DeleteUserDeps {
-  // Même autorisation que create-user (Entraîneur actif sur n'importe quelle Équipe, ou Admin) :
-  // qui peut créer un Utilisateur peut défaire son erreur.
+  // Même autorisation que create-user (Admin ou Responsable, résolution #174) : qui peut créer un
+  // Utilisateur peut défaire son erreur.
   isAuthorizedCaller(jwt: string): Promise<boolean>;
   // Supprime les Adhésions puis l'identité Auth (service_role) — cascade vers public.user.
   deleteUser(userId: string): Promise<{ ok: true } | { error: string }>;
@@ -59,7 +59,7 @@ export function createHandler(deps: DeleteUserDeps) {
     const jwt = authHeader.replace(/^Bearer\s+/i, "");
     const authorized = await deps.isAuthorizedCaller(jwt);
     if (!authorized) {
-      return new Response(JSON.stringify({ error: "Réservé à l'Entraîneur/Admin" }), {
+      return new Response(JSON.stringify({ error: "Réservé à l'Admin/Responsable" }), {
         status: 403,
         headers: { ...JSON_HEADERS, ...CORS_HEADERS },
       });

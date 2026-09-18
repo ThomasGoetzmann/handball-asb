@@ -1,11 +1,11 @@
 // Edge Function "create-user" : création directe d'un Utilisateur (CONTEXT.md, issue #75),
 // en remplacement du flux Invitation (#25/#51). Câblage Supabase réel — logique testée dans handler.ts.
 //
-// Autorisation : has_permission('creer_joueur') via RPC, avec un client scopé au JWT de l'appelant
-// (issue #155/RBAC) — team_id omis (existentiel sur n'importe quelle Équipe de l'appelant, cohérent
-// avec le comportement historique "Entraîneur actif sur n'importe quelle Équipe, ou Admin"). Seule
-// source de vérité : la même fonction SECURITY DEFINER que toutes les policies RLS du projet,
-// jamais de logique de rôle dupliquée ici.
+// Autorisation : has_permission('creer_utilisateur') via RPC, avec un client scopé au JWT de l'appelant
+// (issue #155/RBAC, résolution #174) — Rôle global (Admin/Responsable) uniquement depuis cette carte,
+// l'Entraîneur n'a plus aucun accès à la gestion des Membres. Seule source de vérité : la même
+// fonction SECURITY DEFINER que toutes les policies RLS du projet, jamais de logique de rôle dupliquée
+// ici.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { createHandler, type CreateUserDeps } from "./handler.ts";
@@ -28,7 +28,7 @@ const deps: CreateUserDeps = {
 
     const { data: authorized } = await scopedClient.rpc("has_permission", {
       p_user_id: callerId,
-      p_permission_name: "creer_joueur",
+      p_permission_name: "creer_utilisateur",
     });
     return authorized === true;
   },

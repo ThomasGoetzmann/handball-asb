@@ -8,7 +8,7 @@
 -- sous le rôle `authenticated`, avec `request.jwt.claim.sub` simulant chaque Utilisateur — même
 -- mécanique que PostgREST en prod (voir auth.uid()).
 begin;
-select plan(16);
+select plan(15);
 
 -- ── Fixtures ────────────────────────────────────────────────────────────
 
@@ -78,18 +78,16 @@ select is(
   'Sans Rôle : ne voit aucune des Équipes de fixture'
 );
 
--- ── 2. `membership_insert_coach` → gerer_adhesions, scope Équipe strict ────
+-- ── 2. `membership_insert_coach` → gerer_adhesions, retirée du Coach (résolution #174) ────
+-- gerer_adhesions n'est plus détenue que par des Rôles globaux (Admin/Responsable, via
+-- user_role) : plus de scénario de scope Équipe à vérifier ici, has_permission() couvre déjà
+-- le bypass global quel que soit p_team_id (voir has_permission_test.sql).
 
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a2';
-select lives_ok(
-  $$insert into membership (user_id, team_id, role_id) select '00000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-00000000000a', id from role where name = 'player'$$,
-  'Entraîneur A : peut ajouter une Adhésion sur sa propre Équipe (gerer_adhesions)'
-);
-
 select throws_like(
-  $$insert into membership (user_id, team_id, role_id) select '00000000-0000-0000-0000-0000000000c1', '10000000-0000-0000-0000-00000000000b', id from role where name = 'player'$$,
+  $$insert into membership (user_id, team_id, role_id) select '00000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-00000000000a', id from role where name = 'player'$$,
   '%row-level security%',
-  'Entraîneur A : ne peut PAS ajouter d''Adhésion sur l''Équipe B (scope Équipe strict)'
+  'Entraîneur A : ne peut PLUS ajouter d''Adhésion, même sur sa propre Équipe (gerer_adhesions retirée du Coach, résolution #174)'
 );
 
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a3';

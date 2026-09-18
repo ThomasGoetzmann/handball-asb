@@ -1,7 +1,7 @@
 // Edge Function "delete-user" : supprime définitivement un Utilisateur fixture créé par les tests
 // Playwright — jamais appelée depuis l'UI. Câblage Supabase réel — logique testée dans handler.ts.
 //
-// Autorisation : identique à create-user (Entraîneur actif ou Admin) — has_permission('creer_joueur')
+// Autorisation : identique à create-user (Admin ou Responsable, résolution #174) — has_permission('creer_utilisateur')
 // via RPC (issue #155/RBAC), même fonction SECURITY DEFINER que toutes les policies RLS du projet.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -25,7 +25,7 @@ const deps: DeleteUserDeps = {
 
     const { data: authorized } = await scopedClient.rpc("has_permission", {
       p_user_id: callerId,
-      p_permission_name: "creer_joueur",
+      p_permission_name: "creer_utilisateur",
     });
     return authorized === true;
   },
