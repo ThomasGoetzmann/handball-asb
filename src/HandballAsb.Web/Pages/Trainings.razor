@@ -2,6 +2,7 @@
 @layout AppLayout
 @inherits AuthenticatedPageBase
 @using HandballAsb.Web.Components.Trainings
+@using HandballAsb.Web.Components.PushNotifications
 @using HandballAsb.Web.Models
 @using HandballAsb.Web.Rdv
 @using HandballAsb.Web.Trainings
@@ -27,6 +28,14 @@ else
         @if (_actionError is not null)
         {
             <p class="error">@_actionError</p>
+        }
+
+        @* Composant instancié (donc PushSubscriptionService résolu par DI) uniquement pour un
+           Utilisateur avec Adhésion Joueur active — jamais pour un Entraîneur/Admin pur, qui n'a
+           rien à faire du Push (issue #188). *@
+        @if (_userId is { } bannerUserId && _teamOptions.Any(t => t.IsPlayer))
+        {
+            <PushNotificationBanner UserId="bannerUserId" />
         }
 
         @* Chips de filtre Équipe (issue #159, Variante B retenue sur #147) — visibles UNIQUEMENT

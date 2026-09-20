@@ -1,0 +1,72 @@
+@using HandballAsb.Web.PushNotifications
+@inject PushSubscriptionService PushSubscriptionService
+@inject PushNotificationBannerDismissStore DismissStore
+@inject ILogger<PushNotificationBanner> Logger
+
+@* Bandeau d'incitation aux notifications push sur l'accueil (issue #188) : même flux d'activation
+   que la section Notifications de Préférences (Preferences.razor), juste un point d'entrée de plus
+   avant qu'un Joueur ne les découvre par lui-même. *@
+@if (_visible)
+{
+    <div class="push-banner">
+        <span>Rappel pour répondre présent/absent ?</span>
+        <div class="push-banner-actions">
+            <button type="button" disabled="@_enabling" @onclick="EnableAsync">Activer</button>
+            <button type="button" class="secondary" @onclick="Dismiss">Plus tard</button>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid UserId { get; set; }
+
+    private bool _visible;
+    private bool _enabling;
+
+    // L'Adhésion Joueur active est déjà vérifiée par le parent avant de monter ce composant
+    // (Trainings.razor/Matches.razor) : PushSubscriptionService (@inject ci-dessus) ne doit être
+    // résolu par DI que pour un Joueur, jamais pour un Entraîneur/Admin pur (issue #188).
+    protected override async Task OnInitializedAsync()
+    {
+        var availability = await PushSubscriptionService.GetAvailabilityAsync();
+        if (availability != PushAvailability.Available)
+        {
+            return;
+        }
+
+        if (await PushSubscriptionService.IsSubscribedAsync())
+        {
+            return;
+        }
+
+        _visible = DismissStore.ShouldShow();
+    }
+
+    private async Task EnableAsync()
+    {
+        _enabling = true;
+        try
+        {
+            // Accordée ou refusée (issue #188) : dans les deux cas le bandeau disparaît — un refus
+            // ne réaffiche jamais le prompt navigateur, sans message additionnel (aide déjà dans
+            // Préférences).
+            await PushSubscriptionService.EnableAsync(UserId);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erreur lors de l'activation des notifications depuis le bandeau d'accueil");
+        }
+        finally
+        {
+            _visible = false;
+            _enabling = false;
+        }
+    }
+
+    private void Dismiss()
+    {
+        DismissStore.RecordDismiss();
+        _visible = false;
+    }
+}

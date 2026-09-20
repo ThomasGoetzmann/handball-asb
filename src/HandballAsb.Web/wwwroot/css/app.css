@@ -1300,6 +1300,48 @@ body {
     justify-content: flex-start;
 }
 
+/* Bandeau d'incitation aux notifications push (issue #188), en tête de liste Entraînement/Match. */
+.push-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    border: var(--card-border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+    margin-bottom: 12px;
+    font-size: 14px;
+}
+
+.push-banner-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.push-banner-actions button {
+    padding: 6px 12px;
+    border-radius: var(--radius);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.push-banner-actions button:not(.secondary) {
+    border: 1px solid var(--ink);
+    background: var(--accent);
+    color: #fff;
+}
+
+.push-banner-actions button.secondary {
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+}
+
 /* Chips de filtre Équipe (Entraînement, issue #159) et Compétition (Match, issue #160), Variante B
    actée sur le prototype #147 — max-width borne la largeur au conteneur (empilé sous le bouton) pour
    que le défilement horizontal reste possible plutôt que de déborder, si beaucoup d'Équipes/Compétitions. */
