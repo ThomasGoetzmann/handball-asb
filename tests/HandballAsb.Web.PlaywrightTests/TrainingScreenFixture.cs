@@ -91,7 +91,9 @@ public sealed class TrainingScreenFixture : IAsyncLifetime
     /// Connecte un nouvel onglet (contexte isolé, cookies/localStorage propres) en passant par le
     /// vrai flux self-service de `LoginForm` (issue #53) : saisit l'email, soumet, attend la
     /// session établie. Fonctionne sans mailbox réelle car `generate-login-link` ne vérifie pas
-    /// la boîte mail (compromis de sécurité v1 assumé).
+    /// la boîte mail (compromis de sécurité v1 assumé). `.calendrier-list`/`.error` en plus de
+    /// `.card-list`/`.empty` (issue #191) : un Utilisateur sans aucune Équipe atterrit sur
+    /// Calendrier, pas Entraînement/Match.
     /// </summary>
     public async Task<IPage> LoginAsync(string email)
     {
@@ -99,7 +101,7 @@ public sealed class TrainingScreenFixture : IAsyncLifetime
         await page.GotoAsync(BaseUrl);
         await page.FillAsync("input[type=email]", email);
         await page.ClickAsync("button[type=submit]");
-        await page.WaitForSelectorAsync(".card-list, .empty", new PageWaitForSelectorOptions { Timeout = 15_000 });
+        await page.WaitForSelectorAsync(".card-list, .calendrier-list, .empty, .error", new PageWaitForSelectorOptions { Timeout = 15_000 });
         return page;
     }
 

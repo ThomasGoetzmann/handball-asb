@@ -46,12 +46,13 @@ public sealed class TrainingService
     }
 
     /// <summary>
-    /// Équipes de l'Utilisateur pour le sélecteur d'Équipe (issue #159, remplace l'ex-"équipe
-    /// courante" globale de <c>ResolveCurrentTeamIdAsync</c>) : énumère les Équipes visibles en RLS
-    /// (<c>team_select_member</c>) — Adhésion active (Joueur/Entraîneur), ou bypass
-    /// <c>voir_statistiques</c> pour un Rôle global (Admin/Responsable, #159) qui voit alors
-    /// systématiquement TOUTES les Équipes, même sans aucune Adhésion. IsPlayer/IsCoachOrAdmin sont
-    /// toujours recalculés PAR Équipe : jamais de repli sur une Équipe unique implicite.
+    /// Équipes VISIBLES de l'Utilisateur pour le sélecteur d'Équipe (issue #159, remplace l'ex-
+    /// "équipe courante" globale de <c>ResolveCurrentTeamIdAsync</c>) : Adhésion active (IsPlayer/
+    /// IsCoachOrAdmin, recalculés PAR Équipe via <c>has_permission</c>, jamais dupliqué côté C#) ou
+    /// bypass <c>voir_statistiques</c> (Admin/Responsable, #159). Filtré ici en C#, pas en RLS :
+    /// depuis <c>team_select_authenticated</c> (issue #190, Calendrier), la RLS de <c>team</c> est
+    /// ouverte à tout Utilisateur authentifié — sans ce filtre, un Entraîneur verrait toutes les
+    /// Équipes du Club dans ce sélecteur, pas seulement la sienne (régression constatée, #191).
     /// </summary>
     public async Task<IReadOnlyList<TrainingTeamOption>> LoadTeamOptionsAsync(Guid userId)
     {
@@ -65,6 +66,13 @@ public sealed class TrainingService
         {
             var isPlayer = await IsActivePlayerAsync(team.Id, userId);
             var isCoachOrAdmin = await IsCoachOrAdminAsync(team.Id, userId);
+            var isVisible = isPlayer || isCoachOrAdmin
+                || await _permissionChecker.HasPermissionAsync(userId, "voir_statistiques", team.Id);
+            if (!isVisible)
+            {
+                continue;
+            }
+
             options.Add(new TrainingTeamOption(team.Id, team.Name, isPlayer, isCoachOrAdmin));
         }
 
@@ -80,6 +88,24 @@ public sealed class TrainingService
     /// </summary>
     public Task<bool> IsCoachOrAdminOnAnyTeamAsync(Guid userId) =>
         _permissionChecker.HasPermissionAsync(userId, "gerer_rdv");
+
+    /// <summary>
+    /// L'Utilisateur a-t-il au moins une Équipe (Adhésion active, ou bypass <c>voir_statistiques</c>
+    /// pour un Rôle global Admin/Responsable) ? Gate global d'AppLayout (issue #159) et redirection
+    /// par défaut de "/" (issue #191) — existentiel et bon marché (2 appels max), contrairement à
+    /// <see cref="LoadTeamOptionsAsync"/> qui recalcule la visibilité PAR Équipe (coût proportionnel
+    /// au nombre d'Équipes du Club) pour construire les options du sélecteur.
+    /// </summary>
+    public async Task<bool> HasAnyTeamAsync(Guid userId)
+    {
+        if (await _permissionChecker.HasPermissionAsync(userId, "voir_statistiques"))
+        {
+            return true;
+        }
+
+        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == userId && m.EndDate == null).Get();
+        return memberships.Models.Count > 0;
+    }
 
     public async Task<IReadOnlyList<TrainingCardViewModel>> LoadUpcomingAsync(
         Guid teamId, Guid currentUserId, PastRdvVisibilityPreference pastVisibility)

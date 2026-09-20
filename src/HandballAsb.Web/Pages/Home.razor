@@ -2,8 +2,10 @@
 @layout LoginLayout
 @using HandballAsb.Web.Auth
 @using HandballAsb.Web.Home
+@using HandballAsb.Web.Trainings
 @inject AuthSession AuthSession
 @inject HomeViewPreferenceStore HomeViewPreferenceStore
+@inject TrainingService TrainingService
 @inject NavigationManager NavigationManager
 @implements IDisposable
 
@@ -16,17 +18,25 @@
     {
         AuthSession.Changed += OnAuthSessionChanged;
         await AuthSession.InitializeAsync();
-        Redirect(AuthSession.Current);
+        await RedirectAsync(AuthSession.Current);
     }
 
-    private void OnAuthSessionChanged(AuthSessionState state) => _ = InvokeAsync(() => Redirect(state));
+    private void OnAuthSessionChanged(AuthSessionState state) => _ = InvokeAsync(() => RedirectAsync(state));
 
     // Redirection côté client selon l'authentification, dès qu'elle est résolue
     // (jamais au premier rendu : la résolution est asynchrone, voir issue de routage #74).
-    private void Redirect(AuthSessionState state)
+    private async Task RedirectAsync(AuthSessionState state)
     {
-        if (state is AuthSessionState.Authenticated)
+        if (state is AuthSessionState.Authenticated authenticated)
         {
+            // Sans Adhésion (Bénévole pur, issue #191) : Calendrier plutôt qu'Entraînement/Match,
+            // qui le bloqueraient sur "Aucune Équipe trouvée" (AppLayout).
+            if (!await TrainingService.HasAnyTeamAsync(authenticated.UserId))
+            {
+                NavigationManager.NavigateTo("/calendrier", replace: true);
+                return;
+            }
+
             var homeView = HomeViewPreferenceStore.Load();
             NavigationManager.NavigateTo(homeView == HomeViewPreference.Matches ? "/matchs" : "/entrainements", replace: true);
         }

@@ -2,11 +2,13 @@
 @layout AppLayout
 @inherits AuthenticatedPageBase
 @using HandballAsb.Web.Administration
+@using HandballAsb.Web.Auth
 @using HandballAsb.Web.Members
 @inject TriggerScraperClient TriggerScraperClient
 @inject ScraperRunService ScraperRunService
 @inject MembersService MembersService
 @inject SeasonAnonymizationClient SeasonAnonymizationClient
+@inject PermissionChecker PermissionChecker
 
 @if (Authenticated is null)
 {
@@ -109,8 +111,19 @@ else
     private bool _anonymizing;
     private string? _anonymizationError;
 
+    // Le lien "Administration" du menu ⚙ est déjà masqué pour qui n'est pas Admin (AppLayout,
+    // _isAdmin), mais ça ne garde pas la route elle-même : sans ce contrôle, un lien direct
+    // exposerait le scraper FFHB/l'anonymisation RGPD à tout Utilisateur authentifié (issue #191,
+    // même famille que MembersList/AttendanceStats). declencher_scraper et anonymiser_saison ne sont
+    // accordées qu'à l'Admin (role_permission) : l'une ou l'autre suffit comme garde de page.
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
+        if (!await PermissionChecker.HasPermissionAsync(authenticated.UserId, "declencher_scraper"))
+        {
+            NavigationManager.NavigateTo("/", replace: true);
+            return;
+        }
+
         _lastSuccessfulRunAt = await ScraperRunService.GetLastSuccessfulRunAtAsync();
         _seasonAnonymizations = await MembersService.LoadSeasonAnonymizationSummariesAsync();
     }

@@ -76,8 +76,13 @@
     }
 
     <div class="tab-bar">
-        <a href="/entrainements" class="@(_isTrainingTab ? "active" : "")"><i class="bi bi-stopwatch"></i>Entraînement</a>
-        <a href="/matchs" class="@(_isMatchTab ? "active" : "")"><i class="bi bi-trophy"></i>Match</a>
+        @* Sans aucune Équipe (Bénévole pur, issue #191), Entraînement/Match ne mèneraient qu'à
+           "Aucune Équipe trouvée" : masqués plutôt que proposés pour rien. *@
+        @if (_hasAnyTeam)
+        {
+            <a href="/entrainements" class="@(_isTrainingTab ? "active" : "")"><i class="bi bi-stopwatch"></i>Entraînement</a>
+            <a href="/matchs" class="@(_isMatchTab ? "active" : "")"><i class="bi bi-trophy"></i>Match</a>
+        }
         <a href="/calendrier" class="@(_isCalendrierTab ? "active" : "")"><i class="bi bi-calendar-week"></i>Calendrier</a>
     </div>
 </div>
@@ -119,7 +124,8 @@
     // ou bypass voir_statistiques Admin/Responsable) — jamais une Équipe précise, résolue seulement
     // là où elle sert vraiment (Trainings.razor/Matches.razor). Sans effet sur /calendrier (issue
     // #190, voir _isCalendrierTab ci-dessus) : accessible à tout Utilisateur authentifié, y compris
-    // un Bénévole sans aucune Adhésion. _isCoachOrAdmin ne gate ici QUE les entrées du menu ⚙
+    // un Bénévole sans aucune Adhésion — qui ne voit alors que l'onglet Calendrier dans le tab-bar
+    // (issue #191, voir ci-dessus). _isCoachOrAdmin ne gate ici QUE les entrées du menu ⚙
     // (Statistiques/Annuler des Entraînements, hors contexte d'une Équipe précise) : existentiel sur
     // toutes les Équipes, jamais utilisé pour autoriser une action.
     private async Task HandleAuthStateAsync(AuthSessionState state)
@@ -144,8 +150,7 @@
         _canManageUsers = await PermissionChecker.HasPermissionAsync(authenticated.UserId, "gerer_utilisateurs");
         if (!_hasAnyTeam)
         {
-            var teamOptions = await TrainingService.LoadTeamOptionsAsync(authenticated.UserId);
-            _hasAnyTeam = teamOptions.Count > 0;
+            _hasAnyTeam = await TrainingService.HasAnyTeamAsync(authenticated.UserId);
             _isCoachOrAdmin = await TrainingService.IsCoachOrAdminOnAnyTeamAsync(authenticated.UserId);
         }
 
