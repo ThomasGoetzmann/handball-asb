@@ -255,6 +255,24 @@ body {
     gap: 14px;
 }
 
+/* Écran Calendrier (issue #190) : liste plate en-tête/lignes, plus légère qu'une .card-list —
+   lecture seule, aucune action ni breakdown de Réponses à afficher par ligne. */
+.calendrier-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.calendrier-section-header {
+    padding: 14px 0 6px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--line);
+}
+
+.calendrier-row {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+}
+
 .card {
     border: var(--card-border);
     border-radius: var(--radius);

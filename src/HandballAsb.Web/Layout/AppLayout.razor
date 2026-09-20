@@ -66,7 +66,7 @@
     {
         <p>Chargement…</p>
     }
-    else if (!_hasAnyTeam)
+    else if (!_hasAnyTeam && !_isCalendrierTab)
     {
         <p class="empty">Aucune Équipe trouvée.</p>
     }
@@ -78,6 +78,7 @@
     <div class="tab-bar">
         <a href="/entrainements" class="@(_isTrainingTab ? "active" : "")"><i class="bi bi-stopwatch"></i>Entraînement</a>
         <a href="/matchs" class="@(_isMatchTab ? "active" : "")"><i class="bi bi-trophy"></i>Match</a>
+        <a href="/calendrier" class="@(_isCalendrierTab ? "active" : "")"><i class="bi bi-calendar-week"></i>Calendrier</a>
     </div>
 </div>
 
@@ -90,6 +91,7 @@
     private string _displayName = string.Empty;
     private bool _isTrainingTab;
     private bool _isMatchTab;
+    private bool _isCalendrierTab;
 
     // Un @layout Blazor ne reçoit pas de paramètres de la page qu'il habille : contrairement à
     // l'ancien AppShell (composant enfant explicite), ce layout lit directement AuthSession et
@@ -115,9 +117,11 @@
 
     // Gate global (issue #159) : juste "l'Utilisateur a-t-il au moins une Équipe visible" (Adhésion
     // ou bypass voir_statistiques Admin/Responsable) — jamais une Équipe précise, résolue seulement
-    // là où elle sert vraiment (Trainings.razor/Matches.razor). _isCoachOrAdmin ne gate ici QUE les
-    // entrées du menu ⚙ (Statistiques/Annuler des Entraînements, hors contexte d'une Équipe précise) :
-    // existentiel sur toutes les Équipes, jamais utilisé pour autoriser une action.
+    // là où elle sert vraiment (Trainings.razor/Matches.razor). Sans effet sur /calendrier (issue
+    // #190, voir _isCalendrierTab ci-dessus) : accessible à tout Utilisateur authentifié, y compris
+    // un Bénévole sans aucune Adhésion. _isCoachOrAdmin ne gate ici QUE les entrées du menu ⚙
+    // (Statistiques/Annuler des Entraînements, hors contexte d'une Équipe précise) : existentiel sur
+    // toutes les Équipes, jamais utilisé pour autoriser une action.
     private async Task HandleAuthStateAsync(AuthSessionState state)
     {
         if (state is AuthSessionState.Anonymous)
@@ -167,6 +171,7 @@
         var uri = NavigationManager.Uri;
         _isTrainingTab = uri.EndsWith("/entrainements") || uri.EndsWith("/entrainements/");
         _isMatchTab = uri.EndsWith("/matchs") || uri.EndsWith("/matchs/");
+        _isCalendrierTab = uri.EndsWith("/calendrier") || uri.EndsWith("/calendrier/");
     }
 
     private void ToggleSettingsMenu() => _settingsMenuOpen = !_settingsMenuOpen;
