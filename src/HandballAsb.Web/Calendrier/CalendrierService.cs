@@ -1,0 +1,127 @@
+using HandballAsb.Web.Models;
+using HandballAsb.Web.Trainings;
+
+namespace HandballAsb.Web.Calendrier;
+
+/// <summary>
+/// Écran Calendrier (issue #190) : liste en lecture seule de tous les Matchs à venir du Club, toutes
+/// Équipes/Compétitions confondues — accessible à tout Utilisateur authentifié, y compris sans
+/// Adhésion (RLS ouverte sur match/competition/team, voir migration dédiée).
+/// </summary>
+public sealed class CalendrierService
+{
+    private readonly Supabase.Client _client;
+
+    public CalendrierService(Supabase.Client client) => _client = client;
+
+    /// <summary>
+    /// Sections affichées par l'écran Calendrier (issue #190) : toutes les Équipes/Compétitions du
+    /// Club, jamais filtrées à celles de l'Utilisateur courant (contrairement à
+    /// <see cref="Matches.MatchService.LoadUpcomingAsync"/>) — la nouvelle policy RLS d'ouverture à
+    /// tout `authenticated` rend cette table entière lisible.
+    /// </summary>
+    public async Task<IReadOnlyList<CalendrierSection>> LoadUpcomingSectionsAsync()
+    {
+        var matchesTask = _client.From<MatchRow>().Get();
+        var teamsTask = _client.From<TeamRow>().Get();
+        var competitionsTask = _client.From<CompetitionRow>().Get();
+        await Task.WhenAll(matchesTask, teamsTask, competitionsTask);
+
+        var teamNameById = teamsTask.Result.Models.ToDictionary(t => t.Id, t => t.Name);
+        var competitionLabelById = competitionsTask.Result.Models.ToDictionary(c => c.Id, c => c.Label);
+
+        var rows = matchesTask.Result.Models
+            .Select(m => new CalendrierMatchRow(
+                m.Id,
+                m.StartsAt is { } startsAt ? startsAt.FixPostgrestTimestamptz() : null,
+                m.EstimatedWindowStart,
+                m.EstimatedWindowEnd,
+                teamNameById.GetValueOrDefault(m.TeamId, "?"),
+                competitionLabelById.GetValueOrDefault(m.CompetitionId, "?"),
+                m.Opponent,
+                m.IsHome,
+                m.Cancelled))
+            .ToList();
+
+        return BuildSections(rows, DateTime.UtcNow);
+    }
+
+    /// <summary>
+    /// Tri des Matchs multiples d'une sous-section "Jour à confirmer"/"À confirmer" (issue #190) :
+    /// par Équipe puis Compétition. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static List<CalendrierMatchRow> SortByTeamThenCompetition(IEnumerable<CalendrierMatchRow> matches) =>
+        matches
+            .OrderBy(m => m.TeamName, StringComparer.Ordinal)
+            .ThenBy(m => m.CompetitionLabel, StringComparer.Ordinal)
+            .ToList();
+
+    /// <summary>
+    /// Ligne "[Équipe-Compétition] vs Adversaire" (issue #190), inversée si le Match est à
+    /// l'extérieur — l'Équipe du Club affichée à gauche par défaut si domicile/extérieur
+    /// indéterminé (<c>IsHome</c> null). Pure — testée directement en unitaire.
+    /// </summary>
+    internal static string FormatMatchup(CalendrierMatchRow match)
+    {
+        var teamCompetition = $"{match.TeamName}-{match.CompetitionLabel}";
+        var opponent = match.Opponent ?? "Adversaire à confirmer";
+        return match.IsHome == false ? $"{opponent} vs {teamCompetition}" : $"{teamCompetition} vs {opponent}";
+    }
+
+    /// <summary>
+    /// Regroupe les Matchs à venir en sections ordonnées chronologiquement (issue #190) : une
+    /// section <see cref="CalendrierSectionKind.Day"/> par jour calendaire exact (en-tête "Samedi 26
+    /// septembre" côté écran, chaque jour de semaine gardant sa propre section à sa place). Pure —
+    /// testée directement en unitaire.
+    /// </summary>
+    internal static IReadOnlyList<CalendrierSection> BuildSections(IReadOnlyList<CalendrierMatchRow> matches, DateTime now)
+    {
+        var upcoming = matches
+            .Where(m => !m.Cancelled && !(m.StartsAt is { } startsAt && RdvVisibility.IsPast(startsAt, now)))
+            .ToList();
+
+        var dated = upcoming.Where(m => m.StartsAt is not null);
+        var estimatedOnly = upcoming.Where(m => m.StartsAt is null && m.EstimatedWindowStart is not null);
+        var undated = upcoming.Where(m => m.StartsAt is null && m.EstimatedWindowStart is null).ToList();
+
+        // Ordre (Date, TypeOrder) : à date égale (dimanche d'un weekend estimé), le "Jour à
+        // confirmer" (TypeOrder 1) passe après le jour réel de ce même dimanche (TypeOrder 0),
+        // donc bien "en fin de son weekend estimé" (issue #190).
+        var daySections = dated
+            .GroupBy(m => ToParisDate(m.StartsAt!.Value))
+            .Select(g => (Date: g.Key, TypeOrder: 0, Section: new CalendrierSection(CalendrierSectionKind.Day, g.Key, g.OrderBy(m => m.StartsAt).ToList())));
+
+        var jourAConfirmerSections = estimatedOnly
+            .GroupBy(m => WeekendEndAnchor(m.EstimatedWindowStart!.Value.Date))
+            .Select(g => (Date: g.Key, TypeOrder: 1, Section: new CalendrierSection(CalendrierSectionKind.JourAConfirmer, g.Key, SortByTeamThenCompetition(g))));
+
+        var sections = daySections.Concat(jourAConfirmerSections)
+            .OrderBy(s => s.Date)
+            .ThenBy(s => s.TypeOrder)
+            .Select(s => s.Section)
+            .ToList();
+
+        if (undated.Count > 0)
+        {
+            sections.Add(new CalendrierSection(CalendrierSectionKind.AConfirmer, null, SortByTeamThenCompetition(undated)));
+        }
+
+        return sections;
+    }
+
+    // Dernier jour (dimanche) du weekend vendredi/samedi/dimanche estimé par la Journée FFHB
+    // (CONTEXT.md § Journée) — place la sous-section "Jour à confirmer" en fin de ce weekend. Un
+    // jour de semaine (lundi-jeudi, cas non prévu par la FFHB pour une Journée) reste sa propre
+    // clé, sans notion de weekend à étendre.
+    private static DateTime WeekendEndAnchor(DateTime date) => date.DayOfWeek switch
+    {
+        DayOfWeek.Friday => date.AddDays(2),
+        DayOfWeek.Saturday => date.AddDays(1),
+        _ => date,
+    };
+
+    // Un Match daté est stocké en UTC (timestamptz) ; son jour calendaire d'affichage se lit à
+    // l'heure de Paris (même convention que MatchCard.FormatDate).
+    private static DateTime ToParisDate(DateTime startsAt) =>
+        TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone).Date;
+}

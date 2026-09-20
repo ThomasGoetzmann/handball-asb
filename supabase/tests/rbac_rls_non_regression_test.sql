@@ -2,7 +2,8 @@
 -- réécrites en section 9 de 20260906150000_rbac_role_permission_schema.sql doivent produire
 -- exactement les mêmes décisions d'accès que l'ancien modèle is_admin()/has_active_membership(role),
 -- à deux exceptions explicitement décidées (résolution #145, testées ci-dessous) : l'Admin ne
--- détient plus gerer_selection_match ni renseigner_presence.
+-- détient plus gerer_selection_match ni renseigner_presence. La section 1 (lecture `team`) a depuis
+-- été mise à jour pour refléter team_select_authenticated (issue #190, écran Calendrier).
 --
 -- Fixtures posées en tant que postgres (RLS non appliquée) ; les assertions elles-mêmes tournent
 -- sous le rôle `authenticated`, avec `request.jwt.claim.sub` simulant chaque Utilisateur — même
@@ -54,14 +55,16 @@ values ('50000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-0000000
 
 insert into public.scraper_run (ran_at, success, match_count) values (now(), true, 3);
 
--- ── 1. Lecture `team` : voir_statistiques recouvre le bypass Admin ─────────
+-- ── 1. Lecture `team` : voir_statistiques recouvre le bypass Admin, et
+--       team_select_authenticated (issue #190, écran Calendrier) ouvre la
+--       table à tout authenticated depuis, quel que soit le Rôle ─────────
 
 set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
-select results_eq(
-  $$select id from team order by id$$,
-  $$values ('10000000-0000-0000-0000-00000000000a'::uuid)$$,
-  'Joueur A : voit uniquement sa propre Équipe'
+select is(
+  (select count(*)::int from team where id in ('10000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000b')),
+  2,
+  'Joueur A : voit désormais aussi les Équipes hors de la sienne (team_select_authenticated, issue #190)'
 );
 
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a3';
@@ -74,8 +77,8 @@ select is(
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
 select is(
   (select count(*)::int from team where id in ('10000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000b')),
-  0,
-  'Sans Rôle : ne voit aucune des Équipes de fixture'
+  2,
+  'Sans Rôle : voit désormais aussi les Équipes de fixture (team_select_authenticated, issue #190 — écran Calendrier ouvert à tout authenticated)'
 );
 
 -- ── 2. `membership_insert_coach` → gerer_adhesions, retirée du Coach (résolution #174) ────
