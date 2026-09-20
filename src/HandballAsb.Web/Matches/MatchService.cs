@@ -100,27 +100,7 @@ public sealed class MatchService
         foreach (var match in matches)
         {
             var responsesByUserId = responsesByMatch.GetValueOrDefault(match.Id) ?? [];
-
-            var present = new List<PresentPlayer>();
-            var absent = new List<string>();
-            var unknown = new List<string>();
-            foreach (var userId in activePlayerUserIds)
-            {
-                var name = displayNameByUserId.GetValueOrDefault(userId, "?");
-                if (!responsesByUserId.TryGetValue(userId, out var response))
-                {
-                    unknown.Add(name);
-                }
-                else if (response.Value == "present")
-                {
-                    var isSelected = selectedAtByResponseId.TryGetValue(response.ResponseId, out var selectedAt);
-                    present.Add(new PresentPlayer(userId, response.ResponseId, name, isSelected, isSelected ? selectedAt : null));
-                }
-                else
-                {
-                    absent.Add(name);
-                }
-            }
+            var roster = BuildRoster(activePlayerUserIds, displayNameByUserId, responsesByUserId, selectedAtByResponseId);
 
             cards.Add(new MatchCardViewModel(
                 match.Id,
@@ -138,9 +118,9 @@ public sealed class MatchService
                 match.Cancelled,
                 match.StartsAt is { } startsAt && RdvVisibility.IsPast(startsAt, now),
                 teamId,
-                present,
-                absent,
-                unknown,
+                roster.Present,
+                roster.Absent,
+                roster.Unknown,
                 responsesByUserId.TryGetValue(currentUserId, out var myResponse) ? myResponse.Value : null));
         }
 
@@ -398,7 +378,7 @@ public sealed class MatchService
 
         var selectedAtByResponseId = await LoadSelectedAtByResponseIdAsync(presentResponses.Select(r => r.Id).ToList());
 
-        return presentResponses
+        var players = presentResponses
             .Select(r =>
             {
                 var isSelected = selectedAtByResponseId.TryGetValue(r.Id, out var selectedAt);
@@ -410,7 +390,18 @@ public sealed class MatchService
                     isSelected ? selectedAt : null);
             })
             .ToList();
+
+        return SortPresentPlayersByName(players);
     }
+
+    /// <summary>
+    /// Tri par ordre alphabétique des Présents pour l'affichage (issue tri alphabétique) — utilisé
+    /// par l'écran de Sélection (<see cref="LoadPresentPlayersAsync"/>). Le rang de Sélection
+    /// (badge, voir MatchSelection.razor) reste basé sur <c>SelectedAt</c>, indépendant de cet
+    /// ordre d'affichage. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static List<PresentPlayer> SortPresentPlayersByName(List<PresentPlayer> players) =>
+        players.OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
 
     /// <summary>
     /// Double sélection (CONTEXT.md, issue #170) pour l'écran de Sélection : pour chaque Présent,
@@ -631,6 +622,48 @@ public sealed class MatchService
         }
 
         return byMatch;
+    }
+
+    internal readonly record struct Roster(
+        IReadOnlyList<PresentPlayer> Present, IReadOnlyList<string> Absent, IReadOnlyList<string> Unknown);
+
+    /// <summary>
+    /// Répartition des Joueurs actifs d'une Équipe entre Présent/Absent/Sans réponse pour un Match
+    /// donné, chaque liste triée par ordre alphabétique pour l'affichage (issue tri alphabétique) —
+    /// y compris la scission Sélectionnés/non-sélectionnés de <see cref="Components.Matches.MatchCard"/>,
+    /// qui filtre <see cref="Roster.Present"/> déjà trié. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static Roster BuildRoster(
+        IReadOnlyList<Guid> activePlayerUserIds,
+        IReadOnlyDictionary<Guid, string> displayNameByUserId,
+        IReadOnlyDictionary<Guid, ResponseSummary> responsesByUserId,
+        IReadOnlyDictionary<Guid, DateTime> selectedAtByResponseId)
+    {
+        var present = new List<PresentPlayer>();
+        var absent = new List<string>();
+        var unknown = new List<string>();
+        foreach (var userId in activePlayerUserIds)
+        {
+            var name = displayNameByUserId.GetValueOrDefault(userId, "?");
+            if (!responsesByUserId.TryGetValue(userId, out var response))
+            {
+                unknown.Add(name);
+            }
+            else if (response.Value == "present")
+            {
+                var isSelected = selectedAtByResponseId.TryGetValue(response.ResponseId, out var selectedAt);
+                present.Add(new PresentPlayer(userId, response.ResponseId, name, isSelected, isSelected ? selectedAt : null));
+            }
+            else
+            {
+                absent.Add(name);
+            }
+        }
+
+        return new Roster(
+            present.OrderBy(p => p.Name, StringComparer.Ordinal).ToList(),
+            absent.OrderBy(name => name, StringComparer.Ordinal).ToList(),
+            unknown.OrderBy(name => name, StringComparer.Ordinal).ToList());
     }
 
     /// <summary>

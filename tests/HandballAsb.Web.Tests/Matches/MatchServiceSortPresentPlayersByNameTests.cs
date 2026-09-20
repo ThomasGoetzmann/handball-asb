@@ -1,0 +1,27 @@
+using HandballAsb.Web.Matches;
+
+namespace HandballAsb.Web.Tests.Matches;
+
+/// <summary>
+/// Tests unitaires de <c>MatchService.SortPresentPlayersByName</c> — utilisé par l'écran de
+/// Sélection (<c>/matchs/{id}/selection</c>) pour afficher les Présents par ordre alphabétique
+/// (issue tri alphabétique) plutôt que dans l'ordre retourné par la requête Réponses. Pure, aucun
+/// accès Supabase, donc testable directement.
+/// </summary>
+public class MatchServiceSortPresentPlayersByNameTests
+{
+    private static PresentPlayer Player(string name) => new(Guid.NewGuid(), Guid.NewGuid(), name, false, null);
+
+    [Fact]
+    public void TrieLesPresentsParOrdreAlphabetique()
+    {
+        // Arrange
+        var players = new List<PresentPlayer> { Player("Zoé"), Player("Alice") };
+
+        // Act
+        var sorted = MatchService.SortPresentPlayersByName(players);
+
+        // Assert
+        Assert.Equal(["Alice", "Zoé"], sorted.Select(p => p.Name));
+    }
+}

@@ -134,25 +134,7 @@ public sealed class TrainingService
                 }
             }
 
-            var present = new List<string>();
-            var absent = new List<string>();
-            var unknown = new List<string>();
-            foreach (var userId in activePlayerUserIds)
-            {
-                var name = displayNameByUserId.GetValueOrDefault(userId, "?");
-                if (!responsesByUserId.TryGetValue(userId, out var value))
-                {
-                    unknown.Add(name);
-                }
-                else if (value == "present")
-                {
-                    present.Add(name);
-                }
-                else
-                {
-                    absent.Add(name);
-                }
-            }
+            var roster = BuildRoster(activePlayerUserIds, displayNameByUserId, responsesByUserId);
 
             var cancelled = occurrence.Materialized?.Cancelled ?? false;
             var cancellationReason = cancelled
@@ -168,9 +150,9 @@ public sealed class TrainingService
                 cancelled,
                 RdvVisibility.IsPast(occurrence.EndsAt, now),
                 occurrence.Materialized?.Source,
-                present,
-                absent,
-                unknown,
+                roster.Present,
+                roster.Absent,
+                roster.Unknown,
                 responsesByUserId.GetValueOrDefault(currentUserId),
                 cancellationReason));
         }
@@ -178,6 +160,45 @@ public sealed class TrainingService
         _upcomingCache[teamId] = (currentUserId, pastVisibility, now, cards);
         return cards;
     }
+
+    /// <summary>
+    /// Répartition des Joueurs actifs d'une Équipe entre Présent/Absent/Sans réponse pour un
+    /// Entraînement donné, chaque liste triée par ordre alphabétique pour l'affichage (issue tri
+    /// alphabétique). Pure — testée directement en unitaire.
+    /// </summary>
+    internal static TrainingRoster BuildRoster(
+        IReadOnlyList<Guid> activePlayerUserIds,
+        IReadOnlyDictionary<Guid, string> displayNameByUserId,
+        IReadOnlyDictionary<Guid, string> responsesByUserId)
+    {
+        var present = new List<string>();
+        var absent = new List<string>();
+        var unknown = new List<string>();
+        foreach (var userId in activePlayerUserIds)
+        {
+            var name = displayNameByUserId.GetValueOrDefault(userId, "?");
+            if (!responsesByUserId.TryGetValue(userId, out var value))
+            {
+                unknown.Add(name);
+            }
+            else if (value == "present")
+            {
+                present.Add(name);
+            }
+            else
+            {
+                absent.Add(name);
+            }
+        }
+
+        return new TrainingRoster(
+            present.OrderBy(name => name, StringComparer.Ordinal).ToList(),
+            absent.OrderBy(name => name, StringComparer.Ordinal).ToList(),
+            unknown.OrderBy(name => name, StringComparer.Ordinal).ToList());
+    }
+
+    internal readonly record struct TrainingRoster(
+        IReadOnlyList<string> Present, IReadOnlyList<string> Absent, IReadOnlyList<string> Unknown);
 
     /// <summary>
     /// Répond Présent/Absent pour l'Utilisateur courant (self uniquement, #20).
