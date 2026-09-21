@@ -497,6 +497,127 @@ body {
     color: var(--muted);
 }
 
+/* Variante E — "Badge compétition" : cadre + typo de la Variante D, pastille de compétition
+   SM1/SM2 reprise à l'identique de .competition-pill (MatchCard) devant chaque Match. */
+.proto194-e-weekend {
+    border: var(--card-border);
+    box-shadow: var(--card-shadow);
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    margin: 10px 0;
+}
+
+.proto194-e-day {
+    font-weight: 700;
+    padding: 8px 0 2px;
+}
+
+.proto194-e-weekend .proto194-e-day:first-child {
+    padding-top: 0;
+}
+
+.proto194-e-match {
+    padding: 3px 0 3px 10px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.proto194-e-pill {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-pill);
+    padding: 1px 6px;
+}
+
+.proto194-e-solo-day {
+    font-weight: 700;
+    padding: 14px 0 6px;
+    border-bottom: 1px solid var(--line);
+}
+
+.proto194-e-solo-match {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.proto194-e-tail-header {
+    margin-top: 16px;
+    padding: 10px 0 4px;
+    color: var(--muted);
+    font-weight: 700;
+    border-top: 1px solid var(--line);
+}
+
+.proto194-e-tail-match {
+    padding: 6px 0;
+    color: var(--muted);
+}
+
+/* Variante F — "Emphase typographique, sans badge" : même cadre + typo que D, mais différencie les
+   2 Équipes par le poids (Équipe-Compétition en gras) et la règle de charte déjà décidée pour le nom
+   du club adverse (--accent), jamais appliquée jusqu'ici sur le Calendrier — pas de forme nouvelle. */
+.proto194-f-weekend {
+    border: var(--card-border);
+    box-shadow: var(--card-shadow);
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    margin: 10px 0;
+}
+
+.proto194-f-day {
+    font-weight: 700;
+    padding: 8px 0 2px;
+}
+
+.proto194-f-weekend .proto194-f-day:first-child {
+    padding-top: 0;
+}
+
+.proto194-f-match {
+    padding: 3px 0 3px 10px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.proto194-f-club {
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.proto194-f-opponent {
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.proto194-f-solo-day {
+    font-weight: 700;
+    padding: 14px 0 6px;
+    border-bottom: 1px solid var(--line);
+}
+
+.proto194-f-solo-match {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.proto194-f-tail-header {
+    margin-top: 16px;
+    padding: 10px 0 4px;
+    color: var(--muted);
+    font-weight: 700;
+    border-top: 1px solid var(--line);
+}
+
+.proto194-f-tail-match {
+    padding: 6px 0;
+    color: var(--muted);
+}
+
 /* Barre flottante de bascule entre variantes (générique, pas propre au Calendrier). */
 .proto194-switcher {
     position: fixed;

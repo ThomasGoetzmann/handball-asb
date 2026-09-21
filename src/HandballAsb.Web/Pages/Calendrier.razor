@@ -42,6 +42,12 @@ else
             case "d":
                 <VariantD Sections="_sections" />
                 break;
+            case "e":
+                <VariantE Sections="_sections" />
+                break;
+            case "f":
+                <VariantF Sections="_sections" />
+                break;
             default:
                 <VariantA Sections="_sections" />
                 break;
@@ -60,7 +66,7 @@ else
     [Parameter]
     public string? Variant { get; set; }
 
-    private string CurrentVariant() => Variant is "b" or "c" or "d" ? Variant : "a";
+    private string CurrentVariant() => Variant is "b" or "c" or "d" or "e" or "f" ? Variant : "a";
 
     private static readonly IReadOnlyList<(string Key, string Label)> _variants = new (string, string)[]
     {
@@ -68,6 +74,8 @@ else
         ("b", "Filet latéral"),
         ("c", "Bandeau + pastille"),
         ("d", "Carte weekend, typo discrète"),
+        ("e", "D + badge compétition"),
+        ("f", "D + emphase typographique"),
     };
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)

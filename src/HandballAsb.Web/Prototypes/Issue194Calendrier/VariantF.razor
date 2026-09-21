@@ -1,0 +1,83 @@
+@* PROTOTYPE issue #194 (jetable) — Variante F "Emphase typographique, sans badge" : même cadre +
+   typo que la Variante D, mais différencie les 2 Équipes sans nouvel élément graphique — juste en
+   mettant en gras "Équipe-Compétition" (au lieu du badge de la Variante E) et en reprenant la règle
+   de charte déjà décidée pour les Cartes Match/Entraînement ("nom du club adverse en --accent",
+   jamais appliquée jusqu'ici sur l'écran Calendrier). Alternative à un badge : moins de bruit
+   visuel, mais demande de lire le texte plutôt que de reconnaître une forme. *@
+@using HandballAsb.Web.Calendrier
+@using HandballAsb.Web.Prototypes.Issue194Calendrier
+
+<div class="calendrier-list proto194-f">
+    @foreach (var block in WeekendGrouping.Group(Sections))
+    {
+        @switch (block.Kind)
+        {
+            case WeekendGrouping.BlockKind.Weekend:
+                <div class="proto194-f-weekend">
+                    @foreach (var section in block.Sections)
+                    {
+                        <div class="proto194-f-day">@Formatting.SectionHeader(section)</div>
+                        @foreach (var match in section.Matches)
+                        {
+                            var display = Formatting.Matchup(match);
+                            <div class="proto194-f-match">
+                                @Formatting.TimePrefix(section.Kind, match)
+                                @if (display.ClubFirst)
+                                {
+                                    <span class="proto194-f-club">@display.ClubLabel</span><text> vs </text><span class="proto194-f-opponent">@display.Opponent</span>
+                                }
+                                else
+                                {
+                                    <span class="proto194-f-opponent">@display.Opponent</span><text> vs </text><span class="proto194-f-club">@display.ClubLabel</span>
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+                break;
+
+            case WeekendGrouping.BlockKind.SoloDay:
+                <div class="proto194-f-solo-day">@Formatting.SectionHeader(block.Sections[0])</div>
+                @foreach (var match in block.Sections[0].Matches)
+                {
+                    var display = Formatting.Matchup(match);
+                    <div class="proto194-f-solo-match">
+                        @Formatting.TimePrefix(block.Sections[0].Kind, match)
+                        @if (display.ClubFirst)
+                        {
+                            <span class="proto194-f-club">@display.ClubLabel</span><text> vs </text><span class="proto194-f-opponent">@display.Opponent</span>
+                        }
+                        else
+                        {
+                            <span class="proto194-f-opponent">@display.Opponent</span><text> vs </text><span class="proto194-f-club">@display.ClubLabel</span>
+                        }
+                    </div>
+                }
+                break;
+
+            case WeekendGrouping.BlockKind.Tail:
+                <div class="proto194-f-tail-header">@Formatting.SectionHeader(block.Sections[0])</div>
+                @foreach (var match in block.Sections[0].Matches)
+                {
+                    var display = Formatting.Matchup(match);
+                    <div class="proto194-f-tail-match">
+                        @Formatting.TimePrefix(block.Sections[0].Kind, match)
+                        @if (display.ClubFirst)
+                        {
+                            <span class="proto194-f-club">@display.ClubLabel</span><text> vs </text><span class="proto194-f-opponent">@display.Opponent</span>
+                        }
+                        else
+                        {
+                            <span class="proto194-f-opponent">@display.Opponent</span><text> vs </text><span class="proto194-f-club">@display.ClubLabel</span>
+                        }
+                    </div>
+                }
+                break;
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CalendrierSection> Sections { get; set; } = Array.Empty<CalendrierSection>();
+}

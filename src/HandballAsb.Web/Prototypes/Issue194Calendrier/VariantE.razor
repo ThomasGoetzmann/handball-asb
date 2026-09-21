@@ -1,0 +1,82 @@
+@* PROTOTYPE issue #194 (jetable) — Variante E "Badge compétition" : reprend le cadre + la typo de
+   la Variante D (retenue par Thomas), et ajoute la pastille de compétition SM1/SM2 déjà établie
+   par la charte graphique (même style que .competition-pill sur MatchCard, accent en contour, pas
+   de nouvelle couleur) devant chaque Match — pour distinguer les 2 Équipes du Club d'un coup d'œil,
+   sans relire le texte "SM-SM1 vs ...". L'ordre Domicile/Extérieur reste identique à avant. *@
+@using HandballAsb.Web.Calendrier
+@using HandballAsb.Web.Prototypes.Issue194Calendrier
+
+<div class="calendrier-list proto194-e">
+    @foreach (var block in WeekendGrouping.Group(Sections))
+    {
+        @switch (block.Kind)
+        {
+            case WeekendGrouping.BlockKind.Weekend:
+                <div class="proto194-e-weekend">
+                    @foreach (var section in block.Sections)
+                    {
+                        <div class="proto194-e-day">@Formatting.SectionHeader(section)</div>
+                        @foreach (var match in section.Matches)
+                        {
+                            var display = Formatting.Matchup(match);
+                            <div class="proto194-e-match">
+                                @Formatting.TimePrefix(section.Kind, match)
+                                @if (display.ClubFirst)
+                                {
+                                    <span class="proto194-e-pill">@match.CompetitionLabel</span><text> vs </text>@display.Opponent
+                                }
+                                else
+                                {
+                                    @display.Opponent<text> vs </text><span class="proto194-e-pill">@match.CompetitionLabel</span>
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+                break;
+
+            case WeekendGrouping.BlockKind.SoloDay:
+                <div class="proto194-e-solo-day">@Formatting.SectionHeader(block.Sections[0])</div>
+                @foreach (var match in block.Sections[0].Matches)
+                {
+                    var display = Formatting.Matchup(match);
+                    <div class="proto194-e-solo-match">
+                        @Formatting.TimePrefix(block.Sections[0].Kind, match)
+                        @if (display.ClubFirst)
+                        {
+                            <span class="proto194-e-pill">@match.CompetitionLabel</span><text> vs </text>@display.Opponent
+                        }
+                        else
+                        {
+                            @display.Opponent<text> vs </text><span class="proto194-e-pill">@match.CompetitionLabel</span>
+                        }
+                    </div>
+                }
+                break;
+
+            case WeekendGrouping.BlockKind.Tail:
+                <div class="proto194-e-tail-header">@Formatting.SectionHeader(block.Sections[0])</div>
+                @foreach (var match in block.Sections[0].Matches)
+                {
+                    var display = Formatting.Matchup(match);
+                    <div class="proto194-e-tail-match">
+                        @Formatting.TimePrefix(block.Sections[0].Kind, match)
+                        @if (display.ClubFirst)
+                        {
+                            <span class="proto194-e-pill">@match.CompetitionLabel</span><text> vs </text>@display.Opponent
+                        }
+                        else
+                        {
+                            @display.Opponent<text> vs </text><span class="proto194-e-pill">@match.CompetitionLabel</span>
+                        }
+                    </div>
+                }
+                break;
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CalendrierSection> Sections { get; set; } = Array.Empty<CalendrierSection>();
+}

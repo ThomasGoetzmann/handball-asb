@@ -38,9 +38,25 @@ internal static class Formatting
             ? $"{Time(match.StartsAt!.Value)} : {CalendrierService.FormatMatchup(match)}"
             : $"Heure à confirmer : {CalendrierService.FormatMatchup(match)}";
 
+    // "Heure : " ou "Heure à confirmer : " seul, sans le "[Équipe-Compétition] vs Adversaire" —
+    // pour les Variantes E/F qui reconstruisent ce dernier avec un balisage dédié (badge ou emphase).
+    public static string TimePrefix(CalendrierSectionKind kind, CalendrierMatchRow match) =>
+        kind == CalendrierSectionKind.Day ? $"{Time(match.StartsAt!.Value)} : " : "Heure à confirmer : ";
+
+    // Même ordre Domicile/Extérieur que CalendrierService.FormatMatchup (Équipe du Club à gauche
+    // par défaut si indéterminé), mais en morceaux distincts pour les Variantes E/F.
+    public static MatchupDisplay Matchup(CalendrierMatchRow match) => new(
+        $"{match.TeamName}-{match.CompetitionLabel}",
+        match.Opponent ?? "Adversaire à confirmer",
+        ClubFirst: match.IsHome != false);
+
     private static string Time(DateTime startsAt)
     {
         var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone);
         return $"{startsAtParis:HH}h{startsAtParis:mm}";
     }
 }
+
+// PROTOTYPE issue #194 (jetable) — voir Formatting.Matchup. ClubFirst reprend l'ordre
+// Domicile/Extérieur de CalendrierService.FormatMatchup (Équipe du Club à gauche par défaut).
+internal readonly record struct MatchupDisplay(string ClubLabel, string Opponent, bool ClubFirst);
