@@ -1,0 +1,18 @@
+@* Équipe-Compétition en gras, Adversaire en accent (issue #194) — même règle de charte que le nom
+   du club adverse sur une Carte Match (docs/charte-graphique.md), jusqu'ici jamais appliquée sur le
+   Calendrier. Ordre Domicile/Extérieur porté par Parts.ClubFirst (CalendrierService.BuildMatchupParts). *@
+@using HandballAsb.Web.Calendrier
+
+@if (Parts.ClubFirst)
+{
+    <span class="calendrier-club">@Parts.ClubLabel</span><text> vs </text><span class="calendrier-opponent">@Parts.Opponent</span>
+}
+else
+{
+    <span class="calendrier-opponent">@Parts.Opponent</span><text> vs </text><span class="calendrier-club">@Parts.ClubLabel</span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public MatchupParts Parts { get; set; } = null!;
+}

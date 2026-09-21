@@ -256,7 +256,10 @@ body {
 }
 
 /* Écran Calendrier (issue #190) : liste plate en-tête/lignes, plus légère qu'une .card-list —
-   lecture seule, aucune action ni breakdown de Réponses à afficher par ligne. */
+   lecture seule, aucune action ni breakdown de Réponses à afficher par ligne. Un jour de semaine
+   isolé (Lundi-Jeudi, hors weekend) garde ce traitement plat ci-dessous ; les jours Vendredi/
+   Samedi/Dimanche d'un même weekend et "À confirmer" ont leur propre traitement plus bas
+   (issue #194 : regroupement visuel du weekend et hiérarchie weekend/jour/match). */
 .calendrier-list {
     display: flex;
     flex-direction: column;
@@ -271,6 +274,63 @@ body {
 .calendrier-row {
     padding: 8px 0;
     border-bottom: 1px solid var(--line);
+}
+
+/* Weekend (Vendredi/Samedi/Dimanche consécutifs, éventuellement un seul de ces jours) : une carte
+   commune (même traitement --card-border/--card-shadow que Match/Entraînement, #66) plutôt qu'un
+   en-tête "Weekend" littéral, exclu par #190. Le jour reste en gras système (pas de majuscules
+   Chivo, jugé trop appuyé à ce niveau après comparaison des prototypes) ; le Match est plus petit et
+   atténué pour marquer sa place sous le jour dans la hiérarchie. */
+.calendrier-weekend {
+    border: var(--card-border);
+    box-shadow: var(--card-shadow);
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    margin: 10px 0;
+}
+
+.calendrier-day {
+    font-weight: 700;
+    padding: 8px 0 2px;
+}
+
+.calendrier-weekend .calendrier-day:first-child {
+    padding-top: 0;
+}
+
+.calendrier-match {
+    padding: 3px 0 3px 10px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+/* Équipe-Compétition en gras, Adversaire en accent (docs/charte-graphique.md : même règle déjà
+   décidée pour le nom du club adverse sur une Carte Match) — voir MatchupLine.razor. Appliqué aussi
+   dans .calendrier-row/.calendrier-tail-row ci-dessous, pas seulement dans une carte weekend. */
+.calendrier-club {
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.calendrier-opponent {
+    font-weight: 700;
+    color: var(--accent);
+}
+
+/* "À confirmer" (issue #194) : aucune date, jamais rattachée à un weekend — reste plate et atténuée,
+   nettement après le dernier bloc weekend/jour, hors de la hiérarchie weekend/jour/match. */
+.calendrier-tail-header {
+    margin-top: 16px;
+    padding: 10px 0 4px;
+    color: var(--muted);
+    font-weight: 700;
+    border-top: 1px solid var(--line);
+}
+
+.calendrier-tail-row {
+    padding: 6px 0;
+    color: var(--muted);
 }
 
 .card {

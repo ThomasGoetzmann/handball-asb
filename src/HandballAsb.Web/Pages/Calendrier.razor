@@ -3,6 +3,7 @@
 @inherits AuthenticatedPageBase
 @using System.Globalization
 @using HandballAsb.Web.Calendrier
+@using HandballAsb.Web.Components.Calendrier
 @using HandballAsb.Web.Trainings
 @inject CalendrierService CalendrierService
 
@@ -29,13 +30,52 @@ else
         @* Toutes les Équipes/Compétitions du Club confondues, sans filtre (issue #190) — accessible
            à tout Utilisateur authentifié, y compris sans Adhésion (voir AppLayout, qui laisse
            passer /calendrier même sans Équipe visible). *@
+        @* Regroupement par weekend (issue #194, comparé sur la branche
+           prototype/issue-194-calendrier-weekend) : les jours Vendredi/Samedi/Dimanche d'un même
+           weekend partagent une carte, sans en-tête "Weekend" littéral (exclu par #190). Le jour de
+           semaine isolé et "À confirmer" restent plats, ce dernier atténué et hors hiérarchie. *@
         <div class="calendrier-list">
-            @foreach (var section in _sections)
+            @foreach (var block in CalendrierService.GroupIntoBlocks(_sections))
             {
-                <div class="calendrier-section-header">@SectionHeader(section)</div>
-                @foreach (var match in section.Matches)
+                @switch (block.Kind)
                 {
-                    <div class="calendrier-row">@FormatRow(section.Kind, match)</div>
+                    case CalendrierBlockKind.Weekend:
+                        <div class="calendrier-weekend">
+                            @foreach (var section in block.Sections)
+                            {
+                                <div class="calendrier-day">@SectionHeader(section)</div>
+                                @foreach (var match in section.Matches)
+                                {
+                                    <div class="calendrier-match">
+                                        @TimePrefix(section.Kind, match)
+                                        <MatchupLine Parts="CalendrierService.BuildMatchupParts(match)" />
+                                    </div>
+                                }
+                            }
+                        </div>
+                        break;
+
+                    case CalendrierBlockKind.SoloDay:
+                        <div class="calendrier-section-header">@SectionHeader(block.Sections[0])</div>
+                        @foreach (var match in block.Sections[0].Matches)
+                        {
+                            <div class="calendrier-row">
+                                @TimePrefix(block.Sections[0].Kind, match)
+                                <MatchupLine Parts="CalendrierService.BuildMatchupParts(match)" />
+                            </div>
+                        }
+                        break;
+
+                    case CalendrierBlockKind.Tail:
+                        <div class="calendrier-tail-header">@SectionHeader(block.Sections[0])</div>
+                        @foreach (var match in block.Sections[0].Matches)
+                        {
+                            <div class="calendrier-tail-row">
+                                @TimePrefix(block.Sections[0].Kind, match)
+                                <MatchupLine Parts="CalendrierService.BuildMatchupParts(match)" />
+                            </div>
+                        }
+                        break;
                 }
             }
         </div>
@@ -82,12 +122,10 @@ else
         return $"{dayName} {date.Day} {monthName}";
     }
 
-    // "Heure : ..." pour un jour exact (issue #190) ; "Heure à confirmer : ..." pour les deux
+    // "Heure : " pour un jour exact (issue #190) ; "Heure à confirmer : " pour les deux
     // sous-sections sans heure connue (Jour à confirmer/À confirmer).
-    private static string FormatRow(CalendrierSectionKind kind, CalendrierMatchRow match) =>
-        kind == CalendrierSectionKind.Day
-            ? $"{FormatTime(match.StartsAt!.Value)} : {CalendrierService.FormatMatchup(match)}"
-            : $"Heure à confirmer : {CalendrierService.FormatMatchup(match)}";
+    private static string TimePrefix(CalendrierSectionKind kind, CalendrierMatchRow match) =>
+        kind == CalendrierSectionKind.Day ? $"{FormatTime(match.StartsAt!.Value)} : " : "Heure à confirmer : ";
 
     private static string FormatTime(DateTime startsAt)
     {
