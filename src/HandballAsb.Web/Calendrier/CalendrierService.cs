@@ -57,16 +57,18 @@ public sealed class CalendrierService
             .ToList();
 
     /// <summary>
-    /// Ligne "[Équipe-Compétition] vs Adversaire" (issue #190), inversée si le Match est à
-    /// l'extérieur — l'Équipe du Club affichée à gauche par défaut si domicile/extérieur
-    /// indéterminé (<c>IsHome</c> null). Pure — testée directement en unitaire.
+    /// Un Match décomposé en "[Équipe-Compétition]" / "Adversaire" (issue #190), dans l'ordre
+    /// Domicile/Extérieur — l'Équipe du Club en premier par défaut si indéterminé (<c>IsHome</c>
+    /// null). Le préfixe Équipe est omis quand la Compétition le répète déjà (issue #197, ex.
+    /// Équipe "SM"/Compétition "SM1" → "SM1" seul, pas "SM-SM1") pour éviter la redondance visuelle.
+    /// Pure — testée directement en unitaire.
     /// </summary>
-    internal static string FormatMatchup(CalendrierMatchRow match)
-    {
-        var teamCompetition = $"{match.TeamName}-{match.CompetitionLabel}";
-        var opponent = match.Opponent ?? "Adversaire à confirmer";
-        return match.IsHome == false ? $"{opponent} vs {teamCompetition}" : $"{teamCompetition} vs {opponent}";
-    }
+    internal static MatchupParts BuildMatchupParts(CalendrierMatchRow match) => new(
+        match.CompetitionLabel.StartsWith(match.TeamName, StringComparison.Ordinal)
+            ? match.CompetitionLabel
+            : $"{match.TeamName}-{match.CompetitionLabel}",
+        match.Opponent ?? "Adversaire à confirmer",
+        ClubFirst: match.IsHome != false);
 
     /// <summary>
     /// Regroupe les Matchs à venir en sections ordonnées chronologiquement (issue #190) : une
@@ -118,6 +120,76 @@ public sealed class CalendrierService
         DayOfWeek.Friday => date.AddDays(2),
         DayOfWeek.Saturday => date.AddDays(1),
         _ => date,
+    };
+
+    /// <summary>
+    /// Regroupe les <see cref="CalendrierSection"/> déjà construites par <see cref="BuildSections"/>
+    /// en <see cref="CalendrierBlock"/> par weekend (issue #194) : les jours Vendredi/Samedi/Dimanche
+    /// d'un même weekend civil partagent un bloc <see cref="CalendrierBlockKind.Weekend"/>, avec
+    /// l'éventuel "Jour à confirmer" de ce même weekend estimé (son <see cref="CalendrierSection.Date"/>
+    /// porte déjà cette ancre, voir <see cref="BuildSections"/>). Un jour de semaine isolé reste
+    /// <see cref="CalendrierBlockKind.SoloDay"/> ; "À confirmer" reste seul, en
+    /// <see cref="CalendrierBlockKind.Tail"/>, toujours en dernier. Pure — testée directement en
+    /// unitaire.
+    /// </summary>
+    internal static IReadOnlyList<CalendrierBlock> GroupIntoBlocks(IReadOnlyList<CalendrierSection> sections)
+    {
+        var blocks = new List<CalendrierBlock>();
+        List<CalendrierSection>? current = null;
+        DateTime? currentAnchor = null;
+
+        foreach (var section in sections)
+        {
+            if (section.Kind == CalendrierSectionKind.AConfirmer)
+            {
+                FlushCurrent();
+                blocks.Add(new CalendrierBlock(CalendrierBlockKind.Tail, [section]));
+                continue;
+            }
+
+            var anchor = WeekendAnchor(section);
+            if (anchor is not null && currentAnchor == anchor)
+            {
+                current!.Add(section);
+                continue;
+            }
+
+            FlushCurrent();
+            if (anchor is not null)
+            {
+                current = [section];
+                currentAnchor = anchor;
+            }
+            else
+            {
+                blocks.Add(new CalendrierBlock(CalendrierBlockKind.SoloDay, [section]));
+            }
+        }
+
+        FlushCurrent();
+        return blocks;
+
+        void FlushCurrent()
+        {
+            if (current is not null)
+            {
+                blocks.Add(new CalendrierBlock(CalendrierBlockKind.Weekend, current));
+            }
+
+            current = null;
+            currentAnchor = null;
+        }
+    }
+
+    // Ancre du weekend (son dimanche, voir WeekendEndAnchor) pour un jour Vendredi/Samedi/Dimanche ou
+    // pour "Jour à confirmer" (dont le Date porte déjà cette ancre, voir BuildSections) ; null pour
+    // un jour de semaine, jamais rattaché à un weekend.
+    private static DateTime? WeekendAnchor(CalendrierSection section) => section.Kind switch
+    {
+        CalendrierSectionKind.Day when section.Date!.Value.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday or DayOfWeek.Sunday
+            => WeekendEndAnchor(section.Date.Value),
+        CalendrierSectionKind.JourAConfirmer => section.Date,
+        _ => null,
     };
 
     // Un Match daté est stocké en UTC (timestamptz) ; son jour calendaire d'affichage se lit à
