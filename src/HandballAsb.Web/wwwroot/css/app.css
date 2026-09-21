@@ -447,6 +447,56 @@ body {
     color: var(--muted);
 }
 
+/* Variante D — "Carte weekend, typo discrète" : cadre de la Variante A + police/taille de la
+   Variante B (mix demandé par Thomas après comparaison des 3 premières). */
+.proto194-d-weekend {
+    border: var(--card-border);
+    box-shadow: var(--card-shadow);
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    margin: 10px 0;
+}
+
+.proto194-d-day {
+    font-weight: 700;
+    padding: 8px 0 2px;
+}
+
+.proto194-d-weekend .proto194-d-day:first-child {
+    padding-top: 0;
+}
+
+.proto194-d-match {
+    padding: 3px 0 3px 10px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.proto194-d-solo-day {
+    font-weight: 700;
+    padding: 14px 0 6px;
+    border-bottom: 1px solid var(--line);
+}
+
+.proto194-d-solo-match {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.proto194-d-tail-header {
+    margin-top: 16px;
+    padding: 10px 0 4px;
+    color: var(--muted);
+    font-weight: 700;
+    border-top: 1px solid var(--line);
+}
+
+.proto194-d-tail-match {
+    padding: 6px 0;
+    color: var(--muted);
+}
+
 /* Barre flottante de bascule entre variantes (générique, pas propre au Calendrier). */
 .proto194-switcher {
     position: fixed;

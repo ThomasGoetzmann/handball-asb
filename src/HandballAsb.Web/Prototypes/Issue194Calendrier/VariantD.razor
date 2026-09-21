@@ -1,0 +1,49 @@
+@* PROTOTYPE issue #194 (jetable) — Variante D "Carte weekend, typo discrète" : mix retenu par
+   Thomas entre la Variante A (cadre --card-border/--card-shadow, #66) et la Variante B (jour en
+   gras système sans capitales, Match plus petit/atténué). Même détachement du fond que A, mais
+   sans le traitement de titre Chivo — comparaison directe pour trancher si le cadre suffit à
+   marquer le niveau weekend sans appuyer aussi sur la typographie du jour. *@
+@using HandballAsb.Web.Calendrier
+@using HandballAsb.Web.Prototypes.Issue194Calendrier
+
+<div class="calendrier-list proto194-d">
+    @foreach (var block in WeekendGrouping.Group(Sections))
+    {
+        @switch (block.Kind)
+        {
+            case WeekendGrouping.BlockKind.Weekend:
+                <div class="proto194-d-weekend">
+                    @foreach (var section in block.Sections)
+                    {
+                        <div class="proto194-d-day">@Formatting.SectionHeader(section)</div>
+                        @foreach (var match in section.Matches)
+                        {
+                            <div class="proto194-d-match">@Formatting.RowText(section.Kind, match)</div>
+                        }
+                    }
+                </div>
+                break;
+
+            case WeekendGrouping.BlockKind.SoloDay:
+                <div class="proto194-d-solo-day">@Formatting.SectionHeader(block.Sections[0])</div>
+                @foreach (var match in block.Sections[0].Matches)
+                {
+                    <div class="proto194-d-solo-match">@Formatting.RowText(block.Sections[0].Kind, match)</div>
+                }
+                break;
+
+            case WeekendGrouping.BlockKind.Tail:
+                <div class="proto194-d-tail-header">@Formatting.SectionHeader(block.Sections[0])</div>
+                @foreach (var match in block.Sections[0].Matches)
+                {
+                    <div class="proto194-d-tail-match">@Formatting.RowText(block.Sections[0].Kind, match)</div>
+                }
+                break;
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CalendrierSection> Sections { get; set; } = Array.Empty<CalendrierSection>();
+}
