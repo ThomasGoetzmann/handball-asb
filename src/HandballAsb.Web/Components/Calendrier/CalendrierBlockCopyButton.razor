@@ -1,0 +1,26 @@
+@* Icône de copie d'un cadre Weekend/SoloDay (issue #199) : contrairement au bouton "Copier la
+   Sélection" (MatchCard, dans un menu ⋯ avec libellé), celle-ci est seule en coin de cadre — l'état
+   copié se traduit donc par un changement de l'icône elle-même (bi-clipboard-check, --accent),
+   sans texte, pour ne pas décaler la mise en page. *@
+@using HandballAsb.Web.Calendrier
+@inject CalendrierClipboard CalendrierClipboard
+
+<button type="button" class="calendrier-copy" title="Copier les infos de ce cadre" @onclick="CopyAsync">
+    <i class="bi @(_copied ? "bi-clipboard-check-fill copied" : "bi-clipboard")"></i>
+</button>
+
+@code {
+    [Parameter, EditorRequired]
+    public CalendrierBlock Block { get; set; } = default!;
+
+    private bool _copied;
+
+    private async Task CopyAsync()
+    {
+        await CalendrierClipboard.CopyAsync(Block);
+        _copied = true;
+        StateHasChanged();
+        await Task.Delay(2000);
+        _copied = false;
+    }
+}

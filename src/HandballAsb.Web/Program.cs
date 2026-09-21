@@ -53,6 +53,7 @@ builder.Services.AddScoped<LoginLinkClient>();
 builder.Services.AddScoped<TrainingService>();
 builder.Services.AddScoped<MatchService>();
 builder.Services.AddScoped<CalendrierService>();
+builder.Services.AddScoped<CalendrierClipboard>();
 builder.Services.AddScoped<MatchSelectionClipboard>();
 builder.Services.AddScoped<MembersService>();
 builder.Services.AddScoped<CreateUserClient>();

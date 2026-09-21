@@ -1,3 +1,4 @@
+using System.Globalization;
 using HandballAsb.Web.Models;
 using HandballAsb.Web.Trainings;
 
@@ -55,6 +56,67 @@ public sealed class CalendrierService
             .OrderBy(m => m.TeamName, StringComparer.Ordinal)
             .ThenBy(m => m.CompetitionLabel, StringComparer.Ordinal)
             .ToList();
+
+    /// <summary>
+    /// Équivalent texte du rendu HTML de <see cref="Components.Calendrier.MatchupLine"/> (issue
+    /// #199), pour le texte copié dans le presse-papier — même ordre Club/Adversaire porté par
+    /// <see cref="MatchupParts.ClubFirst"/>. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static string FormatMatchupLine(MatchupParts parts) => parts.ClubFirst
+        ? $"{parts.ClubLabel} vs {parts.Opponent}"
+        : $"{parts.Opponent} vs {parts.ClubLabel}";
+
+    /// <summary>
+    /// En-tête d'une <see cref="CalendrierSection"/> (issue #190), déplacé depuis Calendrier.razor
+    /// (issue #199) pour être réutilisable par <see cref="BuildBlockCopyText"/>. Pure — testée
+    /// indirectement via BuildBlockCopyText.
+    /// </summary>
+    internal static string SectionHeader(CalendrierSection section) => section.Kind switch
+    {
+        CalendrierSectionKind.Day => FormatDayHeader(section.Date!.Value),
+        CalendrierSectionKind.JourAConfirmer => "Jour à confirmer",
+        CalendrierSectionKind.AConfirmer => "À confirmer",
+        _ => throw new ArgumentOutOfRangeException(nameof(section), section.Kind, "Section inconnue."),
+    };
+
+    // Même format que MatchCard.FormatDate ("Samedi 26 Septembre") — le jour calendaire d'une
+    // section Day est déjà résolu à l'heure de Paris par BuildSections. Déplacé depuis
+    // Calendrier.razor (issue #199).
+    internal static string FormatDayHeader(DateTime date)
+    {
+        var culture = CultureInfo.GetCultureInfo("fr-FR");
+        var dayName = culture.TextInfo.ToTitleCase(date.ToString("dddd", culture));
+        var monthName = culture.TextInfo.ToTitleCase(date.ToString("MMMM", culture));
+        return $"{dayName} {date.Day} {monthName}";
+    }
+
+    // "Heure : " pour un jour exact (issue #190) ; "Heure à confirmer : " pour les deux
+    // sous-sections sans heure connue (Jour à confirmer/À confirmer). Déplacé depuis
+    // Calendrier.razor (issue #199).
+    internal static string TimePrefix(CalendrierSectionKind kind, CalendrierMatchRow match) =>
+        kind == CalendrierSectionKind.Day ? $"{FormatTime(match.StartsAt!.Value)} : " : "Heure à confirmer : ";
+
+    private static string FormatTime(DateTime startsAt)
+    {
+        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone);
+        return $"{startsAtParis:HH}h{startsAtParis:mm}";
+    }
+
+    /// <summary>
+    /// Texte d'un cadre Weekend/SoloDay pour l'icône de copie (issue #199) : reprend le format
+    /// écran (en-tête de jour, préfixe heure, ligne matchup), un jour par ligne d'en-tête suivie de
+    /// ses Matchs. Pure — testée directement en unitaire.
+    /// </summary>
+    internal static string BuildBlockCopyText(CalendrierBlock block)
+    {
+        var sectionTexts = block.Sections.Select(section => string.Join('\n',
+        [
+            SectionHeader(section),
+            .. section.Matches.Select(match => $"{TimePrefix(section.Kind, match)}{FormatMatchupLine(BuildMatchupParts(match))}"),
+        ]));
+
+        return string.Join("\n\n", sectionTexts);
+    }
 
     /// <summary>
     /// Un Match décomposé en "[Équipe-Compétition]" / "Adversaire" (issue #190), dans l'ordre

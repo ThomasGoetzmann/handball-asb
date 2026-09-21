@@ -282,12 +282,39 @@ body {
    Chivo, jugé trop appuyé à ce niveau après comparaison des prototypes) ; le Match est plus petit et
    atténué pour marquer sa place sous le jour dans la hiérarchie. */
 .calendrier-weekend {
+    position: relative;
     border: var(--card-border);
     box-shadow: var(--card-shadow);
     background: var(--surface);
     border-radius: var(--radius);
     padding: 10px 12px;
     margin: 10px 0;
+}
+
+/* Wrapper du cadre SoloDay (issue #199) : uniquement pour ancrer l'icône de copie en haut à droite,
+   sans reprendre le traitement carte de .calendrier-weekend (jour de semaine isolé, volontairement
+   resté "plat", voir commentaire plus haut). */
+.calendrier-solo-day {
+    position: relative;
+}
+
+/* Icône de copie d'un cadre Weekend/SoloDay (issue #199) : toujours visible (pas de hover-only,
+   compat mobile), en haut à droite du cadre — état "copié" porté par l'icône elle-même
+   (bi-clipboard-check + --accent) plutôt qu'un texte, pour ne pas décaler la mise en page. */
+.calendrier-copy {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 4px;
+    border: none;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    line-height: 1;
+}
+
+.calendrier-copy .copied {
+    color: var(--accent);
 }
 
 .calendrier-day {

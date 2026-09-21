@@ -1,10 +1,8 @@
 @page "/calendrier"
 @layout AppLayout
 @inherits AuthenticatedPageBase
-@using System.Globalization
 @using HandballAsb.Web.Calendrier
 @using HandballAsb.Web.Components.Calendrier
-@using HandballAsb.Web.Trainings
 @inject CalendrierService CalendrierService
 
 @if (Authenticated is null)
@@ -41,6 +39,7 @@ else
                 {
                     case CalendrierBlockKind.Weekend:
                         <div class="calendrier-weekend">
+                            <CalendrierBlockCopyButton Block="block" />
                             @foreach (var section in block.Sections)
                             {
                                 <div class="calendrier-day">@SectionHeader(section)</div>
@@ -56,14 +55,17 @@ else
                         break;
 
                     case CalendrierBlockKind.SoloDay:
-                        <div class="calendrier-section-header">@SectionHeader(block.Sections[0])</div>
-                        @foreach (var match in block.Sections[0].Matches)
-                        {
-                            <div class="calendrier-row">
-                                @TimePrefix(block.Sections[0].Kind, match)
-                                <MatchupLine Parts="CalendrierService.BuildMatchupParts(match)" />
-                            </div>
-                        }
+                        <div class="calendrier-solo-day">
+                            <CalendrierBlockCopyButton Block="block" />
+                            <div class="calendrier-section-header">@SectionHeader(block.Sections[0])</div>
+                            @foreach (var match in block.Sections[0].Matches)
+                            {
+                                <div class="calendrier-row">
+                                    @TimePrefix(block.Sections[0].Kind, match)
+                                    <MatchupLine Parts="CalendrierService.BuildMatchupParts(match)" />
+                                </div>
+                            }
+                        </div>
                         break;
 
                     case CalendrierBlockKind.Tail:
@@ -104,32 +106,10 @@ else
         }
     }
 
-    private static string SectionHeader(CalendrierSection section) => section.Kind switch
-    {
-        CalendrierSectionKind.Day => FormatDayHeader(section.Date!.Value),
-        CalendrierSectionKind.JourAConfirmer => "Jour à confirmer",
-        CalendrierSectionKind.AConfirmer => "À confirmer",
-        _ => throw new ArgumentOutOfRangeException(nameof(section), section.Kind, "Section inconnue."),
-    };
+    // En-tête de section et préfixe heure déplacés vers CalendrierService (issue #199), pour être
+    // réutilisables par le texte de copie du cadre (BuildBlockCopyText).
+    private static string SectionHeader(CalendrierSection section) => CalendrierService.SectionHeader(section);
 
-    // Même format que MatchCard.FormatDate ("Samedi 26 Septembre") — le jour calendaire d'une
-    // section Day est déjà résolu à l'heure de Paris par CalendrierService.BuildSections.
-    private static string FormatDayHeader(DateTime date)
-    {
-        var culture = CultureInfo.GetCultureInfo("fr-FR");
-        var dayName = culture.TextInfo.ToTitleCase(date.ToString("dddd", culture));
-        var monthName = culture.TextInfo.ToTitleCase(date.ToString("MMMM", culture));
-        return $"{dayName} {date.Day} {monthName}";
-    }
-
-    // "Heure : " pour un jour exact (issue #190) ; "Heure à confirmer : " pour les deux
-    // sous-sections sans heure connue (Jour à confirmer/À confirmer).
     private static string TimePrefix(CalendrierSectionKind kind, CalendrierMatchRow match) =>
-        kind == CalendrierSectionKind.Day ? $"{FormatTime(match.StartsAt!.Value)} : " : "Heure à confirmer : ";
-
-    private static string FormatTime(DateTime startsAt)
-    {
-        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone);
-        return $"{startsAtParis:HH}h{startsAtParis:mm}";
-    }
+        CalendrierService.TimePrefix(kind, match);
 }
