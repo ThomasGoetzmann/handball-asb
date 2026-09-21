@@ -29,16 +29,9 @@
     {
         if (state is AuthSessionState.Authenticated authenticated)
         {
-            // Sans Adhésion (Bénévole pur, issue #191) : Calendrier plutôt qu'Entraînement/Match,
-            // qui le bloqueraient sur "Aucune Équipe trouvée" (AppLayout).
-            if (!await TrainingService.HasAnyTeamAsync(authenticated.UserId))
-            {
-                NavigationManager.NavigateTo("/calendrier", replace: true);
-                return;
-            }
-
+            var hasAnyTeam = await TrainingService.HasAnyTeamAsync(authenticated.UserId);
             var homeView = HomeViewPreferenceStore.Load();
-            NavigationManager.NavigateTo(homeView == HomeViewPreference.Matches ? "/matchs" : "/entrainements", replace: true);
+            NavigationManager.NavigateTo(HomeRedirectResolver.ResolveTargetPath(hasAnyTeam, homeView), replace: true);
         }
         else if (state is AuthSessionState.Anonymous)
         {

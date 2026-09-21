@@ -5,4 +5,5 @@ public enum HomeViewPreference
 {
     Trainings,
     Matches,
+    Calendrier,
 }
