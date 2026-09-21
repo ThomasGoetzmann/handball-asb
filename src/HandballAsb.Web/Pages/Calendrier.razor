@@ -1,9 +1,10 @@
 @page "/calendrier"
 @layout AppLayout
 @inherits AuthenticatedPageBase
-@using System.Globalization
 @using HandballAsb.Web.Calendrier
-@using HandballAsb.Web.Trainings
+@* PROTOTYPE issue #194 (jetable, branche prototype/issue-194-calendrier-weekend) — voir
+   Prototypes/Issue194Calendrier/. À retirer avec le reste une fois une variante retenue. *@
+@using HandballAsb.Web.Prototypes.Issue194Calendrier
 @inject CalendrierService CalendrierService
 
 @if (Authenticated is null)
@@ -29,16 +30,20 @@ else
         @* Toutes les Équipes/Compétitions du Club confondues, sans filtre (issue #190) — accessible
            à tout Utilisateur authentifié, y compris sans Adhésion (voir AppLayout, qui laisse
            passer /calendrier même sans Équipe visible). *@
-        <div class="calendrier-list">
-            @foreach (var section in _sections)
-            {
-                <div class="calendrier-section-header">@SectionHeader(section)</div>
-                @foreach (var match in section.Matches)
-                {
-                    <div class="calendrier-row">@FormatRow(section.Kind, match)</div>
-                }
-            }
-        </div>
+        @* PROTOTYPE issue #194 : rendu normal remplacé par 3 variantes comparables via ?variant=. *@
+        @switch (CurrentVariant())
+        {
+            case "b":
+                <VariantB Sections="_sections" />
+                break;
+            case "c":
+                <VariantC Sections="_sections" />
+                break;
+            default:
+                <VariantA Sections="_sections" />
+                break;
+        }
+        <PrototypeSwitcher Variants="_variants" Current="CurrentVariant()" />
     }
 }
 
@@ -46,6 +51,20 @@ else
     private bool _loading = true;
     private string? _error;
     private IReadOnlyList<CalendrierSection> _sections = Array.Empty<CalendrierSection>();
+
+    // PROTOTYPE issue #194 : sélection de variante via ?variant=a|b|c (défaut "a").
+    [SupplyParameterFromQuery]
+    [Parameter]
+    public string? Variant { get; set; }
+
+    private string CurrentVariant() => Variant is "b" or "c" ? Variant : "a";
+
+    private static readonly IReadOnlyList<(string Key, string Label)> _variants = new (string, string)[]
+    {
+        ("a", "Carte weekend"),
+        ("b", "Filet latéral"),
+        ("c", "Bandeau + pastille"),
+    };
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
@@ -62,36 +81,5 @@ else
         {
             _loading = false;
         }
-    }
-
-    private static string SectionHeader(CalendrierSection section) => section.Kind switch
-    {
-        CalendrierSectionKind.Day => FormatDayHeader(section.Date!.Value),
-        CalendrierSectionKind.JourAConfirmer => "Jour à confirmer",
-        CalendrierSectionKind.AConfirmer => "À confirmer",
-        _ => throw new ArgumentOutOfRangeException(nameof(section), section.Kind, "Section inconnue."),
-    };
-
-    // Même format que MatchCard.FormatDate ("Samedi 26 Septembre") — le jour calendaire d'une
-    // section Day est déjà résolu à l'heure de Paris par CalendrierService.BuildSections.
-    private static string FormatDayHeader(DateTime date)
-    {
-        var culture = CultureInfo.GetCultureInfo("fr-FR");
-        var dayName = culture.TextInfo.ToTitleCase(date.ToString("dddd", culture));
-        var monthName = culture.TextInfo.ToTitleCase(date.ToString("MMMM", culture));
-        return $"{dayName} {date.Day} {monthName}";
-    }
-
-    // "Heure : ..." pour un jour exact (issue #190) ; "Heure à confirmer : ..." pour les deux
-    // sous-sections sans heure connue (Jour à confirmer/À confirmer).
-    private static string FormatRow(CalendrierSectionKind kind, CalendrierMatchRow match) =>
-        kind == CalendrierSectionKind.Day
-            ? $"{FormatTime(match.StartsAt!.Value)} : {CalendrierService.FormatMatchup(match)}"
-            : $"Heure à confirmer : {CalendrierService.FormatMatchup(match)}";
-
-    private static string FormatTime(DateTime startsAt)
-    {
-        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone);
-        return $"{startsAtParis:HH}h{startsAtParis:mm}";
     }
 }

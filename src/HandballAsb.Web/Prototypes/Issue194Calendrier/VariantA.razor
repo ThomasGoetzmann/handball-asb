@@ -1,0 +1,51 @@
+@* PROTOTYPE issue #194 (jetable) — Variante A "Carte weekend" : les jours consécutifs d'un même
+   weekend partagent une carte (même traitement --card-border/--card-shadow que Match/Entraînement,
+   #66), qui les détache du fond sans ajouter d'en-tête "Weekend" littéral. Le jour est en Chivo 900
+   capitales (même traitement que les titres de section, charte graphique) pour marquer le niveau 2 ;
+   le Match reste en corps de texte simple, indenté, pour le niveau 3. Un jour de semaine isolé
+   n'a pas de carte : rester plat est ce qui signale "pas un weekend". "À confirmer" reste tout en
+   bas, plat et atténué, hors de toute carte. *@
+@using HandballAsb.Web.Calendrier
+@using HandballAsb.Web.Prototypes.Issue194Calendrier
+
+<div class="calendrier-list proto194-a">
+    @foreach (var block in WeekendGrouping.Group(Sections))
+    {
+        @switch (block.Kind)
+        {
+            case WeekendGrouping.BlockKind.Weekend:
+                <div class="proto194-a-weekend">
+                    @foreach (var section in block.Sections)
+                    {
+                        <div class="proto194-a-day">@Formatting.SectionHeader(section)</div>
+                        @foreach (var match in section.Matches)
+                        {
+                            <div class="proto194-a-match">@Formatting.RowText(section.Kind, match)</div>
+                        }
+                    }
+                </div>
+                break;
+
+            case WeekendGrouping.BlockKind.SoloDay:
+                <div class="proto194-a-solo-day">@Formatting.SectionHeader(block.Sections[0])</div>
+                @foreach (var match in block.Sections[0].Matches)
+                {
+                    <div class="proto194-a-solo-match">@Formatting.RowText(block.Sections[0].Kind, match)</div>
+                }
+                break;
+
+            case WeekendGrouping.BlockKind.Tail:
+                <div class="proto194-a-tail-header">@Formatting.SectionHeader(block.Sections[0])</div>
+                @foreach (var match in block.Sections[0].Matches)
+                {
+                    <div class="proto194-a-tail-match">@Formatting.RowText(block.Sections[0].Kind, match)</div>
+                }
+                break;
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CalendrierSection> Sections { get; set; } = Array.Empty<CalendrierSection>();
+}

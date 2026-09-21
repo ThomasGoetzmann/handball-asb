@@ -1,0 +1,50 @@
+@* PROTOTYPE issue #194 (jetable) — Variante B "Filet latéral" : un simple trait vertical --ink
+   marque les jours consécutifs d'un même weekend, sans boîte ni fond distinct — hypothèse la plus
+   proche du filet latéral suggéré par l'issue. Hiérarchie typographique portée uniquement par le
+   poids/la taille (jour en gras normal, Match plus petit/atténué, indenté), pas par un traitement
+   de titre Chivo — pour comparer à la Variante A une approche plus discrète. Un jour de semaine
+   isolé n'a pas de filet. "À confirmer" reste tout en bas, plat et atténué, hors hiérarchie. *@
+@using HandballAsb.Web.Calendrier
+@using HandballAsb.Web.Prototypes.Issue194Calendrier
+
+<div class="calendrier-list proto194-b">
+    @foreach (var block in WeekendGrouping.Group(Sections))
+    {
+        @switch (block.Kind)
+        {
+            case WeekendGrouping.BlockKind.Weekend:
+                <div class="proto194-b-weekend">
+                    @foreach (var section in block.Sections)
+                    {
+                        <div class="proto194-b-day">@Formatting.SectionHeader(section)</div>
+                        @foreach (var match in section.Matches)
+                        {
+                            <div class="proto194-b-match">@Formatting.RowText(section.Kind, match)</div>
+                        }
+                    }
+                </div>
+                break;
+
+            case WeekendGrouping.BlockKind.SoloDay:
+                <div class="proto194-b-solo-day">@Formatting.SectionHeader(block.Sections[0])</div>
+                @foreach (var match in block.Sections[0].Matches)
+                {
+                    <div class="proto194-b-solo-match">@Formatting.RowText(block.Sections[0].Kind, match)</div>
+                }
+                break;
+
+            case WeekendGrouping.BlockKind.Tail:
+                <div class="proto194-b-tail-header">@Formatting.SectionHeader(block.Sections[0])</div>
+                @foreach (var match in block.Sections[0].Matches)
+                {
+                    <div class="proto194-b-tail-match">@Formatting.RowText(block.Sections[0].Kind, match)</div>
+                }
+                break;
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CalendrierSection> Sections { get; set; } = Array.Empty<CalendrierSection>();
+}

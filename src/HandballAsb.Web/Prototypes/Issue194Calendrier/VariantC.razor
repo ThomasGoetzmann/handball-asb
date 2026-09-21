@@ -1,0 +1,61 @@
+@* PROTOTYPE issue #194 (jetable) — Variante C "Bandeau + pastille jour" : les jours consécutifs
+   d'un même weekend partagent un bandeau à fond teinté (--unknown, un neutre déjà dans la palette),
+   et chaque jour devient une petite pastille (Chivo 900 capitales, même traitement qu'un badge de
+   compétition) plutôt qu'un simple en-tête texte — hiérarchie portée par l'emboîtement bandeau >
+   pastille jour > ligne Match, avec un repère "•" devant chaque Match plutôt qu'une simple
+   indentation. "Jour à confirmer" reprend la pastille en pointillé (rattachée mais pas une date
+   ferme). Un jour de semaine isolé garde sa pastille (pour la cohérence visuelle) mais sans
+   bandeau. "À confirmer" reste tout en bas, plat et atténué, hors hiérarchie. *@
+@using HandballAsb.Web.Calendrier
+@using HandballAsb.Web.Prototypes.Issue194Calendrier
+
+<div class="calendrier-list proto194-c">
+    @foreach (var block in WeekendGrouping.Group(Sections))
+    {
+        @switch (block.Kind)
+        {
+            case WeekendGrouping.BlockKind.Weekend:
+                <div class="proto194-c-weekend">
+                    @foreach (var section in block.Sections)
+                    {
+                        <div class="proto194-c-day">
+                            <span class="proto194-c-pill @(section.Kind == CalendrierSectionKind.JourAConfirmer ? "proto194-c-pill-estimated" : "")">@PillLabel(section)</span>
+                        </div>
+                        @foreach (var match in section.Matches)
+                        {
+                            <div class="proto194-c-match">@Formatting.RowText(section.Kind, match)</div>
+                        }
+                    }
+                </div>
+                break;
+
+            case WeekendGrouping.BlockKind.SoloDay:
+                <div class="proto194-c-solo-day">
+                    <span class="proto194-c-pill">@PillLabel(block.Sections[0])</span>
+                </div>
+                @foreach (var match in block.Sections[0].Matches)
+                {
+                    <div class="proto194-c-solo-match">@Formatting.RowText(block.Sections[0].Kind, match)</div>
+                }
+                break;
+
+            case WeekendGrouping.BlockKind.Tail:
+                <div class="proto194-c-tail-header">@Formatting.SectionHeader(block.Sections[0])</div>
+                @foreach (var match in block.Sections[0].Matches)
+                {
+                    <div class="proto194-c-tail-match">@Formatting.RowText(block.Sections[0].Kind, match)</div>
+                }
+                break;
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CalendrierSection> Sections { get; set; } = Array.Empty<CalendrierSection>();
+
+    private static string PillLabel(CalendrierSection section) =>
+        section.Kind == CalendrierSectionKind.Day
+            ? Formatting.ShortDayLabel(section.Date!.Value)
+            : "Jour à confirmer";
+}

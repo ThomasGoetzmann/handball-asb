@@ -273,6 +273,215 @@ body {
     border-bottom: 1px solid var(--line);
 }
 
+/* ============================================================================================
+   PROTOTYPE issue #194 (jetable, branche prototype/issue-194-calendrier-weekend) — à supprimer
+   entièrement avec Prototypes/Issue194Calendrier une fois une variante retenue et repliquée
+   proprement dans les règles .calendrier-* ci-dessus.
+   ============================================================================================ */
+
+/* Variante A — "Carte weekend" : même traitement --card-border/--card-shadow que Match/Entraînement
+   (#66) pour détacher le groupe du fond, sans en-tête "Weekend" littéral. */
+.proto194-a-weekend {
+    border: var(--card-border);
+    box-shadow: var(--card-shadow);
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    margin: 10px 0;
+}
+
+.proto194-a-day {
+    font-family: 'Chivo', -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-weight: 900;
+    text-transform: uppercase;
+    font-size: 14px;
+    padding: 10px 0 4px;
+}
+
+.proto194-a-weekend .proto194-a-day:first-child {
+    padding-top: 0;
+}
+
+.proto194-a-match {
+    padding: 4px 0 4px 14px;
+    border-top: 1px solid var(--line);
+}
+
+.proto194-a-day + .proto194-a-match {
+    border-top: none;
+}
+
+.proto194-a-solo-day {
+    font-weight: 700;
+    padding: 14px 0 6px;
+    border-bottom: 1px solid var(--line);
+}
+
+.proto194-a-solo-match {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.proto194-a-tail-header {
+    margin-top: 16px;
+    padding: 10px 0 4px;
+    color: var(--muted);
+    font-weight: 700;
+    border-top: 1px solid var(--line);
+}
+
+.proto194-a-tail-match {
+    padding: 6px 0;
+    color: var(--muted);
+}
+
+/* Variante B — "Filet latéral" : simple trait --ink, hiérarchie portée par le poids/la taille
+   plutôt que par un traitement de titre. */
+.proto194-b-weekend {
+    border-left: 3px solid var(--ink);
+    padding-left: 12px;
+    margin: 14px 0;
+}
+
+.proto194-b-day {
+    font-weight: 700;
+    padding: 6px 0 2px;
+}
+
+.proto194-b-match {
+    padding: 3px 0 3px 10px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.proto194-b-solo-day {
+    font-weight: 700;
+    padding: 14px 0 6px;
+    border-bottom: 1px solid var(--line);
+}
+
+.proto194-b-solo-match {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.proto194-b-tail-header {
+    margin-top: 16px;
+    padding: 10px 0 4px;
+    color: var(--muted);
+    font-weight: 700;
+    border-top: 1px solid var(--line);
+}
+
+.proto194-b-tail-match {
+    padding: 6px 0;
+    color: var(--muted);
+}
+
+/* Variante C — "Bandeau + pastille" : fond teinté neutre (--unknown) pour le groupe, jour en
+   pastille façon badge de compétition, repère "•" devant chaque Match. */
+.proto194-c-weekend {
+    background: var(--unknown);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    margin: 10px 0;
+}
+
+.proto194-c-day {
+    padding: 8px 0 4px;
+}
+
+.proto194-c-weekend .proto194-c-day:first-child {
+    padding-top: 0;
+}
+
+.proto194-c-pill {
+    display: inline-block;
+    font-family: 'Chivo', -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-weight: 900;
+    text-transform: uppercase;
+    font-size: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    padding: 3px 10px;
+}
+
+.proto194-c-pill-estimated {
+    border-style: dashed;
+    color: var(--muted);
+}
+
+.proto194-c-match,
+.proto194-c-solo-match {
+    padding: 4px 0 4px 16px;
+    position: relative;
+}
+
+.proto194-c-match::before,
+.proto194-c-solo-match::before {
+    content: "•";
+    position: absolute;
+    left: 4px;
+    color: var(--muted);
+}
+
+.proto194-c-solo-day {
+    padding: 14px 0 6px;
+}
+
+.proto194-c-solo-match {
+    border-bottom: 1px solid var(--line);
+}
+
+.proto194-c-tail-header {
+    margin-top: 16px;
+    padding: 10px 0 4px;
+    color: var(--muted);
+    font-weight: 700;
+    border-top: 1px solid var(--line);
+}
+
+.proto194-c-tail-match {
+    padding: 6px 0;
+    color: var(--muted);
+}
+
+/* Barre flottante de bascule entre variantes (générique, pas propre au Calendrier). */
+.proto194-switcher {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--ink);
+    color: var(--bg);
+    border-radius: var(--radius-pill);
+    padding: 8px 14px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .4);
+    z-index: 1000;
+    font-size: 13px;
+}
+
+.proto194-switcher button {
+    background: none;
+    border: none;
+    color: inherit;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 4px;
+}
+
+.proto194-switcher-label {
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* ============================================== fin PROTOTYPE issue #194 ============================================== */
+
 .card {
     border: var(--card-border);
     border-radius: var(--radius);
