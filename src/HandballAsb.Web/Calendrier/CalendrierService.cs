@@ -59,10 +59,14 @@ public sealed class CalendrierService
     /// <summary>
     /// Un Match décomposé en "[Équipe-Compétition]" / "Adversaire" (issue #190), dans l'ordre
     /// Domicile/Extérieur — l'Équipe du Club en premier par défaut si indéterminé (<c>IsHome</c>
-    /// null). Pure — testée directement en unitaire.
+    /// null). Le préfixe Équipe est omis quand la Compétition le répète déjà (issue #197, ex.
+    /// Équipe "SM"/Compétition "SM1" → "SM1" seul, pas "SM-SM1") pour éviter la redondance visuelle.
+    /// Pure — testée directement en unitaire.
     /// </summary>
     internal static MatchupParts BuildMatchupParts(CalendrierMatchRow match) => new(
-        $"{match.TeamName}-{match.CompetitionLabel}",
+        match.CompetitionLabel.StartsWith(match.TeamName, StringComparison.Ordinal)
+            ? match.CompetitionLabel
+            : $"{match.TeamName}-{match.CompetitionLabel}",
         match.Opponent ?? "Adversaire à confirmer",
         ClubFirst: match.IsHome != false);
 

@@ -69,7 +69,33 @@ public class CalendrierServiceBuildMatchupPartsTests
         var parts = CalendrierService.BuildMatchupParts(match);
 
         // Assert
-        Assert.Equal("SM-SM1", parts.ClubLabel);
+        Assert.Equal("SM1", parts.ClubLabel);
+    }
+
+    [Fact]
+    public void CompetitionIdentiqueALEquipe_ClubLabelNAffichePasLeDoublon()
+    {
+        // Arrange
+        var match = Match(isHome: true) with { TeamName = "-11", CompetitionLabel = "-11" };
+
+        // Act
+        var parts = CalendrierService.BuildMatchupParts(match);
+
+        // Assert
+        Assert.Equal("-11", parts.ClubLabel);
+    }
+
+    [Fact]
+    public void CompetitionSansPrefixeCommunAvecLEquipe_ClubLabelConcateneLesDeux()
+    {
+        // Arrange
+        var match = Match(isHome: true) with { TeamName = "SM", CompetitionLabel = "CdM" };
+
+        // Act
+        var parts = CalendrierService.BuildMatchupParts(match);
+
+        // Assert
+        Assert.Equal("SM-CdM", parts.ClubLabel);
     }
 
     [Fact]
