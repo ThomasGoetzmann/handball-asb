@@ -1,11 +1,13 @@
 @page "/statistiques"
 @layout AppLayout
 @inherits AuthenticatedPageBase
+@using System.Globalization
 @using HandballAsb.Web.Auth
 @using HandballAsb.Web.Members
 @using HandballAsb.Web.Models
 @inject MembersService MembersService
 @inject PermissionChecker PermissionChecker
+@inject StatsStartMonthPreferenceStore StatsStartMonthPreferenceStore
 
 @if (Authenticated is null)
 {
@@ -22,6 +24,19 @@ else
     @if (_teams.Count == 0)
     {
         <p class="empty">Aucune Équipe accessible.</p>
+    }
+    else
+    {
+        <label class="stats-start-month">
+            Mois de départ
+            <select @onchange="OnStartMonthChanged">
+                <option value="" selected="@(_startMonth is null)">Début de saison</option>
+                @foreach (var month in _availableMonths)
+                {
+                    <option value="@month.ToString("yyyy-MM")" selected="@(_startMonth == month)">@MonthLabel(month)</option>
+                }
+            </select>
+        </label>
     }
 
     @foreach (var team in _teams)
@@ -45,20 +60,20 @@ else
                         </th>
                         <th>
                             <button type="button" class="sort-button"
-                                    title="Taux de présence aux Entraînements passés de la Saison (Présent / total, Entraînements annulés exclus)"
+                                    title="@($"Taux de présence aux Entraînements passés {PeriodLabel} (Présent / total, Entraînements annulés exclus)")"
                                     @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.AttendanceRate)">
                                 Présence@(SortIndicator(team.Id, AttendanceStatsSortColumn.AttendanceRate))
                             </button>
                         </th>
                         <th>
                             <button type="button" class="sort-button"
-                                    title="A répondu (Présent ou Absent) aux Entraînements et Matchs passés de la Saison, Rdv annulés exclus"
+                                    title="@($"A répondu (Présent ou Absent) aux Entraînements et Matchs passés {PeriodLabel}, Rdv annulés exclus")"
                                     @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.ReliabilityRate)">
                                 Fiabilité@(SortIndicator(team.Id, AttendanceStatsSortColumn.ReliabilityRate))
                             </button>
                         </th>
                         <th>
-                            <button type="button" class="sort-button" title="Nombre de Sélections sur les Matchs de la Saison"
+                            <button type="button" class="sort-button" title="@($"Nombre de Sélections sur les Matchs {PeriodLabel}")"
                                     @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.SelectionCount)">
                                 Sélections@(SortIndicator(team.Id, AttendanceStatsSortColumn.SelectionCount))
                             </button>
@@ -70,13 +85,13 @@ else
                     {
                         <tr class="attendance-stats-row">
                             <td>@stats.DisplayName</td>
-                            <td title="@($"{stats.PresentTrainingCount} Entraînement(s) Présent sur {stats.TotalTrainingCount} passé(s) cette Saison")">
+                            <td title="@($"{stats.PresentTrainingCount} Entraînement(s) Présent sur {stats.TotalTrainingCount} passé(s) {PeriodLabel}")">
                                 @RateLabel(stats.PresentTrainingCount, stats.TotalTrainingCount)
                             </td>
-                            <td title="@($"A répondu à {stats.RespondedRdvCount} Rdv (Entraînement + Match) sur {stats.TotalRdvCount} passé(s) cette Saison")">
+                            <td title="@($"A répondu à {stats.RespondedRdvCount} Rdv (Entraînement + Match) sur {stats.TotalRdvCount} passé(s) {PeriodLabel}")">
                                 @RateLabel(stats.RespondedRdvCount, stats.TotalRdvCount)
                             </td>
-                            <td title="@($"{stats.SelectionCount} Sélection(s) sur les Matchs de la Saison")">
+                            <td title="@($"{stats.SelectionCount} Sélection(s) sur les Matchs {PeriodLabel}")">
                                 @stats.SelectionCount
                             </td>
                         </tr>
@@ -91,6 +106,17 @@ else
     private IReadOnlyList<TeamRow> _teams = [];
     private Dictionary<Guid, IReadOnlyList<AttendanceStatsRow>> _statsByTeamId = [];
     private Dictionary<Guid, (AttendanceStatsSortColumn Column, bool Descending)> _sortByTeamId = [];
+
+    private IReadOnlyList<DateTime> _availableMonths = [];
+    private DateTime? _startMonth;
+
+    private string PeriodLabel => _startMonth is { } month ? $"depuis {MonthLabel(month).ToLowerInvariant()}" : "de la Saison";
+
+    private static string MonthLabel(DateTime month)
+    {
+        var label = month.ToString("MMMM", CultureInfo.GetCultureInfo("fr-FR"));
+        return char.ToUpperInvariant(label[0]) + label[1..];
+    }
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
@@ -108,10 +134,28 @@ else
         }
         _teams = teams;
 
+        var now = DateTime.UtcNow;
+        _availableMonths = Season.AvailableStatsStartMonths(now);
+        _startMonth = Season.ResolveStatsStartMonth(StatsStartMonthPreferenceStore.Load(), now);
+        await ReloadStatsAsync();
+    }
+
+    private async Task OnStartMonthChanged(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        _startMonth = string.IsNullOrEmpty(value)
+            ? null
+            : DateTime.ParseExact(value, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
+        StatsStartMonthPreferenceStore.Save(value ?? string.Empty);
+        await ReloadStatsAsync();
+    }
+
+    private async Task ReloadStatsAsync()
+    {
         _statsByTeamId = new Dictionary<Guid, IReadOnlyList<AttendanceStatsRow>>();
         foreach (var team in _teams)
         {
-            _statsByTeamId[team.Id] = await MembersService.LoadAttendanceStatsAsync(team.Id);
+            _statsByTeamId[team.Id] = await MembersService.LoadAttendanceStatsAsync(team.Id, _startMonth);
         }
     }
 

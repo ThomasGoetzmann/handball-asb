@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace HandballAsb.Web.Models;
 
 /// <summary>
@@ -21,4 +23,37 @@ public static class Season
     /// </summary>
     public static bool IsFullyElapsed(DateTime seasonStartDate, DateTime now) =>
         StartDateFor(now) > seasonStartDate;
+
+    /// <summary>
+    /// Mois de départ proposés par le filtre Statistiques (CONTEXT.md § Taux de présence) :
+    /// du 1er septembre au mois en cours inclus de la Saison contenant <paramref name="now"/>.
+    /// </summary>
+    public static IReadOnlyList<DateTime> AvailableStatsStartMonths(DateTime now)
+    {
+        var currentMonth = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var months = new List<DateTime>();
+        for (var month = new DateTime(StartDateFor(now).Year, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+             month <= currentMonth;
+             month = month.AddMonths(1))
+        {
+            months.Add(month);
+        }
+
+        return months;
+    }
+
+    /// <summary>
+    /// Mois de départ à appliquer au filtre Statistiques ; <c>null</c> = « Début de saison ».
+    /// </summary>
+    public static DateTime? ResolveStatsStartMonth(string? stored, DateTime now)
+    {
+        if (stored == string.Empty)
+        {
+            return null;
+        }
+
+        var available = AvailableStatsStartMonths(now);
+        var storedMonth = available.Cast<DateTime?>().FirstOrDefault(m => m!.Value.ToString("yyyy-MM", CultureInfo.InvariantCulture) == stored);
+        return storedMonth ?? available.Cast<DateTime?>().FirstOrDefault();
+    }
 }

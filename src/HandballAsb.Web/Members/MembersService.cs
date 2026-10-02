@@ -415,7 +415,7 @@ public sealed class MembersService
     /// Charge et assemble la section Taux de présence de l'écran Membres pour une Équipe (issue
     /// #121, résolution #95) — voir <see cref="BuildAttendanceStatsRows"/>.
     /// </summary>
-    public async Task<IReadOnlyList<AttendanceStatsRow>> LoadAttendanceStatsAsync(Guid teamId)
+    public async Task<IReadOnlyList<AttendanceStatsRow>> LoadAttendanceStatsAsync(Guid teamId, DateTime? startMonth = null)
     {
         var trainings = (await _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get()).Models;
         var matches = (await _client.From<MatchRow>().Where(m => m.TeamId == teamId).Get()).Models;
@@ -425,7 +425,7 @@ public sealed class MembersService
         var users = await LoadAllUsersAsync();
         var roles = await LoadRolesAsync();
 
-        return BuildAttendanceStatsRows(users, memberships, roles, teamId, trainings, matches, responses, selections, DateTime.UtcNow);
+        return BuildAttendanceStatsRows(users, memberships, roles, teamId, trainings, matches, responses, selections, DateTime.UtcNow, startMonth);
     }
 
     /// <summary>
@@ -444,7 +444,8 @@ public sealed class MembersService
         IReadOnlyList<MatchRow> matches,
         IReadOnlyList<ResponseRow> responses,
         IReadOnlyList<MatchSelectionRow> selections,
-        DateTime now)
+        DateTime now,
+        DateTime? startMonth = null)
     {
         var displayNameByUserId = users.ToDictionary(u => u.Id, u => u.DisplayName);
         var playerRoleId = roles.Single(r => r.Name == "player").Id;
@@ -454,7 +455,11 @@ public sealed class MembersService
             .Distinct()
             .ToList();
 
-        var seasonStartDate = Season.StartDateFor(now);
+        // Jamais avant le début de la Saison en cours,
+        // même si le mois de départ demandé appartient à une Saison précédente.
+        var seasonStartDate = startMonth is { } month && month > Season.StartDateFor(now)
+            ? month
+            : Season.StartDateFor(now);
 
         var pastTrainingIds = trainings
             .Where(t => t.TeamId == teamId && !t.Cancelled && t.StartsAt >= seasonStartDate && t.StartsAt < now)

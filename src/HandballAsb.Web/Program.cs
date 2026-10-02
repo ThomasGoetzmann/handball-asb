@@ -99,5 +99,11 @@ builder.Services.AddScoped(sp =>
     var jsRuntime = (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>();
     return new PushNotificationBannerDismissStore(jsRuntime);
 });
+builder.Services.AddScoped(sp =>
+{
+    // IJSInProcessRuntime : synchrone, Blazor WebAssembly uniquement — voir MatchHorizonPreferenceStore.
+    var jsRuntime = (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>();
+    return new StatsStartMonthPreferenceStore(jsRuntime);
+});
 
 await builder.Build().RunAsync();

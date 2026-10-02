@@ -341,4 +341,109 @@ public class MembersServiceBuildAttendanceStatsRowsTests
         var row = Assert.Single(rows);
         Assert.Equal(0, row.TotalRdvCount);
     }
+
+    [Fact]
+    public void EntrainementAvantLeMoisDeDepart_EstExcluDuDenominateur()
+    {
+        // Arrange : Entraînement du 20 août, mois de départ = septembre.
+        var teamId = Guid.NewGuid();
+        var joueur = User("Jojo");
+        var avantMoisDeDepart = Training(teamId, new DateTime(2026, 8, 20, 18, 0, 0, DateTimeKind.Utc));
+        var apresMoisDeDepart = Training(teamId, new DateTime(2026, 9, 3, 18, 0, 0, DateTimeKind.Utc));
+
+        // Act
+        var rows = MembersService.BuildAttendanceStatsRows(
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId,
+            [avantMoisDeDepart, apresMoisDeDepart], [], [], [], Now,
+            startMonth: new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        // Assert
+        var row = Assert.Single(rows);
+        Assert.Equal(1, row.TotalTrainingCount);
+    }
+
+    [Fact]
+    public void MoisDeDepartDUneSaisonPrecedente_EstIgnoreEtLaSaisonEnCoursCommenceAuPremierJuillet()
+    {
+        // Arrange : mois de départ = mars 2026 (Saison 2025-2026) alors que Now est dans la Saison 2026-2027.
+        var teamId = Guid.NewGuid();
+        var joueur = User("Jojo");
+        var saisonPrecedente = Training(teamId, new DateTime(2026, 3, 10, 18, 0, 0, DateTimeKind.Utc));
+        var saisonEnCours = Training(teamId, new DateTime(2026, 8, 15, 18, 0, 0, DateTimeKind.Utc));
+
+        // Act
+        var rows = MembersService.BuildAttendanceStatsRows(
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId,
+            [saisonPrecedente, saisonEnCours], [], [], [], Now,
+            startMonth: new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        // Assert
+        var row = Assert.Single(rows);
+        Assert.Equal(1, row.TotalTrainingCount);
+    }
+
+    [Fact]
+    public void RdvAvantLeMoisDeDepart_EstExcluDeLaFiabilite()
+    {
+        // Arrange : un Entraînement et un Match avant septembre, un Match après.
+        var teamId = Guid.NewGuid();
+        var joueur = User("Jojo");
+        var trainingAvant = Training(teamId, new DateTime(2026, 8, 20, 18, 0, 0, DateTimeKind.Utc));
+        var matchAvant = Match(teamId, new DateTime(2026, 8, 25, 15, 0, 0, DateTimeKind.Utc));
+        var matchApres = Match(teamId, new DateTime(2026, 9, 4, 15, 0, 0, DateTimeKind.Utc));
+
+        // Act
+        var rows = MembersService.BuildAttendanceStatsRows(
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId,
+            [trainingAvant], [matchAvant, matchApres],
+            [Response(trainingAvant.Id, joueur.Id, "present"), MatchResponse(matchApres.Id, joueur.Id, "absent")],
+            [], Now,
+            startMonth: new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        // Assert
+        var row = Assert.Single(rows);
+        Assert.Equal((1, 1), (row.RespondedRdvCount, row.TotalRdvCount));
+    }
+
+    [Fact]
+    public void MatchAvantLeMoisDeDepart_NEstPasCompteDansLesSelections()
+    {
+        // Arrange : deux Matchs sélectionnés, l'un avant septembre, l'autre après.
+        var teamId = Guid.NewGuid();
+        var joueur = User("Jojo");
+        var matchAvant = Match(teamId, new DateTime(2026, 8, 25, 15, 0, 0, DateTimeKind.Utc));
+        var matchApres = Match(teamId, new DateTime(2026, 9, 4, 15, 0, 0, DateTimeKind.Utc));
+        var reponseAvant = MatchResponse(matchAvant.Id, joueur.Id, "present");
+        var reponseApres = MatchResponse(matchApres.Id, joueur.Id, "present");
+
+        // Act
+        var rows = MembersService.BuildAttendanceStatsRows(
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId,
+            [], [matchAvant, matchApres], [reponseAvant, reponseApres],
+            [Selection(reponseAvant.Id), Selection(reponseApres.Id)], Now,
+            startMonth: new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        // Assert
+        var row = Assert.Single(rows);
+        Assert.Equal(1, row.SelectionCount);
+    }
+
+    [Fact]
+    public void EntrainementExactementAuDebutDuMoisDeDepart_EstInclus()
+    {
+        // Arrange : Entraînement le 1er septembre à 00:00 UTC pile.
+        var teamId = Guid.NewGuid();
+        var joueur = User("Jojo");
+        var pile = Training(teamId, new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        // Act
+        var rows = MembersService.BuildAttendanceStatsRows(
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId,
+            [pile], [], [], [], Now,
+            startMonth: new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        // Assert
+        var row = Assert.Single(rows);
+        Assert.Equal(1, row.TotalTrainingCount);
+    }
 }
