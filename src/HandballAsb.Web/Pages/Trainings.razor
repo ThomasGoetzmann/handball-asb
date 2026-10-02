@@ -146,11 +146,10 @@ else
                 ? _teamOptions.Where(t => t.TeamId == selectedId).ToList()
                 : _teamOptions;
 
-            var cards = new List<TrainingCardViewModel>();
-            foreach (var team in teamsToLoad)
-            {
-                cards.AddRange(await TrainingService.LoadUpcomingAsync(team.TeamId, userId, _pastVisibility));
-            }
+            // Une Équipe par chargement, en parallèle.
+            var cardsByTeam = await Task.WhenAll(
+                teamsToLoad.Select(team => TrainingService.LoadUpcomingAsync(team.TeamId, userId, _pastVisibility)));
+            var cards = cardsByTeam.SelectMany(c => c).ToList();
 
             _occurrences = cards.OrderBy(c => c.StartsAt).ToList();
         }

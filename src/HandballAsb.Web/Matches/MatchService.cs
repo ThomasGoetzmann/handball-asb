@@ -1,5 +1,6 @@
 using System.Globalization;
 using HandballAsb.Web.Auth;
+using HandballAsb.Web.Caching;
 using HandballAsb.Web.Models;
 using HandballAsb.Web.Trainings;
 using Microsoft.Extensions.Logging;
@@ -18,6 +19,7 @@ public sealed class MatchService
 {
     private readonly Supabase.Client _client;
     private readonly PermissionChecker _permissionChecker;
+    private readonly ReferenceDataService _referenceData;
     private readonly ILogger<MatchService> _logger;
 
     // MatchService est Scoped, donc une seule instance pour toute la session (pas de scope par
@@ -31,10 +33,12 @@ public sealed class MatchService
     // Équipes entre elles à chaque rendu de la vue combinée par Compétition.
     private readonly Dictionary<Guid, (Guid UserId, MatchDisplayHorizon Horizon, PastRdvVisibilityPreference PastVisibility, DateTime CachedAt, IReadOnlyList<MatchCardViewModel> Cards)> _upcomingCache = new();
 
-    public MatchService(Supabase.Client client, PermissionChecker permissionChecker, ILogger<MatchService> logger)
+    public MatchService(
+        Supabase.Client client, PermissionChecker permissionChecker, ReferenceDataService referenceData, ILogger<MatchService> logger)
     {
         _client = client;
         _permissionChecker = permissionChecker;
+        _referenceData = referenceData;
         _logger = logger;
     }
 
@@ -68,27 +72,25 @@ public sealed class MatchService
 
         // Ces cinq requêtes sont indépendantes une fois `matches` connu : parties en parallèle
         // plutôt qu'awaited en série (elles l'étaient avant, cf. historique).
-        var competitionsTask = _client.From<CompetitionRow>().Where(c => c.TeamId == teamId).Get();
+        var competitionsTask = _referenceData.LoadCompetitionsAsync(teamId);
         var membershipsTask = _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get();
-        // Table entière plutôt qu'un filtre IN (...) : club ~30 personnes, plus simple à lire,
-        // et déjà lisible par tout authentifié (policy user_select_authenticated).
-        var usersTask = _client.From<UserRow>().Get();
-        var playerRoleTask = _client.From<RoleRow>().Where(r => r.Name == "player").Single();
+        var usersTask = _referenceData.LoadUsersAsync();
+        var playerRoleTask = _referenceData.LoadRoleAsync("player");
         // Une seule requête batchée par IDs de Match plutôt qu'une par Match (ex-N+1).
         var responsesTask = LoadResponsesAsync(matchIds);
         await Task.WhenAll(competitionsTask, membershipsTask, usersTask, playerRoleTask, responsesTask);
 
-        var competitionLabelById = competitionsTask.Result.Models.ToDictionary(c => c.Id, c => c.Label);
+        var competitionLabelById = competitionsTask.Result.ToDictionary(c => c.Id, c => c.Label);
 
         // Roster présent/absent/sans réponse : Joueurs uniquement, même règle que l'Entraînement
         // (Entraîneur/Admin exclus, ils ne s'auto-déclarent jamais — voir NotAPlayerException).
         var activePlayerUserIds = membershipsTask.Result.Models
-            .Where(m => m.RoleId == playerRoleTask.Result!.Id && m.EndDate is null)
+            .Where(m => m.RoleId == playerRoleTask.Result.Id && m.EndDate is null)
             .Select(m => m.UserId)
             .Distinct()
             .ToList();
 
-        var displayNameByUserId = usersTask.Result.Models.ToDictionary(u => u.Id, u => u.DisplayName);
+        var displayNameByUserId = usersTask.Result.ToDictionary(u => u.Id, u => u.DisplayName);
         var responsesByMatch = GroupResponsesByMatch(responsesTask.Result);
 
         // Sélections des Réponses ci-dessus (#119) — connu seulement une fois les Réponses chargées,
@@ -258,8 +260,8 @@ public sealed class MatchService
     /// Compétitions de l'Équipe (spec §3.1), pour le sélecteur du formulaire de création manuelle
     /// de Match (issue #27).
     /// </summary>
-    public async Task<IReadOnlyList<CompetitionRow>> LoadCompetitionsAsync(Guid teamId) =>
-        (await _client.From<CompetitionRow>().Where(c => c.TeamId == teamId).Get()).Models;
+    public Task<IReadOnlyList<CompetitionRow>> LoadCompetitionsAsync(Guid teamId) =>
+        _referenceData.LoadCompetitionsAsync(teamId);
 
     /// <summary>
     /// Compétitions du filtre de l'écran Match (issue #160, chips Variante B actée sur #147), à
@@ -269,12 +271,10 @@ public sealed class MatchService
     public async Task<IReadOnlyList<MatchCompetitionOption>> LoadCompetitionOptionsAsync(
         IReadOnlyList<TrainingTeamOption> teamOptions)
     {
-        var options = new List<MatchCompetitionOption>();
-        foreach (var team in teamOptions)
-        {
-            var competitions = await LoadCompetitionsAsync(team.TeamId);
-            options.AddRange(competitions.Select(c => new MatchCompetitionOption(c.Id, team.TeamId, c.Label)));
-        }
+        // En parallèle : une requête (en cache) par Équipe, indépendantes entre elles.
+        var competitionsByTeam = await Task.WhenAll(teamOptions.Select(async team =>
+            (await LoadCompetitionsAsync(team.TeamId)).Select(c => new MatchCompetitionOption(c.Id, team.TeamId, c.Label))));
+        var options = competitionsByTeam.SelectMany(o => o).ToList();
 
         return options.OrderBy(c => c.Label, StringComparer.Ordinal).ToList();
     }
@@ -362,16 +362,16 @@ public sealed class MatchService
     public async Task<IReadOnlyList<PresentPlayer>> LoadPresentPlayersAsync(Guid matchId, Guid teamId)
     {
         var membershipsTask = _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get();
-        var usersTask = _client.From<UserRow>().Get();
-        var playerRoleTask = _client.From<RoleRow>().Where(r => r.Name == "player").Single();
+        var usersTask = _referenceData.LoadUsersAsync();
+        var playerRoleTask = _referenceData.LoadRoleAsync("player");
         var responsesTask = _client.From<ResponseRow>().Where(r => r.MatchId == matchId).Get();
         await Task.WhenAll(membershipsTask, usersTask, playerRoleTask, responsesTask);
 
         var activePlayerUserIds = membershipsTask.Result.Models
-            .Where(m => m.RoleId == playerRoleTask.Result!.Id && m.EndDate is null)
+            .Where(m => m.RoleId == playerRoleTask.Result.Id && m.EndDate is null)
             .Select(m => m.UserId)
             .ToHashSet();
-        var displayNameByUserId = usersTask.Result.Models.ToDictionary(u => u.Id, u => u.DisplayName);
+        var displayNameByUserId = usersTask.Result.ToDictionary(u => u.Id, u => u.DisplayName);
         var presentResponses = responsesTask.Result.Models
             .Where(r => r.Value == "present" && activePlayerUserIds.Contains(r.UserId!.Value))
             .ToList();
@@ -421,11 +421,11 @@ public sealed class MatchService
             .Where(m => m.Id != currentMatch.Id)
             .ToList();
 
-        var competitionsTask = _client.From<CompetitionRow>().Where(c => c.TeamId == currentMatch.TeamId).Get();
+        var competitionsTask = _referenceData.LoadCompetitionsAsync(currentMatch.TeamId);
         var responsesTask = LoadResponsesAsync(otherMatches.Select(m => m.Id).ToList());
         await Task.WhenAll(competitionsTask, responsesTask);
 
-        var competitionLabelById = competitionsTask.Result.Models.ToDictionary(c => c.Id, c => c.Label);
+        var competitionLabelById = competitionsTask.Result.ToDictionary(c => c.Id, c => c.Label);
         var presentResponses = responsesTask.Result.Where(r => r.Value == "present").ToList();
 
         var selections = presentResponses.Count == 0

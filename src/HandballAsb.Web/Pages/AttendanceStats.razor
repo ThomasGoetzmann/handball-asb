@@ -5,8 +5,9 @@
 @using HandballAsb.Web.Auth
 @using HandballAsb.Web.Members
 @using HandballAsb.Web.Models
+@using HandballAsb.Web.Trainings
 @inject MembersService MembersService
-@inject PermissionChecker PermissionChecker
+@inject TrainingService TrainingService
 @inject StatsStartMonthPreferenceStore StatsStartMonthPreferenceStore
 
 @if (Authenticated is null)
@@ -138,19 +139,10 @@ else
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
-        var allTeams = await MembersService.LoadTeamsAsync();
-
         // Une section par Équipe, réservée à qui détient voir_statistiques sur cette Équipe
         // (résolution #95/#145) : jamais à un Joueur simple, même pour lui-même.
-        var teams = new List<TeamRow>();
-        foreach (var team in allTeams)
-        {
-            if (await PermissionChecker.HasPermissionAsync(authenticated.UserId, "voir_statistiques", team.Id))
-            {
-                teams.Add(team);
-            }
-        }
-        _teams = teams;
+        var options = await TrainingService.LoadTeamOptionsAsync(authenticated.UserId);
+        _teams = options.Where(o => o.CanSeeStats).Select(o => new TeamRow { Id = o.TeamId, Name = o.TeamName }).ToList();
 
         var now = DateTime.UtcNow;
         _availableMonths = Season.AvailableStatsStartMonths(now);
@@ -170,11 +162,10 @@ else
 
     private async Task ReloadStatsAsync()
     {
-        _statsByTeamId = new Dictionary<Guid, IReadOnlyList<AttendanceStatsRow>>();
-        foreach (var team in _teams)
-        {
-            _statsByTeamId[team.Id] = await MembersService.LoadAttendanceStatsAsync(team.Id, team.Name, _startMonth);
-        }
+        // Une RPC par Équipe, en parallèle.
+        var statsByTeam = await Task.WhenAll(_teams.Select(async team =>
+            (team.Id, Rows: await MembersService.LoadAttendanceStatsAsync(team.Id, _startMonth))));
+        _statsByTeamId = statsByTeam.ToDictionary(t => t.Id, t => t.Rows);
     }
 
     private List<AttendanceStatsRow> RowsFor(Guid teamId)
