@@ -415,23 +415,24 @@ public sealed class MembersService
     /// Charge et assemble la section Taux de présence de l'écran Membres pour une Équipe (issue
     /// #121, résolution #95) — voir <see cref="BuildAttendanceStatsRows"/>.
     /// </summary>
-    public async Task<IReadOnlyList<AttendanceStatsRow>> LoadAttendanceStatsAsync(Guid teamId, DateTime? startMonth = null)
+    public async Task<IReadOnlyList<AttendanceStatsRow>> LoadAttendanceStatsAsync(Guid teamId, string teamName, DateTime? startMonth = null)
     {
         var trainings = (await _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get()).Models;
         var matches = (await _client.From<MatchRow>().Where(m => m.TeamId == teamId).Get()).Models;
+        var competitions = (await _client.From<CompetitionRow>().Where(c => c.TeamId == teamId).Get()).Models;
         var responses = (await _client.From<ResponseRow>().Get()).Models;
         var selections = (await _client.From<MatchSelectionRow>().Get()).Models;
         var memberships = (await _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get()).Models;
         var users = await LoadAllUsersAsync();
         var roles = await LoadRolesAsync();
 
-        return BuildAttendanceStatsRows(users, memberships, roles, teamId, trainings, matches, responses, selections, DateTime.UtcNow, startMonth);
+        return BuildAttendanceStatsRows(users, memberships, roles, teamId, trainings, matches, responses, selections, DateTime.UtcNow, startMonth, competitions, teamName);
     }
 
     /// <summary>
     /// Construit la section Taux de présence de l'écran Statistiques (issue #121, résolution #95) :
     /// une ligne par Utilisateur ayant une Adhésion Joueur active sur l'Équipe, avec son Taux de
-    /// présence Entraînement, son décompte de Sélections Match, et sa Fiabilité (a-t-il répondu du
+    /// présence Entraînement, ses Sélections Match ventilées par Compétition, et sa Fiabilité (a-t-il répondu du
     /// tout aux Rdv passés, retour utilisateur post-livraison), sur la Saison en cours
     /// (<see cref="Season"/>). Pure — testée directement en unitaire.
     /// </summary>
@@ -445,7 +446,9 @@ public sealed class MembersService
         IReadOnlyList<ResponseRow> responses,
         IReadOnlyList<MatchSelectionRow> selections,
         DateTime now,
-        DateTime? startMonth = null)
+        DateTime? startMonth = null,
+        IReadOnlyList<CompetitionRow>? competitions = null,
+        string? teamName = null)
     {
         var displayNameByUserId = users.ToDictionary(u => u.Id, u => u.DisplayName);
         var playerRoleId = roles.Single(r => r.Name == "player").Id;
@@ -473,17 +476,33 @@ public sealed class MembersService
             .GroupBy(r => r.UserId!.Value)
             .ToDictionary(g => g.Key, g => g.Count());
 
-        var seasonMatchIds = matches
-            .Where(m => m.TeamId == teamId && m.StartsAt is { } startsAt && startsAt >= seasonStartDate)
-            .Select(m => m.Id)
-            .ToHashSet();
+        // Sélections par Compétition : toujours sur la Saison entière (jamais filtrées par le Mois de
+        // départ). Un Match sans date (Journée à confirmer) compte parmi les Matchs connus ; un Match
+        // annulé n'est ni connu ni sélectionnable (CONTEXT.md § Taux de présence).
+        var currentSeasonStart = Season.StartDateFor(now);
+        var seasonMatches = matches
+            .Where(m => m.TeamId == teamId && !m.Cancelled && (m.StartsAt is not { } startsAt || startsAt >= currentSeasonStart))
+            .ToList();
+        var knownMatchCountByCompetitionId = seasonMatches
+            .GroupBy(m => m.CompetitionId)
+            .ToDictionary(g => g.Key, g => g.Count());
+        var seasonMatchById = seasonMatches.ToDictionary(m => m.Id);
         var responseById = responses.ToDictionary(r => r.Id);
 
-        var selectionCountByUserId = selections
+        var selectionCountByUserAndCompetition = selections
             .Where(s => responseById.TryGetValue(s.ResponseId, out var response)
-                && response.UserId is not null && response.MatchId is { } matchId && seasonMatchIds.Contains(matchId))
-            .GroupBy(s => responseById[s.ResponseId].UserId!.Value)
+                && response.UserId is not null && response.MatchId is { } matchId && seasonMatchById.ContainsKey(matchId))
+            .GroupBy(s => (UserId: responseById[s.ResponseId].UserId!.Value,
+                CompetitionId: seasonMatchById[responseById[s.ResponseId].MatchId!.Value].CompetitionId))
             .ToDictionary(g => g.Key, g => g.Count());
+
+        var competitionColumns = (competitions ?? [])
+            .Where(c => knownMatchCountByCompetitionId.ContainsKey(c.Id))
+            // Championnats de l'Équipe (libellé commençant par son nom, ex. SM1/SM2 pour SM) avant
+            // les autres Compétitions (Coupes…), même convention que le libellé du Calendrier.
+            .OrderBy(c => teamName is not null && c.Label.StartsWith(teamName, StringComparison.Ordinal) ? 0 : 1)
+            .ThenBy(c => c.Label, StringComparer.Ordinal)
+            .ToList();
 
         // Fiabilité (retour utilisateur post-livraison) : a-t-il répondu du tout — Présent ou
         // Absent, peu importe lequel — sur les Rdv (Entraînement + Match) passés de la Saison,
@@ -508,7 +527,13 @@ public sealed class MembersService
                 displayNameByUserId.GetValueOrDefault(userId, "?"),
                 presentTrainingCountByUserId.GetValueOrDefault(userId),
                 totalTrainingCount,
-                selectionCountByUserId.GetValueOrDefault(userId),
+                competitionColumns
+                    .Select(c => new CompetitionSelectionStat(
+                        c.Id,
+                        c.Label,
+                        selectionCountByUserAndCompetition.GetValueOrDefault((userId, c.Id)),
+                        knownMatchCountByCompetitionId[c.Id]))
+                    .ToList(),
                 respondedRdvCountByUserId.GetValueOrDefault(userId),
                 totalRdvCount))
             .OrderBy(r => r.DisplayName, StringComparer.Ordinal)

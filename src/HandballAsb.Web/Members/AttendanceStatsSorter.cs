@@ -5,7 +5,7 @@ public enum AttendanceStatsSortColumn
 {
     DisplayName,
     AttendanceRate,
-    SelectionCount,
+    CompetitionSelections,
     ReliabilityRate,
 }
 
@@ -16,16 +16,17 @@ public enum AttendanceStatsSortColumn
 public static class AttendanceStatsSorter
 {
     public static List<AttendanceStatsRow> Sort(
-        IReadOnlyList<AttendanceStatsRow> rows, AttendanceStatsSortColumn column, bool descending)
+        IReadOnlyList<AttendanceStatsRow> rows, AttendanceStatsSortColumn column, bool descending,
+        Guid? competitionId = null)
     {
         return column switch
         {
             AttendanceStatsSortColumn.AttendanceRate => descending
                 ? rows.OrderByDescending(AttendanceRate).ThenBy(r => r.DisplayName, StringComparer.Ordinal).ToList()
                 : rows.OrderBy(AttendanceRate).ThenBy(r => r.DisplayName, StringComparer.Ordinal).ToList(),
-            AttendanceStatsSortColumn.SelectionCount => descending
-                ? rows.OrderByDescending(r => r.SelectionCount).ThenBy(r => r.DisplayName, StringComparer.Ordinal).ToList()
-                : rows.OrderBy(r => r.SelectionCount).ThenBy(r => r.DisplayName, StringComparer.Ordinal).ToList(),
+            AttendanceStatsSortColumn.CompetitionSelections => descending
+                ? rows.OrderByDescending(r => SelectionCount(r, competitionId)).ThenBy(r => r.DisplayName, StringComparer.Ordinal).ToList()
+                : rows.OrderBy(r => SelectionCount(r, competitionId)).ThenBy(r => r.DisplayName, StringComparer.Ordinal).ToList(),
             AttendanceStatsSortColumn.ReliabilityRate => descending
                 ? rows.OrderByDescending(ReliabilityRate).ThenBy(r => r.DisplayName, StringComparer.Ordinal).ToList()
                 : rows.OrderBy(ReliabilityRate).ThenBy(r => r.DisplayName, StringComparer.Ordinal).ToList(),
@@ -34,6 +35,10 @@ public static class AttendanceStatsSorter
                 : rows.OrderBy(r => r.DisplayName, StringComparer.Ordinal).ToList(),
         };
     }
+
+    // Sélections du Joueur dans la Compétition de la colonne triée (0 si la ligne ne la porte pas).
+    private static int SelectionCount(AttendanceStatsRow row, Guid? competitionId) =>
+        row.SelectionsByCompetition.FirstOrDefault(c => c.CompetitionId == competitionId)?.SelectionCount ?? 0;
 
     // Total = 0 (pas encore d'Entraînement passé cette Saison) traité comme 0 % : pas de Réponse
     // à distinguer d'un 0/0, évite un état "sans valeur" séparé rien que pour le tri.
