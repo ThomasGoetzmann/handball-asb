@@ -8,9 +8,16 @@ namespace HandballAsb.Web.Tests.Members;
 /// </summary>
 public class AttendanceStatsSorterTests
 {
+    private static readonly Guid Sm1Id = Guid.NewGuid();
+    private static readonly Guid Sm2Id = Guid.NewGuid();
+
+    // `selections` = Sélections en SM1 ; SM2 optionnel pour distinguer les colonnes entre elles.
     private static AttendanceStatsRow Row(
-        string displayName, int present, int total, int selections, int responded = 0, int totalRdv = 0) =>
-        new(Guid.NewGuid(), displayName, present, total, selections, responded, totalRdv);
+        string displayName, int present, int total, int selections, int responded = 0, int totalRdv = 0,
+        int sm2Selections = 0) =>
+        new(Guid.NewGuid(), displayName, present, total,
+            [new CompetitionSelectionStat(Sm1Id, "SM1", selections, 10), new CompetitionSelectionStat(Sm2Id, "SM2", sm2Selections, 10)],
+            responded, totalRdv);
 
     [Fact]
     public void ParDefaut_TriParNomAffiche()
@@ -72,7 +79,20 @@ public class AttendanceStatsSorterTests
         var rows = new[] { Row("Alex", 0, 0, 2), Row("Zoé", 0, 0, 5) };
 
         // Act
-        var sorted = AttendanceStatsSorter.Sort(rows, AttendanceStatsSortColumn.SelectionCount, descending: true);
+        var sorted = AttendanceStatsSorter.Sort(rows, AttendanceStatsSortColumn.CompetitionSelections, descending: true, Sm1Id);
+
+        // Assert
+        Assert.Equal(["Zoé", "Alex"], sorted.Select(r => r.DisplayName));
+    }
+
+    [Fact]
+    public void Selections_TrieSurLaCompetitionDemandeeSeulement()
+    {
+        // Arrange : Alex mène en SM1, Zoé mène en SM2 — le tri SM2 ne doit pas regarder SM1.
+        var rows = new[] { Row("Alex", 0, 0, selections: 5, sm2Selections: 1), Row("Zoé", 0, 0, selections: 1, sm2Selections: 4) };
+
+        // Act
+        var sorted = AttendanceStatsSorter.Sort(rows, AttendanceStatsSortColumn.CompetitionSelections, descending: true, Sm2Id);
 
         // Assert
         Assert.Equal(["Zoé", "Alex"], sorted.Select(r => r.DisplayName));

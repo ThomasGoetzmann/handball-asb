@@ -45,13 +45,20 @@ public class MembersServiceBuildAttendanceStatsRowsTests
         Value = value,
     };
 
-    private static MatchRow Match(Guid teamId, DateTime? startsAt, bool cancelled = false) => new()
+    private static MatchRow Match(Guid teamId, DateTime? startsAt, bool cancelled = false, Guid? competitionId = null) => new()
     {
         Id = Guid.NewGuid(),
         TeamId = teamId,
-        CompetitionId = Guid.NewGuid(),
+        CompetitionId = competitionId ?? Guid.NewGuid(),
         StartsAt = startsAt,
         Cancelled = cancelled,
+    };
+
+    private static CompetitionRow Competition(Guid teamId, string label) => new()
+    {
+        Id = Guid.NewGuid(),
+        TeamId = teamId,
+        Label = label,
     };
 
     private static ResponseRow MatchResponse(Guid matchId, Guid userId, string value) => new()
@@ -214,43 +221,135 @@ public class MembersServiceBuildAttendanceStatsRowsTests
     }
 
     [Fact]
-    public void SelectionsSurLesMatchsDeLaSaison_SontComptees()
+    public void Selections_SontVentileesParCompetition_AvecLeNombreDeMatchsConnus()
     {
-        // Arrange : deux Sélections sur deux Matchs de la Saison en cours.
+        // Arrange : SM1 a 2 Matchs dont 1 sélectionné, SM2 a 1 Match sélectionné.
         var teamId = Guid.NewGuid();
         var joueur = User("Jojo");
-        var match1 = Match(teamId, new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc));
-        var match2 = Match(teamId, new DateTime(2026, 8, 8, 0, 0, 0, DateTimeKind.Utc));
-        var response1 = MatchResponse(match1.Id, joueur.Id, "present");
-        var response2 = MatchResponse(match2.Id, joueur.Id, "present");
+        var sm1 = Competition(teamId, "SM1");
+        var sm2 = Competition(teamId, "SM2");
+        var sm1Match1 = Match(teamId, new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc), competitionId: sm1.Id);
+        var sm1Match2 = Match(teamId, new DateTime(2026, 8, 8, 0, 0, 0, DateTimeKind.Utc), competitionId: sm1.Id);
+        var sm2Match = Match(teamId, new DateTime(2026, 8, 9, 0, 0, 0, DateTimeKind.Utc), competitionId: sm2.Id);
+        var response1 = MatchResponse(sm1Match1.Id, joueur.Id, "present");
+        var response2 = MatchResponse(sm2Match.Id, joueur.Id, "present");
 
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
-            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [], [match1, match2],
-            [response1, response2], [Selection(response1.Id), Selection(response2.Id)], Now);
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [], [sm1Match1, sm1Match2, sm2Match],
+            [response1, response2], [Selection(response1.Id), Selection(response2.Id)], Now,
+            competitions: [sm2, sm1]);
 
-        // Assert
+        // Assert : colonnes dans l'ordre alphabétique du libellé, quel que soit l'ordre d'entrée.
         var row = Assert.Single(rows);
-        Assert.Equal(2, row.SelectionCount);
+        Assert.Equal(
+            [("SM1", 1, 2), ("SM2", 1, 1)],
+            row.SelectionsByCompetition.Select(c => (c.Label, c.SelectionCount, c.KnownMatchCount)));
     }
 
     [Fact]
-    public void SelectionSurUnMatchDUneSaisonPrecedente_EstExclue()
+    public void Colonnes_ChampionnatsDeLEquipeDAbord_PuisLesAutresCompetitions()
+    {
+        // Arrange : la Coupe « CdM Enc. » passerait avant SM1/SM2 en ordre alphabétique pur.
+        var teamId = Guid.NewGuid();
+        var joueur = User("Jojo");
+        var coupe = Competition(teamId, "CdM Enc.");
+        var sm1 = Competition(teamId, "SM1");
+        var sm2 = Competition(teamId, "SM2");
+        var matches = new[] { coupe, sm1, sm2 }
+            .Select(c => Match(teamId, new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc), competitionId: c.Id))
+            .ToList();
+
+        // Act
+        var rows = MembersService.BuildAttendanceStatsRows(
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [], matches,
+            [], [], Now, competitions: [coupe, sm2, sm1], teamName: "SM");
+
+        // Assert
+        var row = Assert.Single(rows);
+        Assert.Equal(["SM1", "SM2", "CdM Enc."], row.SelectionsByCompetition.Select(c => c.Label));
+    }
+
+    [Fact]
+    public void MatchSansDate_CompteDansLesMatchsConnusDeLaCompetition()
+    {
+        // Arrange : un Match daté, un Match à confirmer (starts_at null).
+        var teamId = Guid.NewGuid();
+        var joueur = User("Jojo");
+        var sm1 = Competition(teamId, "SM1");
+        var matchDate = Match(teamId, new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc), competitionId: sm1.Id);
+        var aConfirmer = Match(teamId, null, competitionId: sm1.Id);
+
+        // Act
+        var rows = MembersService.BuildAttendanceStatsRows(
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [], [matchDate, aConfirmer],
+            [], [], Now, competitions: [sm1]);
+
+        // Assert
+        var row = Assert.Single(rows);
+        Assert.Equal(2, Assert.Single(row.SelectionsByCompetition).KnownMatchCount);
+    }
+
+    [Fact]
+    public void MatchAnnule_EstExcluDesMatchsConnusEtDesSelections()
+    {
+        // Arrange : un Match annulé sur lequel le Joueur était sélectionné, un Match normal.
+        var teamId = Guid.NewGuid();
+        var joueur = User("Jojo");
+        var sm1 = Competition(teamId, "SM1");
+        var annule = Match(teamId, new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc), cancelled: true, competitionId: sm1.Id);
+        var normal = Match(teamId, new DateTime(2026, 8, 8, 0, 0, 0, DateTimeKind.Utc), competitionId: sm1.Id);
+        var response = MatchResponse(annule.Id, joueur.Id, "present");
+
+        // Act
+        var rows = MembersService.BuildAttendanceStatsRows(
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [], [annule, normal],
+            [response], [Selection(response.Id)], Now, competitions: [sm1]);
+
+        // Assert
+        var row = Assert.Single(rows);
+        var stat = Assert.Single(row.SelectionsByCompetition);
+        Assert.Equal((0, 1), (stat.SelectionCount, stat.KnownMatchCount));
+    }
+
+    [Fact]
+    public void CompetitionSansMatchConnu_NAPasDeColonne()
+    {
+        // Arrange : SM2 n'a aucun Match en base (ex. Coupe pas encore tirée au sort).
+        var teamId = Guid.NewGuid();
+        var joueur = User("Jojo");
+        var sm1 = Competition(teamId, "SM1");
+        var sm2 = Competition(teamId, "SM2");
+        var match = Match(teamId, new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc), competitionId: sm1.Id);
+
+        // Act
+        var rows = MembersService.BuildAttendanceStatsRows(
+            [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [], [match],
+            [], [], Now, competitions: [sm1, sm2]);
+
+        // Assert
+        var row = Assert.Single(rows);
+        Assert.Equal(["SM1"], row.SelectionsByCompetition.Select(c => c.Label));
+    }
+
+    [Fact]
+    public void MatchDUneSaisonPrecedente_EstExcluDesMatchsConnusEtDesSelections()
     {
         // Arrange : Match du 1er août 2025 → Saison 2025-2026, révolue par rapport à Now (2026-2027).
         var teamId = Guid.NewGuid();
         var joueur = User("Jojo");
-        var matchSaisonPrecedente = Match(teamId, new DateTime(2025, 8, 1, 0, 0, 0, DateTimeKind.Utc));
+        var sm1 = Competition(teamId, "SM1");
+        var matchSaisonPrecedente = Match(teamId, new DateTime(2025, 8, 1, 0, 0, 0, DateTimeKind.Utc), competitionId: sm1.Id);
         var response = MatchResponse(matchSaisonPrecedente.Id, joueur.Id, "present");
 
         // Act
         var rows = MembersService.BuildAttendanceStatsRows(
             [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId, [], [matchSaisonPrecedente],
-            [response], [Selection(response.Id)], Now);
+            [response], [Selection(response.Id)], Now, competitions: [sm1]);
 
-        // Assert
+        // Assert : plus aucun Match connu cette Saison → pas de colonne.
         var row = Assert.Single(rows);
-        Assert.Equal(0, row.SelectionCount);
+        Assert.Empty(row.SelectionsByCompetition);
     }
 
     [Fact]
@@ -406,13 +505,15 @@ public class MembersServiceBuildAttendanceStatsRowsTests
     }
 
     [Fact]
-    public void MatchAvantLeMoisDeDepart_NEstPasCompteDansLesSelections()
+    public void MoisDeDepart_NeFiltrePasLesSelectionsParCompetition()
     {
-        // Arrange : deux Matchs sélectionnés, l'un avant septembre, l'autre après.
+        // Arrange : deux Matchs sélectionnés, l'un avant septembre, l'autre après — le filtre
+        // Mois de départ ne concerne que Présence et Fiabilité, jamais les Sélections.
         var teamId = Guid.NewGuid();
         var joueur = User("Jojo");
-        var matchAvant = Match(teamId, new DateTime(2026, 8, 25, 15, 0, 0, DateTimeKind.Utc));
-        var matchApres = Match(teamId, new DateTime(2026, 9, 4, 15, 0, 0, DateTimeKind.Utc));
+        var sm1 = Competition(teamId, "SM1");
+        var matchAvant = Match(teamId, new DateTime(2026, 8, 25, 15, 0, 0, DateTimeKind.Utc), competitionId: sm1.Id);
+        var matchApres = Match(teamId, new DateTime(2026, 9, 4, 15, 0, 0, DateTimeKind.Utc), competitionId: sm1.Id);
         var reponseAvant = MatchResponse(matchAvant.Id, joueur.Id, "present");
         var reponseApres = MatchResponse(matchApres.Id, joueur.Id, "present");
 
@@ -421,11 +522,12 @@ public class MembersServiceBuildAttendanceStatsRowsTests
             [joueur], [Membership(joueur.Id, teamId, PlayerRoleId)], Roles, teamId,
             [], [matchAvant, matchApres], [reponseAvant, reponseApres],
             [Selection(reponseAvant.Id), Selection(reponseApres.Id)], Now,
-            startMonth: new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc));
+            startMonth: new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), competitions: [sm1]);
 
         // Assert
         var row = Assert.Single(rows);
-        Assert.Equal(1, row.SelectionCount);
+        var stat = Assert.Single(row.SelectionsByCompetition);
+        Assert.Equal((2, 2), (stat.SelectionCount, stat.KnownMatchCount));
     }
 
     [Fact]

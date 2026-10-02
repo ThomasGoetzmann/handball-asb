@@ -10,9 +10,17 @@ public sealed record AttendanceStatsRow(
     string DisplayName,
     int PresentTrainingCount,
     int TotalTrainingCount,
-    int SelectionCount,
+    IReadOnlyList<CompetitionSelectionStat> SelectionsByCompetition,
     // Fiabilité (retour utilisateur post-livraison, hors résolution #95) : a-t-il répondu du tout
     // (Présent OU Absent), sur les Entraînements ET Matchs passés de la Saison — indépendant de la
     // valeur de la Réponse, contrairement à PresentTrainingCount.
     int RespondedRdvCount,
     int TotalRdvCount);
+
+/// <summary>
+/// Cellule « Sélections / Matchs connus » d'une Compétition pour un Joueur (écran Statistiques) :
+/// toujours sur la Saison entière, jamais filtrée par le Mois de départ. Une même liste (mêmes
+/// Compétitions, même ordre) pour tous les Joueurs d'une Équipe — seules les Compétitions ayant
+/// au moins un Match connu y figurent.
+/// </summary>
+public sealed record CompetitionSelectionStat(Guid CompetitionId, string Label, int SelectionCount, int KnownMatchCount);

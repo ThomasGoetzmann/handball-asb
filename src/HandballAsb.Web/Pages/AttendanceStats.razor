@@ -52,33 +52,48 @@ else
             <table class="members-table attendance-stats-table">
                 <thead>
                     <tr>
-                        <th>
+                        <th rowspan="@(HeaderRowSpan(team.Id))">
                             <button type="button" class="sort-button" title="Nom affiché"
                                     @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.DisplayName)">
                                 Joueur@(SortIndicator(team.Id, AttendanceStatsSortColumn.DisplayName))
                             </button>
                         </th>
-                        <th>
+                        <th rowspan="@(HeaderRowSpan(team.Id))">
                             <button type="button" class="sort-button"
                                     title="@($"Taux de présence aux Entraînements passés {PeriodLabel} (Présent / total, Entraînements annulés exclus)")"
                                     @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.AttendanceRate)">
                                 Présence@(SortIndicator(team.Id, AttendanceStatsSortColumn.AttendanceRate))
                             </button>
                         </th>
-                        <th>
+                        <th rowspan="@(HeaderRowSpan(team.Id))">
                             <button type="button" class="sort-button"
                                     title="@($"A répondu (Présent ou Absent) aux Entraînements et Matchs passés {PeriodLabel}, Rdv annulés exclus")"
                                     @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.ReliabilityRate)">
                                 Fiabilité@(SortIndicator(team.Id, AttendanceStatsSortColumn.ReliabilityRate))
                             </button>
                         </th>
-                        <th>
-                            <button type="button" class="sort-button" title="@($"Nombre de Sélections sur les Matchs {PeriodLabel}")"
-                                    @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.SelectionCount)">
-                                Sélections@(SortIndicator(team.Id, AttendanceStatsSortColumn.SelectionCount))
-                            </button>
-                        </th>
+                        @if (CompetitionsFor(team.Id).Count > 0)
+                        {
+                            <th colspan="@CompetitionsFor(team.Id).Count" title="Sélections / Matchs connus de la Compétition, sur la Saison entière (non filtré par le Mois de départ)">
+                                Sélections
+                            </th>
+                        }
                     </tr>
+                    @if (CompetitionsFor(team.Id).Count > 0)
+                    {
+                        <tr>
+                            @foreach (var competition in CompetitionsFor(team.Id))
+                            {
+                                <th>
+                                    <button type="button" class="sort-button"
+                                            title="@($"Sélections en {competition.Label} / Matchs connus de la Compétition, sur la Saison")"
+                                            @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.CompetitionSelections, competition.CompetitionId)">
+                                        @competition.Label@(SortIndicator(team.Id, AttendanceStatsSortColumn.CompetitionSelections, competition.CompetitionId))
+                                    </button>
+                                </th>
+                            }
+                        </tr>
+                    }
                 </thead>
                 <tbody>
                     @foreach (var stats in RowsFor(team.Id))
@@ -91,9 +106,12 @@ else
                             <td title="@($"A répondu à {stats.RespondedRdvCount} Rdv (Entraînement + Match) sur {stats.TotalRdvCount} passé(s) {PeriodLabel}")">
                                 @RateLabel(stats.RespondedRdvCount, stats.TotalRdvCount)
                             </td>
-                            <td title="@($"{stats.SelectionCount} Sélection(s) sur les Matchs {PeriodLabel}")">
-                                @stats.SelectionCount
-                            </td>
+                            @foreach (var selection in stats.SelectionsByCompetition)
+                            {
+                                <td title="@($"{selection.SelectionCount} Sélection(s) sur {selection.KnownMatchCount} Match(s) connu(s) en {selection.Label} cette Saison")">
+                                    @selection.SelectionCount/@selection.KnownMatchCount
+                                </td>
+                            }
                         </tr>
                     }
                 </tbody>
@@ -105,7 +123,7 @@ else
 @code {
     private IReadOnlyList<TeamRow> _teams = [];
     private Dictionary<Guid, IReadOnlyList<AttendanceStatsRow>> _statsByTeamId = [];
-    private Dictionary<Guid, (AttendanceStatsSortColumn Column, bool Descending)> _sortByTeamId = [];
+    private Dictionary<Guid, (AttendanceStatsSortColumn Column, bool Descending, Guid? CompetitionId)> _sortByTeamId = [];
 
     private IReadOnlyList<DateTime> _availableMonths = [];
     private DateTime? _startMonth;
@@ -155,29 +173,38 @@ else
         _statsByTeamId = new Dictionary<Guid, IReadOnlyList<AttendanceStatsRow>>();
         foreach (var team in _teams)
         {
-            _statsByTeamId[team.Id] = await MembersService.LoadAttendanceStatsAsync(team.Id, _startMonth);
+            _statsByTeamId[team.Id] = await MembersService.LoadAttendanceStatsAsync(team.Id, team.Name, _startMonth);
         }
     }
 
     private List<AttendanceStatsRow> RowsFor(Guid teamId)
     {
         var rows = _statsByTeamId.GetValueOrDefault(teamId, []);
-        var (column, descending) = _sortByTeamId.GetValueOrDefault(teamId, (AttendanceStatsSortColumn.DisplayName, false));
-        return AttendanceStatsSorter.Sort(rows, column, descending);
+        var (column, descending, competitionId) = SortFor(teamId);
+        return AttendanceStatsSorter.Sort(rows, column, descending, competitionId);
     }
 
-    private void ToggleSort(Guid teamId, AttendanceStatsSortColumn column)
+    // Les colonnes de Compétition sont identiques pour tous les Joueurs d'une Équipe : lues sur la 1re ligne.
+    private IReadOnlyList<CompetitionSelectionStat> CompetitionsFor(Guid teamId) =>
+        _statsByTeamId.GetValueOrDefault(teamId, []).FirstOrDefault()?.SelectionsByCompetition ?? [];
+
+    private int HeaderRowSpan(Guid teamId) => CompetitionsFor(teamId).Count > 0 ? 2 : 1;
+
+    private (AttendanceStatsSortColumn Column, bool Descending, Guid? CompetitionId) SortFor(Guid teamId) =>
+        _sortByTeamId.GetValueOrDefault(teamId, (AttendanceStatsSortColumn.DisplayName, false, null));
+
+    private void ToggleSort(Guid teamId, AttendanceStatsSortColumn column, Guid? competitionId = null)
     {
-        var (currentColumn, currentDescending) = _sortByTeamId.GetValueOrDefault(teamId, (AttendanceStatsSortColumn.DisplayName, false));
-        _sortByTeamId[teamId] = currentColumn == column
-            ? (column, !currentDescending)
-            : (column, false);
+        var (currentColumn, currentDescending, currentCompetitionId) = SortFor(teamId);
+        _sortByTeamId[teamId] = currentColumn == column && currentCompetitionId == competitionId
+            ? (column, !currentDescending, competitionId)
+            : (column, false, competitionId);
     }
 
-    private string SortIndicator(Guid teamId, AttendanceStatsSortColumn column)
+    private string SortIndicator(Guid teamId, AttendanceStatsSortColumn column, Guid? competitionId = null)
     {
-        var (currentColumn, descending) = _sortByTeamId.GetValueOrDefault(teamId, (AttendanceStatsSortColumn.DisplayName, false));
-        if (currentColumn != column)
+        var (currentColumn, descending, currentCompetitionId) = SortFor(teamId);
+        if (currentColumn != column || currentCompetitionId != competitionId)
         {
             return string.Empty;
         }
