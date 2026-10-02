@@ -151,11 +151,10 @@ else
         _error = null;
         try
         {
-            var cards = new List<MatchCardViewModel>();
-            foreach (var teamId in TeamIdsToLoad())
-            {
-                cards.AddRange(await MatchService.LoadUpcomingAsync(teamId, userId, _horizon, _pastVisibility));
-            }
+            // Une Équipe par chargement, en parallèle.
+            var cardsByTeam = await Task.WhenAll(
+                TeamIdsToLoad().Select(teamId => MatchService.LoadUpcomingAsync(teamId, userId, _horizon, _pastVisibility)));
+            var cards = cardsByTeam.SelectMany(c => c).ToList();
 
             if (_selectedCompetitionId is { } competitionId)
             {

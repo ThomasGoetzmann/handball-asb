@@ -1,3 +1,4 @@
+using HandballAsb.Web.Caching;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Configuration;
 
@@ -14,12 +15,14 @@ public sealed class SetUserBlockedClient
 
     private readonly HttpClient _httpClient = new();
     private readonly Supabase.Client _client;
+    private readonly ReferenceDataService _referenceData;
     private readonly string _supabaseUrl;
     private readonly string _anonKey;
 
-    public SetUserBlockedClient(Supabase.Client client, IConfiguration configuration)
+    public SetUserBlockedClient(Supabase.Client client, ReferenceDataService referenceData, IConfiguration configuration)
     {
         _client = client;
+        _referenceData = referenceData;
         _supabaseUrl = configuration["Supabase:Url"]
             ?? throw new InvalidOperationException("Configuration manquante : Supabase:Url (wwwroot/appsettings.json).");
         _anonKey = configuration["Supabase:AnonKey"]
@@ -44,6 +47,7 @@ public sealed class SetUserBlockedClient
             request.Headers.Add("Authorization", $"Bearer {accessToken}");
 
             var response = await _httpClient.SendAsync(request);
+            _referenceData.Invalidate();
             var body = await response.Content.ReadFromJsonAsync<SetUserBlockedResponse>();
 
             if (!response.IsSuccessStatusCode || body?.Ok != true)

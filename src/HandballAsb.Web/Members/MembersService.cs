@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using HandballAsb.Web.Caching;
 using HandballAsb.Web.Models;
 using HandballAsb.Web.Profile;
 using HandballAsb.Web.Users;
@@ -17,10 +18,12 @@ namespace HandballAsb.Web.Members;
 public sealed class MembersService
 {
     private readonly Supabase.Client _client;
+    private readonly ReferenceDataService _referenceData;
 
-    public MembersService(Supabase.Client client)
+    public MembersService(Supabase.Client client, ReferenceDataService referenceData)
     {
         _client = client;
+        _referenceData = referenceData;
     }
 
     /// <summary>
@@ -32,22 +35,20 @@ public sealed class MembersService
     /// </summary>
     public async Task<IReadOnlyList<TeamRow>> LoadTeamsAsync()
     {
-        var teams = await _client.From<TeamRow>().Get();
-        return teams.Models.OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
+        var teams = await _referenceData.LoadTeamsAsync();
+        return teams.OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
     }
 
     /// <summary>Tous les `user`, pour une ligne par Utilisateur (spec #75).</summary>
     public async Task<IReadOnlyList<UserRow>> LoadAllUsersAsync()
     {
-        var users = await _client.From<UserRow>().Get();
-        return users.Models;
+        return await _referenceData.LoadUsersAsync();
     }
 
     /// <summary>Les 5 Rôles (table `role`, issue #155/RBAC), pour résoudre `membership.role_id`.</summary>
     public async Task<IReadOnlyList<RoleRow>> LoadRolesAsync()
     {
-        var roles = await _client.From<RoleRow>().Get();
-        return roles.Models;
+        return await _referenceData.LoadRolesAsync();
     }
 
     /// <summary>
@@ -68,6 +69,7 @@ public sealed class MembersService
         try
         {
             await _client.From<UserRow>().Where(u => u.Id == userId).Update(user);
+            _referenceData.Invalidate();
         }
         // 409 Conflict : réponse Postgrest pour une violation de contrainte unique
         // (`user.display_name unique`, spec #56) — https://postgrest.org/en/stable/references/errors.html.
@@ -148,6 +150,8 @@ public sealed class MembersService
             default:
                 break;
         }
+
+        _referenceData.Invalidate();
     }
 
     /// <summary>
@@ -197,6 +201,8 @@ public sealed class MembersService
             default:
                 break;
         }
+
+        _referenceData.Invalidate();
     }
 
     /// <summary>
@@ -415,18 +421,18 @@ public sealed class MembersService
     /// Charge et assemble la section Taux de présence de l'écran Membres pour une Équipe (issue
     /// #121, résolution #95) — voir <see cref="BuildAttendanceStatsRows"/>.
     /// </summary>
-    public async Task<IReadOnlyList<AttendanceStatsRow>> LoadAttendanceStatsAsync(Guid teamId, string teamName, DateTime? startMonth = null)
+    public async Task<IReadOnlyList<AttendanceStatsRow>> LoadAttendanceStatsAsync(Guid teamId, DateTime? startMonth = null)
     {
-        var trainings = (await _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get()).Models;
-        var matches = (await _client.From<MatchRow>().Where(m => m.TeamId == teamId).Get()).Models;
-        var competitions = (await _client.From<CompetitionRow>().Where(c => c.TeamId == teamId).Get()).Models;
-        var responses = (await _client.From<ResponseRow>().Get()).Models;
-        var selections = (await _client.From<MatchSelectionRow>().Get()).Models;
-        var memberships = (await _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get()).Models;
-        var users = await LoadAllUsersAsync();
-        var roles = await LoadRolesAsync();
+        // Calcul fait en base (RPC get_attendance_stats) : seules les lignes agrégées par Joueur
+        // transitent, plutôt que les tables response/match_selection/... entières.
+        var parameters = new Dictionary<string, object> { ["p_team_id"] = teamId };
+        if (startMonth is { } month)
+        {
+            parameters["p_start_month"] = month.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
 
-        return BuildAttendanceStatsRows(users, memberships, roles, teamId, trainings, matches, responses, selections, DateTime.UtcNow, startMonth, competitions, teamName);
+        var rows = await _client.Rpc<List<AttendanceStatsRpcRow>>("get_attendance_stats", parameters) ?? [];
+        return rows.Select(r => r.ToAttendanceStatsRow()).ToList();
     }
 
     /// <summary>

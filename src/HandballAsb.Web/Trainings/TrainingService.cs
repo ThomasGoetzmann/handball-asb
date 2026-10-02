@@ -1,6 +1,8 @@
 using HandballAsb.Web.Auth;
+using HandballAsb.Web.Caching;
 using HandballAsb.Web.Models;
 using Microsoft.Extensions.Logging;
+using Supabase.Postgrest;
 
 namespace HandballAsb.Web.Trainings;
 
@@ -25,6 +27,8 @@ public sealed class TrainingService
 
     private readonly Supabase.Client _client;
     private readonly PermissionChecker _permissionChecker;
+    private readonly ReferenceDataCache _referenceCache;
+    private readonly ReferenceDataService _referenceData;
     private readonly ILogger<TrainingService> _logger;
 
     // TrainingService est Scoped, donc une seule instance pour toute la session (pas de scope par
@@ -38,10 +42,14 @@ public sealed class TrainingService
     // combinée, annulant tout bénéfice du cache dès qu'un Utilisateur a plus d'une Équipe.
     private readonly Dictionary<Guid, (Guid UserId, PastRdvVisibilityPreference PastVisibility, DateTime CachedAt, IReadOnlyList<TrainingCardViewModel> Cards)> _upcomingCache = new();
 
-    public TrainingService(Supabase.Client client, PermissionChecker permissionChecker, ILogger<TrainingService> logger)
+    public TrainingService(
+        Supabase.Client client, PermissionChecker permissionChecker, ReferenceDataCache referenceCache,
+        ReferenceDataService referenceData, ILogger<TrainingService> logger)
     {
         _client = client;
         _permissionChecker = permissionChecker;
+        _referenceCache = referenceCache;
+        _referenceData = referenceData;
         _logger = logger;
     }
 
@@ -54,30 +62,14 @@ public sealed class TrainingService
     /// ouverte à tout Utilisateur authentifié — sans ce filtre, un Entraîneur verrait toutes les
     /// Équipes du Club dans ce sélecteur, pas seulement la sienne (régression constatée, #191).
     /// </summary>
-    public async Task<IReadOnlyList<TrainingTeamOption>> LoadTeamOptionsAsync(Guid userId)
-    {
-        // Tri côté C# (petit nombre d'Équipes, club ~200 personnes réparties sur ~7 Équipes) plutôt
-        // qu'un .Order() Postgrest : évite d'introduire une dépendance à son API de tri pour un gain
-        // négligeable ici.
-        var teams = (await _client.From<TeamRow>().Get()).Models.OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
-
-        var options = new List<TrainingTeamOption>(teams.Count);
-        foreach (var team in teams)
+    public Task<IReadOnlyList<TrainingTeamOption>> LoadTeamOptionsAsync(Guid userId) =>
+        _referenceCache.GetOrAddAsync($"team-options:{userId}", TimeSpan.FromSeconds(60), async () =>
         {
-            var isPlayer = await IsActivePlayerAsync(team.Id, userId);
-            var isCoachOrAdmin = await IsCoachOrAdminAsync(team.Id, userId);
-            var isVisible = isPlayer || isCoachOrAdmin
-                || await _permissionChecker.HasPermissionAsync(userId, "voir_statistiques", team.Id);
-            if (!isVisible)
-            {
-                continue;
-            }
-
-            options.Add(new TrainingTeamOption(team.Id, team.Name, isPlayer, isCoachOrAdmin));
-        }
-
-        return options;
-    }
+            // Visibilité et Rôles calculés côté base en un seul appel (RPC get_my_team_options),
+            // plutôt que 3 RPC has_permission par Équipe : même règles, triées par nom.
+            var rows = await _client.Rpc<List<TeamOptionRpcRow>>("get_my_team_options", null) ?? [];
+            return (IReadOnlyList<TrainingTeamOption>)rows.Select(r => r.ToTeamOption()).ToList();
+        });
 
     /// <summary>
     /// L'Utilisateur courant est-il Entraîneur/Admin sur AU MOINS UNE Équipe (existentiel, p_team_id
@@ -120,9 +112,18 @@ public sealed class TrainingService
         var nowParis = TimeZoneInfo.ConvertTimeFromUtc(now, ParisTimeZone);
         var horizonEndDate = nowParis.Date.AddDays(HorizonDays);
 
-        var slots = (await _client.From<RecurringSlotRow>().Where(s => s.TeamId == teamId).Get()).Models;
-        var cancellations = (await _client.From<TrainingCancellationRow>().Where(c => c.TeamId == teamId).Get()).Models;
-        var trainings = (await _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get()).Models
+        // Requêtes indépendantes : en parallèle plutôt qu'awaited en série.
+        var slotsTask = _client.From<RecurringSlotRow>().Where(s => s.TeamId == teamId).Get();
+        var cancellationsTask = _client.From<TrainingCancellationRow>().Where(c => c.TeamId == teamId).Get();
+        var trainingsTask = _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get();
+        var playerRoleTask = _referenceData.LoadRoleAsync("player");
+        var membershipsTask = _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get();
+        var usersTask = _referenceData.LoadUsersAsync();
+        await Task.WhenAll(slotsTask, cancellationsTask, trainingsTask, playerRoleTask, membershipsTask, usersTask);
+
+        var slots = slotsTask.Result.Models;
+        var cancellations = cancellationsTask.Result.Models;
+        var trainings = trainingsTask.Result.Models
             .Select(FixTimestamps)
             .ToList();
 
@@ -132,34 +133,24 @@ public sealed class TrainingService
 
         // Roster présent/absent/sans réponse : Joueurs uniquement
         // (Entraîneur/Admin exclus, ils ne s'auto-déclarent jamais — voir NotAPlayerException).
-        var playerRole = await _client.From<RoleRow>().Where(r => r.Name == "player").Single();
-        var memberships = (await _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get()).Models;
-        var activePlayerUserIds = memberships
-            .Where(m => m.RoleId == playerRole!.Id && m.EndDate is null)
+        var activePlayerUserIds = membershipsTask.Result.Models
+            .Where(m => m.RoleId == playerRoleTask.Result.Id && m.EndDate is null)
             .Select(m => m.UserId)
             .Distinct()
             .ToList();
 
-        // Table entière plutôt qu'un filtre IN (...) : club ~30 personnes, plus simple à lire,
-        // et déjà lisible par tout authentifié (policy user_select_authenticated).
-        var users = (await _client.From<UserRow>().Get()).Models;
-        var displayNameByUserId = users.ToDictionary(u => u.Id, u => u.DisplayName);
+        var displayNameByUserId = usersTask.Result.ToDictionary(u => u.Id, u => u.DisplayName);
+
+        // Une seule requête batchée par IDs d'Entraînement matérialisé plutôt qu'une par occurrence.
+        var responsesByTraining = GroupResponsesByTraining(
+            await LoadResponsesAsync(occurrences.Where(o => o.Materialized is not null).Select(o => o.Materialized!.Id).ToList()));
 
         var cards = new List<TrainingCardViewModel>();
         foreach (var occurrence in occurrences)
         {
-            var responsesByUserId = new Dictionary<Guid, string>();
-            if (occurrence.Materialized is { } materialized)
-            {
-                var responses = await _client.From<ResponseRow>().Where(r => r.TrainingId == materialized.Id).Get();
-                foreach (var response in responses.Models)
-                {
-                    // UserId non-null : n'agit que sur des occurrences à venir, jamais anonymisées
-                    // (issue #117, réservé aux Saisons passées).
-                    responsesByUserId[response.UserId!.Value] = response.Value;
-                }
-            }
-
+            var responsesByUserId = occurrence.Materialized is { } materialized
+                ? responsesByTraining.GetValueOrDefault(materialized.Id) ?? []
+                : new Dictionary<Guid, string>();
             var roster = BuildRoster(activePlayerUserIds, displayNameByUserId, responsesByUserId);
 
             var cancelled = occurrence.Materialized?.Cancelled ?? false;
@@ -522,6 +513,44 @@ public sealed class TrainingService
         Guid teamId, Guid currentUserId, PastRdvVisibilityPreference pastVisibility, DateTime now) =>
         cachedTeamId == teamId && cachedUserId == currentUserId && cachedPastVisibility == pastVisibility
         && now - cachedAt < CacheTtl;
+
+    private async Task<List<ResponseRow>> LoadResponsesAsync(IReadOnlyList<Guid> trainingIds)
+    {
+        if (trainingIds.Count == 0)
+        {
+            return [];
+        }
+
+        var responses = await _client.From<ResponseRow>()
+            .Filter(r => r.TrainingId!, Constants.Operator.In, trainingIds.ToList())
+            .Get();
+        return responses.Models;
+    }
+
+    /// <summary>
+    /// Regroupe les Réponses par Entraînement puis par Utilisateur (une requête batchée plutôt
+    /// qu'une par Entraînement, voir <see cref="LoadUpcomingAsync"/>). Pure — testée directement en unitaire.
+    /// </summary>
+    internal static Dictionary<Guid, Dictionary<Guid, string>> GroupResponsesByTraining(
+        IReadOnlyList<ResponseRow> responses)
+    {
+        var byTraining = new Dictionary<Guid, Dictionary<Guid, string>>();
+        foreach (var response in responses)
+        {
+            var trainingId = response.TrainingId!.Value;
+            if (!byTraining.TryGetValue(trainingId, out var byUser))
+            {
+                byUser = [];
+                byTraining[trainingId] = byUser;
+            }
+
+            // UserId non-null : n'agit que sur des occurrences à venir, jamais anonymisées
+            // (issue #117, réservé aux Saisons passées).
+            byUser[response.UserId!.Value] = response.Value;
+        }
+
+        return byTraining;
+    }
 
     /// <summary>
     /// Corrige StartsAt/EndsAt d'un Entraînement fraîchement lu depuis Supabase —

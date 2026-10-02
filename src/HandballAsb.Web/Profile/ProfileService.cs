@@ -1,3 +1,4 @@
+using HandballAsb.Web.Caching;
 using HandballAsb.Web.Models;
 using HandballAsb.Web.Users;
 using Supabase.Postgrest.Exceptions;
@@ -11,10 +12,12 @@ namespace HandballAsb.Web.Profile;
 public sealed class ProfileService
 {
     private readonly Supabase.Client _client;
+    private readonly ReferenceDataService _referenceData;
 
-    public ProfileService(Supabase.Client client)
+    public ProfileService(Supabase.Client client, ReferenceDataService referenceData)
     {
         _client = client;
+        _referenceData = referenceData;
     }
 
     /// <summary>Ligne `user` de l'Utilisateur courant (nom d'affichage).</summary>
@@ -53,6 +56,7 @@ public sealed class ProfileService
         try
         {
             await _client.From<UserRow>().Where(u => u.Id == userId).Update(user);
+            _referenceData.Invalidate();
         }
         // 409 Conflict : réponse Postgrest pour une violation de contrainte unique
         // (`user.display_name unique`, spec #56) — https://postgrest.org/en/stable/references/errors.html.
