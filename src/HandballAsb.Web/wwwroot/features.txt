@@ -1,18 +1,30 @@
 # Joueurs
-Affichage des **prochains matchs et entrainements**.
-Renseigne ta **presence** pour les matchs et entrainements.
+Affichage des **prochains matchs et entraînements**.
+Renseigne ta **présence** pour les matchs et entraînements.
 Rappel automatique par **notification** si tu n'as pas encore répondu à une convocation. (activable depuis les préférences)
 Choix de la **page d'accueil** par défaut (Entraînement ou Match).
 Affichage des **joueurs sélectionnés** pour un match
+**Calendrier** de tous les matchs du club, regroupés par weekend et par jour (accessible même sans équipe).
+Matchs **sans date fixée** : affichés avec une date estimée (ex. « vers le 18-20 sept. ») en attendant la date officielle.
+**Sélecteur d'équipe et de compétition** pour les joueurs présents dans plusieurs équipes ou compétitions.
+**Préférences** d'affichage : horizon des matchs, masquage des rendez-vous passés, thème.
+**Profil** : modifier ton nom d'affichage et consulter tes équipes.
 
 # Entraîneurs
 Rendez-vous **manuels** (ajouter un entraînement ou un match ponctuel, hors calendrier FFHB).
-Ajout de **nouveaux membres**.
 **Sélection des joueurs** pour un match.
-**Statistiques** de réponses des joueurs. 
+**Annulation d'entraînements** (un jour ou une période), avec un motif affiché aux joueurs.
+**Statistiques** détaillées : taux de présence des joueurs et sélections par compétition.
+**Double sélection** signalée à titre informatif quand un joueur est retenu sur deux matchs le même weekend.
+
+# Responsables et Admin
+**Inscription** d'un nouveau membre (email, nom, rôles et équipes) en une seule étape.
+**Blocage** d'un compte pour l'empêcher de se connecter.
+Gestion des **adhésions** d'un membre à une équipe (ajout et retrait).
+Admin uniquement : **relance manuelle** de l'import FFHB.
+Admin uniquement : **Anonymisation RGPD** des réponses à la fin d'une saison.
 
 # Autres
-**Synchronisation** des matchs avec **FFHB** chaque semaine (possible de relancer manuellement)
+**Synchronisation** des matchs avec **FFHB** chaque semaine
 Thème automatique : l'application peut suivre le réglage clair/sombre de ton téléphone.
 Page "à propos" avec version de l'app, liste des dernières fonctionnalités.
-**Anonymisation RGPD** à la fin d'une saison.
