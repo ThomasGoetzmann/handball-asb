@@ -17,6 +17,14 @@ public interface IRdvResponseStore
 
     Task<ResponseRow?> FindResponseAsync(RdvKind kind, Guid rdvId, Guid userId);
 
+    /// <summary>Réponses de tous ces Rdv, en une requête plutôt qu'une par Rdv.</summary>
+    Task<List<ResponseRow>> LoadResponsesAsync(RdvKind kind, IReadOnlyList<Guid> rdvIds);
+
+    /// <summary>
+    /// Date de Sélection par Réponse déjà Sélectionnée, parmi celles données — une requête batchée.
+    /// </summary>
+    Task<Dictionary<Guid, DateTime>> LoadSelectedAtByResponseIdAsync(IReadOnlyList<Guid> responseIds);
+
     Task InsertResponseAsync(ResponseRow response);
 
     Task UpdateResponseAsync(ResponseRow response);

@@ -28,22 +28,13 @@ public sealed class TrainingService
     private readonly ReferenceDataService _referenceData;
     private readonly RdvResponses _responses;
     private readonly IRdvResponseStore _store;
+    private readonly RdvListCache<TrainingCardViewModel> _listCache;
     private readonly ILogger<TrainingService> _logger;
-
-    // TrainingService est Scoped, donc une seule instance pour toute la session (pas de scope par
-    // requête en Blazor WebAssembly) : ce cache survit à la navigation entre Entraînement et Match,
-    // et évite de tout recharger à chaque fois. Invalidé par les méthodes qui écrivent ci-dessous,
-    // et par sa propre expiration (CacheTtl) : sinon la Réponse d'un coéquipier resterait invisible
-    // tant qu'on ne déclenche pas soi-même une écriture.
-    private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
-    // Une entrée par Équipe (issue #159, "Tous" charge N Équipes dans le même cycle de rendu) :
-    // un seul slot partagé ferait s'évincer les Équipes entre elles à chaque rendu de la vue
-    // combinée, annulant tout bénéfice du cache dès qu'un Utilisateur a plus d'une Équipe.
-    private readonly Dictionary<Guid, (Guid UserId, PastRdvVisibilityPreference PastVisibility, DateTime CachedAt, IReadOnlyList<TrainingCardViewModel> Cards)> _upcomingCache = new();
 
     public TrainingService(
         Supabase.Client client, PermissionChecker permissionChecker, ReferenceDataCache referenceCache,
-        ReferenceDataService referenceData, RdvResponses responses, IRdvResponseStore store, ILogger<TrainingService> logger)
+        ReferenceDataService referenceData, RdvResponses responses, IRdvResponseStore store,
+        RdvListCache<TrainingCardViewModel> listCache, ILogger<TrainingService> logger)
     {
         _client = client;
         _permissionChecker = permissionChecker;
@@ -51,6 +42,7 @@ public sealed class TrainingService
         _referenceData = referenceData;
         _responses = responses;
         _store = store;
+        _listCache = listCache;
         _logger = logger;
     }
 
@@ -121,16 +113,14 @@ public sealed class TrainingService
     internal static IReadOnlyList<Guid> TeamIdsToLoad(IReadOnlyList<TrainingTeamOption> teamOptions, Guid? selectedTeamId) =>
         teamOptions.Where(t => selectedTeamId is null || t.TeamId == selectedTeamId).Select(t => t.TeamId).ToList();
 
-    public async Task<IReadOnlyList<TrainingCardViewModel>> LoadUpcomingAsync(
+    public Task<IReadOnlyList<TrainingCardViewModel>> LoadUpcomingAsync(
+        Guid teamId, Guid currentUserId, PastRdvVisibilityPreference pastVisibility) =>
+        _listCache.GetOrLoadAsync(teamId, currentUserId, pastVisibility, () => BuildUpcomingAsync(teamId, currentUserId, pastVisibility));
+
+    private async Task<IReadOnlyList<TrainingCardViewModel>> BuildUpcomingAsync(
         Guid teamId, Guid currentUserId, PastRdvVisibilityPreference pastVisibility)
     {
         var now = DateTime.UtcNow;
-        if (_upcomingCache.TryGetValue(teamId, out var cached)
-            && IsCacheHit(teamId, cached.UserId, cached.PastVisibility, cached.CachedAt, teamId, currentUserId, pastVisibility, now))
-        {
-            return cached.Cards;
-        }
-
         var nowParis = ParisCalendar.FromUtc(now);
         var horizonEndDate = nowParis.Date.AddDays(HorizonDays);
 
@@ -155,7 +145,7 @@ public sealed class TrainingService
 
         // Une seule requête batchée par IDs d'Entraînement matérialisé plutôt qu'une par occurrence.
         var responsesByTraining = RdvRoster.GroupByRdv(
-            await LoadResponsesAsync(occurrences.Where(o => o.Materialized is not null).Select(o => o.Materialized!.Id).ToList()),
+            await _store.LoadResponsesAsync(RdvKind.Training, occurrences.Where(o => o.Materialized is not null).Select(o => o.Materialized!.Id).ToList()),
             r => r.TrainingId!.Value);
 
         var cards = new List<TrainingCardViewModel>();
@@ -187,7 +177,6 @@ public sealed class TrainingService
                 cancellationReason));
         }
 
-        _upcomingCache[teamId] = (currentUserId, pastVisibility, now, cards);
         return cards;
     }
 
@@ -203,7 +192,7 @@ public sealed class TrainingService
             RdvKind.Training, teamId, currentUserId, value, occurrence.EndsAt,
             async () => occurrence.TrainingId
                 ?? (await MaterializeAsync(teamId, occurrence.StartsAt, occurrence.EndsAt)).Id);
-        _upcomingCache.Clear();
+        _listCache.Clear();
     }
 
     /// <summary>
@@ -213,7 +202,7 @@ public sealed class TrainingService
     public async Task CreateManualAsync(Guid teamId, DateTime startsAt, DateTime endsAt)
     {
         await _client.From<TrainingRow>().Insert(BuildManualTraining(teamId, startsAt, endsAt));
-        _upcomingCache.Clear();
+        _listCache.Clear();
     }
 
     /// <summary>Ligne `training` par id, pour préremplir le formulaire de modification (issue #27).</summary>
@@ -235,7 +224,7 @@ public sealed class TrainingService
 
         var updated = ApplyManualUpdate(FixTimestamps(training), startsAt, endsAt);
         await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Update(updated);
-        _upcomingCache.Clear();
+        _listCache.Clear();
     }
 
     /// <summary>
@@ -255,7 +244,7 @@ public sealed class TrainingService
         }
 
         await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Delete();
-        _upcomingCache.Clear();
+        _listCache.Clear();
     }
 
     /// <summary>
@@ -265,7 +254,7 @@ public sealed class TrainingService
     public async Task CancelResponseAsync(Guid trainingId, DateTime endsAt, Guid currentUserId)
     {
         await _responses.CancelResponseAsync(RdvKind.Training, trainingId, endsAt, currentUserId);
-        _upcomingCache.Clear();
+        _listCache.Clear();
     }
 
     /// <summary>
@@ -340,7 +329,7 @@ public sealed class TrainingService
             }
         }
 
-        _upcomingCache.Clear();
+        _listCache.Clear();
     }
 
     /// <summary>
@@ -357,7 +346,7 @@ public sealed class TrainingService
         training.Cancelled = false;
         await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Update(training);
 
-        _upcomingCache.Clear();
+        _listCache.Clear();
     }
 
     /// <summary>
@@ -432,30 +421,6 @@ public sealed class TrainingService
 
             return FixTimestamps(existing);
         }
-    }
-
-    /// <summary>
-    /// Le cache de <see cref="LoadUpcomingAsync"/> couvre-t-il la même Équipe/Utilisateur/préférence
-    /// de masquage des Rdv passés, et n'a-t-il pas dépassé <see cref="CacheTtl"/> ?
-    /// Pure — testée directement en unitaire.
-    /// </summary>
-    internal static bool IsCacheHit(
-        Guid cachedTeamId, Guid cachedUserId, PastRdvVisibilityPreference cachedPastVisibility, DateTime cachedAt,
-        Guid teamId, Guid currentUserId, PastRdvVisibilityPreference pastVisibility, DateTime now) =>
-        cachedTeamId == teamId && cachedUserId == currentUserId && cachedPastVisibility == pastVisibility
-        && now - cachedAt < CacheTtl;
-
-    private async Task<List<ResponseRow>> LoadResponsesAsync(IReadOnlyList<Guid> trainingIds)
-    {
-        if (trainingIds.Count == 0)
-        {
-            return [];
-        }
-
-        var responses = await _client.From<ResponseRow>()
-            .Filter(r => r.TrainingId!, Constants.Operator.In, trainingIds.ToList())
-            .Get();
-        return responses.Models;
     }
 
     /// <summary>

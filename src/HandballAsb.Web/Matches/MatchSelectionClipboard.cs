@@ -1,5 +1,6 @@
 using HandballAsb.Web.Models;
 using HandballAsb.Web.Auth;
+using HandballAsb.Web.Selection;
 
 namespace HandballAsb.Web.Matches;
 
@@ -7,7 +8,7 @@ namespace HandballAsb.Web.Matches;
 /// Copie la Sélection au format WhatsApp (variante C, issue #90) dans le presse-papier — un seul
 /// point d'entrée pour le menu ⋯ de <see cref="Components.Matches.MatchCard"/> et le bouton de
 /// <see cref="Pages.MatchSelection"/> (#119), pour ne pas dupliquer le calcul du texte
-/// (<see cref="MatchService.BuildSelectionCopyText"/>) ni l'appel presse-papier.
+/// (<see cref="SelectionService.BuildSelectionCopyText"/>) ni l'appel presse-papier.
 /// </summary>
 public sealed class MatchSelectionClipboard
 {
@@ -21,7 +22,7 @@ public sealed class MatchSelectionClipboard
     public ValueTask CopyAsync(string? opponent, DateTime startsAtUtc, string? location, IReadOnlyList<string> selectedNames)
     {
         var startsAtParis = ParisCalendar.FromUtc(startsAtUtc);
-        var text = MatchService.BuildSelectionCopyText(opponent, startsAtParis, location, selectedNames);
+        var text = SelectionService.BuildSelectionCopyText(opponent, startsAtParis, location, selectedNames);
         return _browserInterop.CopyToClipboardAsync(text);
     }
 }

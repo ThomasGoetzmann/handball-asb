@@ -1,12 +1,13 @@
 using HandballAsb.Web.Matches;
+using HandballAsb.Web.Selection;
 
-namespace HandballAsb.Web.Tests.Matches;
+namespace HandballAsb.Web.Tests.Selection;
 
 /// <summary>
-/// Tests unitaires de <c>MatchService.IsSelectionReadOnly</c> (Sélection figée une fois le Match
+/// Tests unitaires de <c>SelectionService.IsSelectionReadOnly</c> (Sélection figée une fois le Match
 /// passé, #89) — pure, aucun accès Supabase, donc testable directement.
 /// </summary>
-public class MatchServiceIsSelectionReadOnlyTests
+public class SelectionServiceIsSelectionReadOnlyTests
 {
     private static readonly DateTime StartsAt = new(2026, 9, 13, 15, 0, 0, DateTimeKind.Utc);
 
@@ -17,7 +18,7 @@ public class MatchServiceIsSelectionReadOnlyTests
         var now = StartsAt.AddHours(-1);
 
         // Act
-        var readOnly = MatchService.IsSelectionReadOnly(StartsAt, now);
+        var readOnly = SelectionService.IsSelectionReadOnly(StartsAt, now);
 
         // Assert
         Assert.False(readOnly);
@@ -30,7 +31,7 @@ public class MatchServiceIsSelectionReadOnlyTests
         var now = StartsAt.AddHours(1);
 
         // Act
-        var readOnly = MatchService.IsSelectionReadOnly(StartsAt, now);
+        var readOnly = SelectionService.IsSelectionReadOnly(StartsAt, now);
 
         // Assert
         Assert.True(readOnly);

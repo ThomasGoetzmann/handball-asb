@@ -1,6 +1,7 @@
 using HandballAsb.Web.Auth;
 using HandballAsb.Web.Caching;
 using HandballAsb.Web.Models;
+using Supabase.Postgrest;
 
 namespace HandballAsb.Web.Rdv;
 
@@ -45,6 +46,33 @@ public sealed class SupabaseRdvResponseStore : IRdvResponseStore
         RdvKind.Training => _client.From<ResponseRow>().Where(r => r.UserId == userId && r.TrainingId == rdvId).Single(),
         _ => _client.From<ResponseRow>().Where(r => r.UserId == userId && r.MatchId == rdvId).Single(),
     };
+
+    public async Task<List<ResponseRow>> LoadResponsesAsync(RdvKind kind, IReadOnlyList<Guid> rdvIds)
+    {
+        if (rdvIds.Count == 0)
+        {
+            return [];
+        }
+
+        var query = _client.From<ResponseRow>();
+        var responses = kind == RdvKind.Training
+            ? await query.Filter(r => r.TrainingId!, Constants.Operator.In, rdvIds.ToList()).Get()
+            : await query.Filter(r => r.MatchId!, Constants.Operator.In, rdvIds.ToList()).Get();
+        return responses.Models;
+    }
+
+    public async Task<Dictionary<Guid, DateTime>> LoadSelectedAtByResponseIdAsync(IReadOnlyList<Guid> responseIds)
+    {
+        if (responseIds.Count == 0)
+        {
+            return [];
+        }
+
+        var selections = await _client.From<MatchSelectionRow>()
+            .Filter(s => s.ResponseId, Constants.Operator.In, responseIds.ToList())
+            .Get();
+        return selections.Models.ToDictionary(s => s.ResponseId, s => s.SelectedAt);
+    }
 
     public Task InsertResponseAsync(ResponseRow response) => _client.From<ResponseRow>().Insert(response);
 

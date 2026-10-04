@@ -5,9 +5,11 @@
 @using HandballAsb.Web.Auth
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Rdv
+@using HandballAsb.Web.Selection
 @using HandballAsb.Web.Models
 @using HandballAsb.Web.Trainings
 @inject MatchService MatchService
+@inject SelectionService SelectionService
 @inject MatchSelectionClipboard MatchSelectionClipboard
 
 @if (Authenticated is null || _loading)
@@ -110,20 +112,20 @@ else if (_match is not null)
     private string? _actionError;
     private List<PresentPlayer> _players = [];
     private bool _copied;
-    private IReadOnlyDictionary<Guid, IReadOnlyList<MatchService.DoubleSelectionConflict>> _conflictsByUserId =
-        new Dictionary<Guid, IReadOnlyList<MatchService.DoubleSelectionConflict>>();
+    private IReadOnlyDictionary<Guid, IReadOnlyList<SelectionService.DoubleSelectionConflict>> _conflictsByUserId =
+        new Dictionary<Guid, IReadOnlyList<SelectionService.DoubleSelectionConflict>>();
     private Guid? _openConflictsForUserId;
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
         var match = await MatchService.LoadMatchAsync(MatchId);
-        if (match is null || !MatchService.CanAccessSelectionScreen(match.Cancelled, match.StartsAt))
+        if (match is null || !SelectionService.CanAccessSelectionScreen(match.Cancelled, match.StartsAt))
         {
             NavigationManager.NavigateTo("/matchs", replace: true);
             return;
         }
 
-        if (!await MatchService.CanManageSelectionAsync(match.TeamId, authenticated.UserId))
+        if (!await SelectionService.CanManageSelectionAsync(match.TeamId, authenticated.UserId))
         {
             NavigationManager.NavigateTo("/matchs", replace: true);
             return;
@@ -131,9 +133,9 @@ else if (_match is not null)
 
         _match = match;
         _currentUserId = authenticated.UserId;
-        _readOnly = MatchService.IsSelectionReadOnly(match.StartsAt!.Value, DateTime.UtcNow);
-        _players = (await MatchService.LoadPresentPlayersAsync(MatchId, match.TeamId)).ToList();
-        _conflictsByUserId = await MatchService.LoadDoubleSelectionConflictsAsync(match);
+        _readOnly = SelectionService.IsSelectionReadOnly(match.StartsAt!.Value, DateTime.UtcNow);
+        _players = (await SelectionService.LoadPresentPlayersAsync(MatchId, match.TeamId)).ToList();
+        _conflictsByUserId = await SelectionService.LoadDoubleSelectionConflictsAsync(match);
         _loading = false;
     }
 
@@ -168,7 +170,7 @@ else if (_match is not null)
         var index = _players.IndexOf(player);
         try
         {
-            await MatchService.SetSelectedAsync(player.ResponseId, selected, _currentUserId);
+            await SelectionService.SetSelectedAsync(player.ResponseId, selected, _currentUserId);
             _players[index] = player with { Selected = selected, SelectedAt = selected ? DateTime.UtcNow : null };
         }
         catch (Exception)
@@ -197,7 +199,7 @@ else if (_match is not null)
 
             try
             {
-                await MatchService.SetSelectedAsync(_players[i].ResponseId, true, _currentUserId);
+                await SelectionService.SetSelectedAsync(_players[i].ResponseId, true, _currentUserId);
                 _players[i] = _players[i] with { Selected = true, SelectedAt = now.AddTicks(i) };
             }
             catch (Exception)
@@ -238,7 +240,7 @@ else if (_match is not null)
 
             try
             {
-                await MatchService.SetSelectedAsync(_players[i].ResponseId, false, _currentUserId);
+                await SelectionService.SetSelectedAsync(_players[i].ResponseId, false, _currentUserId);
                 _players[i] = _players[i] with { Selected = false, SelectedAt = null };
             }
             catch (Exception)

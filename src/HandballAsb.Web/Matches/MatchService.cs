@@ -1,5 +1,4 @@
 using System.Globalization;
-using HandballAsb.Web.Auth;
 using HandballAsb.Web.Caching;
 using HandballAsb.Web.Models;
 using HandballAsb.Web.Rdv;
@@ -19,43 +18,23 @@ namespace HandballAsb.Web.Matches;
 public sealed class MatchService
 {
     private readonly Supabase.Client _client;
-    private readonly PermissionChecker _permissionChecker;
     private readonly ReferenceDataService _referenceData;
     private readonly RdvResponses _responses;
     private readonly IRdvResponseStore _store;
+    private readonly RdvListCache<MatchCardViewModel> _listCache;
     private readonly ILogger<MatchService> _logger;
 
-    // MatchService est Scoped, donc une seule instance pour toute la session (pas de scope par
-    // requête en Blazor WebAssembly) : ce cache survit à la navigation entre Match et Entraînement,
-    // et évite de tout recharger à chaque fois. Invalidé par les méthodes qui écrivent ci-dessous,
-    // et par sa propre expiration (CacheTtl) : sinon la Réponse d'un coéquipier resterait invisible
-    // tant qu'on ne déclenche pas soi-même une écriture.
-    private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
-    // Une entrée par Équipe (issue #160, "Tous" charge N Équipes dans le même cycle de rendu — même
-    // raison que TrainingService.LoadUpcomingAsync, #159) : un seul slot partagé ferait s'évincer les
-    // Équipes entre elles à chaque rendu de la vue combinée par Compétition.
-    private readonly Dictionary<Guid, (Guid UserId, MatchDisplayHorizon Horizon, PastRdvVisibilityPreference PastVisibility, DateTime CachedAt, IReadOnlyList<MatchCardViewModel> Cards)> _upcomingCache = new();
-
     public MatchService(
-        Supabase.Client client, PermissionChecker permissionChecker, ReferenceDataService referenceData,
-        RdvResponses responses, IRdvResponseStore store, ILogger<MatchService> logger)
+        Supabase.Client client, ReferenceDataService referenceData,
+        RdvResponses responses, IRdvResponseStore store, RdvListCache<MatchCardViewModel> listCache, ILogger<MatchService> logger)
     {
         _client = client;
-        _permissionChecker = permissionChecker;
         _referenceData = referenceData;
         _responses = responses;
         _store = store;
+        _listCache = listCache;
         _logger = logger;
     }
-
-    /// <summary>
-    /// L'Utilisateur courant peut-il gérer la Sélection de ce Match (gerer_selection_match) ?
-    /// Contrairement aux autres actions de gestion d'Équipe/Rdv, l'Admin n'a PAS cette permission
-    /// (résolution #145 : décision de coaching, pas d'administration) — jamais la même chose que
-    /// <see cref="Trainings.TrainingService.IsCoachOrAdminAsync"/> (gerer_rdv) depuis la migration RBAC.
-    /// </summary>
-    public Task<bool> CanManageSelectionAsync(Guid teamId, Guid userId) =>
-        _permissionChecker.HasPermissionAsync(userId, "gerer_selection_match", teamId);
 
     /// <summary>
     /// Matchs de l'écran Match : ceux de la Compétition choisie, ou de toutes les Équipes visibles
@@ -97,19 +76,18 @@ public sealed class MatchService
         return teamOptions.Select(t => t.TeamId).ToList();
     }
 
-    public async Task<IReadOnlyList<MatchCardViewModel>> LoadUpcomingAsync(
+    public Task<IReadOnlyList<MatchCardViewModel>> LoadUpcomingAsync(
+        Guid teamId, Guid currentUserId, MatchDisplayHorizon horizon, PastRdvVisibilityPreference pastVisibility) =>
+        _listCache.GetOrLoadAsync(
+            teamId, currentUserId, (horizon, pastVisibility), () => BuildUpcomingAsync(teamId, currentUserId, horizon, pastVisibility));
+
+    private async Task<IReadOnlyList<MatchCardViewModel>> BuildUpcomingAsync(
         Guid teamId, Guid currentUserId, MatchDisplayHorizon horizon, PastRdvVisibilityPreference pastVisibility)
     {
         var now = DateTime.UtcNow;
-        if (_upcomingCache.TryGetValue(teamId, out var cached)
-            && IsCacheHit(teamId, cached.UserId, cached.Horizon, cached.PastVisibility, cached.CachedAt, teamId, currentUserId, horizon, pastVisibility, now))
-        {
-            return cached.Cards;
-        }
-
         var matches = OrderForDisplay(FilterByHorizon(
             (await _client.From<MatchRow>().Where(m => m.TeamId == teamId).Get()).Models
-                .Select(FixTimestamps)
+                .Select(m => m.FixTimestamps())
                 .ToList(),
             horizon,
             pastVisibility,
@@ -123,7 +101,7 @@ public sealed class MatchService
         // s'auto-déclarent jamais — voir NotAPlayerException).
         var playersTask = _store.LoadActivePlayersAsync(teamId);
         // Une seule requête batchée par IDs de Match plutôt qu'une par Match (ex-N+1).
-        var responsesTask = LoadResponsesAsync(matchIds);
+        var responsesTask = _store.LoadResponsesAsync(RdvKind.Match, matchIds);
         await Task.WhenAll(competitionsTask, playersTask, responsesTask);
 
         var competitionLabelById = competitionsTask.Result.ToDictionary(c => c.Id, c => c.Label);
@@ -132,7 +110,7 @@ public sealed class MatchService
         // Sélections des Réponses ci-dessus (#119) — connu seulement une fois les Réponses chargées,
         // donc après le WhenAll plutôt que parti en parallèle avec lui.
         var responseIds = responsesTask.Result.Select(r => r.Id).ToList();
-        var selectedAtByResponseId = await LoadSelectedAtByResponseIdAsync(responseIds);
+        var selectedAtByResponseId = await _store.LoadSelectedAtByResponseIdAsync(responseIds);
 
         var cards = new List<MatchCardViewModel>();
         foreach (var match in matches)
@@ -162,43 +140,7 @@ public sealed class MatchService
                 responsesByUserId.TryGetValue(currentUserId, out var myResponse) ? myResponse.Value : null));
         }
 
-        _upcomingCache[teamId] = (currentUserId, horizon, pastVisibility, now, cards);
         return cards;
-    }
-
-    /// <summary>
-    /// Date de Sélection (#119) par Réponse déjà Sélectionnée, parmi celles données — une seule
-    /// requête batchée plutôt qu'une par Réponse. SelectedAt sert à ordonner l'affichage de la
-    /// pastille de rang sur l'écran de Sélection.
-    /// </summary>
-    private async Task<Dictionary<Guid, DateTime>> LoadSelectedAtByResponseIdAsync(IReadOnlyList<Guid> responseIds)
-    {
-        if (responseIds.Count == 0)
-        {
-            return [];
-        }
-
-        var selections = await _client.From<MatchSelectionRow>()
-            .Filter(s => s.ResponseId, Constants.Operator.In, responseIds.ToList())
-            .Get();
-        return selections.Models.ToDictionary(s => s.ResponseId, s => s.SelectedAt);
-    }
-
-    /// <summary>
-    /// Réponses de tous les Matchs donnés en une seule requête (`match_id IN (...)`) plutôt
-    /// qu'une requête par Match.
-    /// </summary>
-    private async Task<List<ResponseRow>> LoadResponsesAsync(IReadOnlyList<Guid> matchIds)
-    {
-        if (matchIds.Count == 0)
-        {
-            return [];
-        }
-
-        var responses = await _client.From<ResponseRow>()
-            .Filter(r => r.MatchId!, Constants.Operator.In, matchIds.ToList())
-            .Get();
-        return responses.Models;
     }
 
     // Lieu par défaut d'un Match manuel laissé vide (issue #85) — même adresse que les Matchs à
@@ -266,14 +208,14 @@ public sealed class MatchService
         Guid teamId, Guid competitionId, string opponent, bool? isHome, DateTime? startsAt, string? location)
     {
         await _client.From<MatchRow>().Insert(BuildManualMatch(teamId, competitionId, opponent, isHome, startsAt, location));
-        _upcomingCache.Clear();
+        _listCache.Clear();
     }
 
     /// <summary>Ligne `match` par id, pour préremplir le formulaire de modification (issue #27).</summary>
     public async Task<MatchRow?> LoadMatchAsync(Guid matchId)
     {
         var match = await _client.From<MatchRow>().Where(m => m.Id == matchId).Single();
-        return match is null ? null : FixTimestamps(match);
+        return match is null ? null : match.FixTimestamps();
     }
 
     /// <summary>
@@ -287,9 +229,9 @@ public sealed class MatchService
         var match = await _client.From<MatchRow>().Where(m => m.Id == matchId).Single()
             ?? throw new InvalidOperationException($"Match {matchId} introuvable.");
 
-        var updated = ApplyManualUpdate(FixTimestamps(match), competitionId, opponent, isHome, startsAt, location);
+        var updated = ApplyManualUpdate(match.FixTimestamps(), competitionId, opponent, isHome, startsAt, location);
         await _client.From<MatchRow>().Where(m => m.Id == matchId).Update(updated);
-        _upcomingCache.Clear();
+        _listCache.Clear();
     }
 
     /// <summary>
@@ -350,113 +292,7 @@ public sealed class MatchService
     public async Task RespondAsync(Guid teamId, Guid matchId, DateTime? startsAt, Guid currentUserId, string value)
     {
         await _responses.RespondAsync(RdvKind.Match, teamId, currentUserId, value, startsAt, () => Task.FromResult(matchId));
-        _upcomingCache.Clear();
-    }
-
-    /// <summary>
-    /// Présents au Match donné, avec leur état de Sélection (#118/#119) — indépendant du cache de
-    /// <see cref="LoadUpcomingAsync"/> (doit fonctionner même pour un Match passé, hors de l'horizon
-    /// affiché sur l'écran Match).
-    /// </summary>
-    public async Task<IReadOnlyList<PresentPlayer>> LoadPresentPlayersAsync(Guid matchId, Guid teamId)
-    {
-        var playersTask = _store.LoadActivePlayersAsync(teamId);
-        var responsesTask = _client.From<ResponseRow>().Where(r => r.MatchId == matchId).Get();
-        await Task.WhenAll(playersTask, responsesTask);
-
-        var activePlayerUserIds = playersTask.Result.UserIds.ToHashSet();
-        var displayNameByUserId = playersTask.Result.DisplayNameByUserId;
-        var presentResponses = responsesTask.Result.Models
-            .Where(r => r.Value == "present" && activePlayerUserIds.Contains(r.UserId!.Value))
-            .ToList();
-
-        var selectedAtByResponseId = await LoadSelectedAtByResponseIdAsync(presentResponses.Select(r => r.Id).ToList());
-
-        var players = presentResponses
-            .Select(r =>
-            {
-                var isSelected = selectedAtByResponseId.TryGetValue(r.Id, out var selectedAt);
-                return new PresentPlayer(
-                    r.UserId!.Value,
-                    r.Id,
-                    displayNameByUserId.GetValueOrDefault(r.UserId!.Value, "?"),
-                    isSelected,
-                    isSelected ? selectedAt : null);
-            })
-            .ToList();
-
-        return SortPresentPlayersByName(players);
-    }
-
-    /// <summary>
-    /// Tri par ordre alphabétique des Présents pour l'affichage (issue tri alphabétique) — utilisé
-    /// par l'écran de Sélection (<see cref="LoadPresentPlayersAsync"/>). Le rang de Sélection
-    /// (badge, voir MatchSelection.razor) reste basé sur <c>SelectedAt</c>, indépendant de cet
-    /// ordre d'affichage. Pure — testée directement en unitaire.
-    /// </summary>
-    internal static List<PresentPlayer> SortPresentPlayersByName(List<PresentPlayer> players) =>
-        players.OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
-
-    /// <summary>
-    /// Double sélection (CONTEXT.md, issue #170) pour l'écran de Sélection : pour chaque Présent,
-    /// les autres Matchs de la même Équipe (Compétition différente) où il est déjà Sélectionné le
-    /// même weekend que <paramref name="currentMatch"/>. Indépendant du cache de
-    /// <see cref="LoadUpcomingAsync"/>, comme <see cref="LoadPresentPlayersAsync"/>.
-    /// </summary>
-    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<DoubleSelectionConflict>>> LoadDoubleSelectionConflictsAsync(MatchRow currentMatch)
-    {
-        if (currentMatch.StartsAt is null)
-        {
-            return new Dictionary<Guid, IReadOnlyList<DoubleSelectionConflict>>();
-        }
-
-        var otherMatches = (await _client.From<MatchRow>().Where(m => m.TeamId == currentMatch.TeamId).Get()).Models
-            .Select(FixTimestamps)
-            .Where(m => m.Id != currentMatch.Id)
-            .ToList();
-
-        var competitionsTask = _referenceData.LoadCompetitionsAsync(currentMatch.TeamId);
-        var responsesTask = LoadResponsesAsync(otherMatches.Select(m => m.Id).ToList());
-        await Task.WhenAll(competitionsTask, responsesTask);
-
-        var competitionLabelById = competitionsTask.Result.ToDictionary(c => c.Id, c => c.Label);
-        var presentResponses = responsesTask.Result.Where(r => r.Value == "present").ToList();
-
-        var selections = presentResponses.Count == 0
-            ? []
-            : (await _client.From<MatchSelectionRow>()
-                .Filter(s => s.ResponseId, Constants.Operator.In, presentResponses.Select(r => r.Id).ToList())
-                .Get()).Models;
-        var selectedResponseIds = selections.Select(s => s.ResponseId).ToHashSet();
-
-        var selectedUserIdsByMatchId = presentResponses
-            .Where(r => selectedResponseIds.Contains(r.Id))
-            .GroupBy(r => r.MatchId!.Value)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)g.Select(r => r.UserId!.Value).ToList());
-
-        return FindDoubleSelectionConflicts(currentMatch, otherMatches, competitionLabelById, selectedUserIdsByMatchId);
-    }
-
-    /// <summary>
-    /// Coche/décoche un Présent dans la Sélection (#118) — écriture immédiate en base, pas de
-    /// brouillon, une ligne `match_selection` par Réponse Présent sélectionnée.
-    /// </summary>
-    public async Task SetSelectedAsync(Guid responseId, bool selected, Guid currentUserId)
-    {
-        if (selected)
-        {
-            await _client.From<MatchSelectionRow>().Insert(new MatchSelectionRow
-            {
-                ResponseId = responseId,
-                SelectedBy = currentUserId,
-            });
-        }
-        else
-        {
-            await _client.From<MatchSelectionRow>().Where(s => s.ResponseId == responseId).Delete();
-        }
-
-        _upcomingCache.Clear();
+        _listCache.Clear();
     }
 
     /// <summary>
@@ -472,7 +308,7 @@ public sealed class MatchService
 
         match.Cancelled = true;
         await _client.From<MatchRow>().Where(m => m.Id == matchId).Update(match);
-        _upcomingCache.Clear();
+        _listCache.Clear();
     }
 
     /// <summary>Rétablit un Match annulé (retour arrière depuis la carte, Entraîneur/Admin).</summary>
@@ -483,7 +319,7 @@ public sealed class MatchService
 
         match.Cancelled = false;
         await _client.From<MatchRow>().Where(m => m.Id == matchId).Update(match);
-        _upcomingCache.Clear();
+        _listCache.Clear();
     }
 
     /// <summary>
@@ -503,7 +339,7 @@ public sealed class MatchService
         }
 
         await _client.From<MatchRow>().Where(m => m.Id == matchId).Delete();
-        _upcomingCache.Clear();
+        _listCache.Clear();
     }
 
     /// <summary>
@@ -513,32 +349,7 @@ public sealed class MatchService
     public async Task CancelResponseAsync(Guid matchId, DateTime? startsAt, Guid currentUserId)
     {
         await _responses.CancelResponseAsync(RdvKind.Match, matchId, startsAt, currentUserId);
-        _upcomingCache.Clear();
-    }
-
-    /// <summary>
-    /// Le cache de <see cref="LoadUpcomingAsync"/> couvre-t-il la même Équipe/Utilisateur/Horizon/
-    /// préférence de masquage des Rdv passés, et n'a-t-il pas dépassé <see cref="CacheTtl"/> ?
-    /// Pure — testée directement en unitaire.
-    /// </summary>
-    internal static bool IsCacheHit(
-        Guid cachedTeamId, Guid cachedUserId, MatchDisplayHorizon cachedHorizon, PastRdvVisibilityPreference cachedPastVisibility, DateTime cachedAt,
-        Guid teamId, Guid currentUserId, MatchDisplayHorizon horizon, PastRdvVisibilityPreference pastVisibility, DateTime now) =>
-        cachedTeamId == teamId && cachedUserId == currentUserId && cachedHorizon == horizon
-        && cachedPastVisibility == pastVisibility && now - cachedAt < CacheTtl;
-
-    /// <summary>
-    /// Corrige StartsAt d'un Match fraîchement lu depuis Supabase, quand elle est renseignée —
-    /// voir <see cref="PostgrestDateTimeExtensions.FixPostgrestTimestamptz"/>.
-    /// </summary>
-    private static MatchRow FixTimestamps(MatchRow match)
-    {
-        if (match.StartsAt is { } startsAt)
-        {
-            match.StartsAt = startsAt.FixPostgrestTimestamptz();
-        }
-
-        return match;
+        _listCache.Clear();
     }
 
     /// <summary>
@@ -575,89 +386,6 @@ public sealed class MatchService
     /// </summary>
     private static DateTime? EffectiveSortDate(DateTime? startsAt, DateTime? estimatedWindowStart) =>
         startsAt ?? estimatedWindowStart;
-
-    /// <summary>
-    /// Écran de Sélection (#118) accessible : Match daté et non annulé — sinon redirection vers
-    /// <c>/matchs</c>. Le Rôle Entraîneur/Admin est vérifié à part (<see cref="TrainingService.IsCoachOrAdminAsync"/>),
-    /// pas une propriété du Match. Pure — testée directement en unitaire.
-    /// </summary>
-    internal static bool CanAccessSelectionScreen(bool cancelled, DateTime? startsAt) =>
-        !cancelled && startsAt is not null;
-
-    /// <summary>
-    /// La Sélection est-elle figée (#89) ? Vrai une fois le Match passé — même logique que les
-    /// Réponses/Entraînements passés. Pure — testée directement en unitaire.
-    /// </summary>
-    internal static bool IsSelectionReadOnly(DateTime startsAt, DateTime now) => startsAt <= now;
-
-    /// <summary>
-    /// Double sélection (CONTEXT.md, issue #170) : pour chaque Joueur, les autres Matchs de la même
-    /// Équipe (Compétition différente) où il est déjà Sélectionné le même weekend que
-    /// <paramref name="currentMatch"/>. Pure — testée directement en unitaire.
-    /// </summary>
-    internal static Dictionary<Guid, IReadOnlyList<DoubleSelectionConflict>> FindDoubleSelectionConflicts(
-        MatchRow currentMatch,
-        IReadOnlyList<MatchRow> otherMatchesSameTeam,
-        IReadOnlyDictionary<Guid, string> competitionLabelById,
-        IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> selectedUserIdsByMatchId)
-    {
-        var conflictsByUserId = new Dictionary<Guid, List<DoubleSelectionConflict>>();
-        var candidates = otherMatchesSameTeam.Where(m =>
-            !m.Cancelled
-            && m.CompetitionId != currentMatch.CompetitionId
-            && m.StartsAt is not null
-            && ParisCalendar.IsSameWeekend(m.StartsAt.Value, currentMatch.StartsAt!.Value));
-
-        foreach (var candidate in candidates)
-        {
-            if (!selectedUserIdsByMatchId.TryGetValue(candidate.Id, out var selectedUserIds))
-            {
-                continue;
-            }
-
-            var conflict = new DoubleSelectionConflict(
-                competitionLabelById.GetValueOrDefault(candidate.CompetitionId, "?"), candidate.StartsAt!.Value);
-            foreach (var userId in selectedUserIds)
-            {
-                if (!conflictsByUserId.TryGetValue(userId, out var conflicts))
-                {
-                    conflicts = [];
-                    conflictsByUserId[userId] = conflicts;
-                }
-
-                conflicts.Add(conflict);
-            }
-        }
-
-        return conflictsByUserId.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<DoubleSelectionConflict>)kv.Value);
-    }
-
-    public readonly record struct DoubleSelectionConflict(string CompetitionLabel, DateTime StartsAt);
-
-    /// <summary>
-    /// Texte copié pour le partage WhatsApp de la Sélection (variante C retenue, issue #90) — en-tête
-    /// sobre (adversaire, date/heure, lieu) puis liste numérotée des Sélectionnés. StartsAtParis est
-    /// déjà converti à l'heure de Paris par l'appelant (même convention que MatchCard.FormatDate).
-    /// Pure — testée directement en unitaire.
-    /// </summary>
-    internal static string BuildSelectionCopyText(
-        string? opponent, DateTime startsAtParis, string? location, IReadOnlyList<string> selectedNames)
-    {
-        var lines = new List<string>
-        {
-            $"Sélection – Match vs {opponent ?? "Adversaire à confirmer"}",
-            $"{ParisCalendar.FormatDay(startsAtParis)}, {ParisCalendar.FormatTime(startsAtParis)}",
-        };
-        if (location is not null)
-        {
-            lines.Add(location);
-        }
-
-        lines.Add("");
-        lines.AddRange(selectedNames.Select((name, index) => $"{index + 1}. {name}"));
-
-        return string.Join('\n', lines);
-    }
 
     /// <summary>
     /// Ne garde que les Matchs dans l'horizon choisi (Préférences ⚙, spec §7.1), et exclut le Match

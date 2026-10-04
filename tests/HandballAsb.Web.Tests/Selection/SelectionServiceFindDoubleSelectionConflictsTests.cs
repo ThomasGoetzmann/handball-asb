@@ -1,13 +1,14 @@
 using HandballAsb.Web.Matches;
+using HandballAsb.Web.Selection;
 using HandballAsb.Web.Models;
 
-namespace HandballAsb.Web.Tests.Matches;
+namespace HandballAsb.Web.Tests.Selection;
 
 /// <summary>
-/// Tests unitaires de <c>MatchService.FindDoubleSelectionConflicts</c> (CONTEXT.md § Double
+/// Tests unitaires de <c>SelectionService.FindDoubleSelectionConflicts</c> (CONTEXT.md § Double
 /// sélection, issue #170) — pure, aucun accès Supabase, donc testable directement.
 /// </summary>
-public class MatchServiceFindDoubleSelectionConflictsTests
+public class SelectionServiceFindDoubleSelectionConflictsTests
 {
     private static readonly Guid TeamId = Guid.NewGuid();
 
@@ -29,7 +30,7 @@ public class MatchServiceFindDoubleSelectionConflictsTests
         var dimanche13 = Match(Guid.NewGuid(), Guid.NewGuid(), new DateTime(2026, 9, 13));
 
         // Act
-        var conflicts = MatchService.FindDoubleSelectionConflicts(
+        var conflicts = SelectionService.FindDoubleSelectionConflicts(
             dimanche13, otherMatchesSameTeam: [], competitionLabelById: new Dictionary<Guid, string>(),
             selectedUserIdsByMatchId: new Dictionary<Guid, IReadOnlyList<Guid>>());
 
@@ -53,11 +54,11 @@ public class MatchServiceFindDoubleSelectionConflictsTests
         };
 
         // Act
-        var conflicts = MatchService.FindDoubleSelectionConflicts(
+        var conflicts = SelectionService.FindDoubleSelectionConflicts(
             sm2Dimanche13, otherMatchesSameTeam: [sm1Samedi12], competitionLabelById, selectedUserIdsByMatchId);
 
         // Assert
-        Assert.Equal([new MatchService.DoubleSelectionConflict("SM1", sm1Samedi12.StartsAt!.Value)], conflicts[joueur]);
+        Assert.Equal([new SelectionService.DoubleSelectionConflict("SM1", sm1Samedi12.StartsAt!.Value)], conflicts[joueur]);
     }
 
     [Fact]
@@ -71,7 +72,7 @@ public class MatchServiceFindDoubleSelectionConflictsTests
         var selectedUserIdsByMatchId = new Dictionary<Guid, IReadOnlyList<Guid>> { [sm1Samedi12.Id] = [joueur] };
 
         // Act
-        var conflicts = MatchService.FindDoubleSelectionConflicts(
+        var conflicts = SelectionService.FindDoubleSelectionConflicts(
             sm1DimancheAutreMatch, [sm1Samedi12], new Dictionary<Guid, string>(), selectedUserIdsByMatchId);
 
         // Assert
@@ -88,7 +89,7 @@ public class MatchServiceFindDoubleSelectionConflictsTests
         var selectedUserIdsByMatchId = new Dictionary<Guid, IReadOnlyList<Guid>> { [sm1PasEncoreDate.Id] = [joueur] };
 
         // Act
-        var conflicts = MatchService.FindDoubleSelectionConflicts(
+        var conflicts = SelectionService.FindDoubleSelectionConflicts(
             sm2Dimanche13, [sm1PasEncoreDate], new Dictionary<Guid, string>(), selectedUserIdsByMatchId);
 
         // Assert
@@ -107,11 +108,11 @@ public class MatchServiceFindDoubleSelectionConflictsTests
         var selectedUserIdsByMatchId = new Dictionary<Guid, IReadOnlyList<Guid>> { [sm1SamediDejaJoue.Id] = [joueur] };
 
         // Act
-        var conflicts = MatchService.FindDoubleSelectionConflicts(
+        var conflicts = SelectionService.FindDoubleSelectionConflicts(
             sm2DimancheAVenir, [sm1SamediDejaJoue], competitionLabelById, selectedUserIdsByMatchId);
 
         // Assert
-        Assert.Equal([new MatchService.DoubleSelectionConflict("SM1", sm1SamediDejaJoue.StartsAt!.Value)], conflicts[joueur]);
+        Assert.Equal([new SelectionService.DoubleSelectionConflict("SM1", sm1SamediDejaJoue.StartsAt!.Value)], conflicts[joueur]);
     }
 
     [Fact]
@@ -125,7 +126,7 @@ public class MatchServiceFindDoubleSelectionConflictsTests
         var selectedUserIdsByMatchId = new Dictionary<Guid, IReadOnlyList<Guid>> { [sm1SamediAnnule.Id] = [joueur] };
 
         // Act
-        var conflicts = MatchService.FindDoubleSelectionConflicts(
+        var conflicts = SelectionService.FindDoubleSelectionConflicts(
             sm2Dimanche13, [sm1SamediAnnule], new Dictionary<Guid, string>(), selectedUserIdsByMatchId);
 
         // Assert
@@ -150,14 +151,14 @@ public class MatchServiceFindDoubleSelectionConflictsTests
         };
 
         // Act
-        var conflicts = MatchService.FindDoubleSelectionConflicts(
+        var conflicts = SelectionService.FindDoubleSelectionConflicts(
             sm2Dimanche13, [sm1Samedi12, coupeSamedi12], competitionLabelById, selectedUserIdsByMatchId);
 
         // Assert
         Assert.Equal(
             [
-                new MatchService.DoubleSelectionConflict("SM1", sm1Samedi12.StartsAt!.Value),
-                new MatchService.DoubleSelectionConflict("Coupe", coupeSamedi12.StartsAt!.Value),
+                new SelectionService.DoubleSelectionConflict("SM1", sm1Samedi12.StartsAt!.Value),
+                new SelectionService.DoubleSelectionConflict("Coupe", coupeSamedi12.StartsAt!.Value),
             ],
             conflicts[joueur]);
     }

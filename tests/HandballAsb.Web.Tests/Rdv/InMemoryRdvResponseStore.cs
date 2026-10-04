@@ -21,6 +21,12 @@ internal sealed class InMemoryRdvResponseStore : IRdvResponseStore
     public Task<ResponseRow?> FindResponseAsync(RdvKind kind, Guid rdvId, Guid userId) =>
         Task.FromResult(Responses.SingleOrDefault(r => r.UserId == userId && RdvIdOf(kind, r) == rdvId));
 
+    public Task<List<ResponseRow>> LoadResponsesAsync(RdvKind kind, IReadOnlyList<Guid> rdvIds) =>
+        Task.FromResult(Responses.Where(r => rdvIds.Contains(RdvIdOf(kind, r)!.Value)).ToList());
+
+    public Task<Dictionary<Guid, DateTime>> LoadSelectedAtByResponseIdAsync(IReadOnlyList<Guid> responseIds) =>
+        Task.FromResult(responseIds.Where(SelectedResponseIds.Contains).ToDictionary(id => id, _ => DateTime.UnixEpoch));
+
     public Task InsertResponseAsync(ResponseRow response)
     {
         response.Id = Guid.NewGuid();
