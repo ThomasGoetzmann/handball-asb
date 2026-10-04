@@ -56,29 +56,31 @@ else
                 <thead>
                     <tr>
                         <th rowspan="@(HeaderRowSpan(team.Id))">
-                            <button type="button" class="sort-button" title="Nom affiché"
+                            @InfoButton($"{team.Id}:name", "Nom affiché")
+                            <button type="button" class="sort-button"
                                     @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.DisplayName)">
                                 Joueur@(SortIndicator(team.Id, AttendanceStatsSortColumn.DisplayName))
                             </button>
                         </th>
                         <th rowspan="@(HeaderRowSpan(team.Id))">
+                            @InfoButton($"{team.Id}:rate", $"Taux de présence aux Entraînements passés {PeriodLabel} (Présent / total, Entraînements annulés exclus)")
                             <button type="button" class="sort-button"
-                                    title="@($"Taux de présence aux Entraînements passés {PeriodLabel} (Présent / total, Entraînements annulés exclus)")"
                                     @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.AttendanceRate)">
                                 Présence@(SortIndicator(team.Id, AttendanceStatsSortColumn.AttendanceRate))
                             </button>
                         </th>
                         <th rowspan="@(HeaderRowSpan(team.Id))">
+                            @InfoButton($"{team.Id}:reliability", $"A répondu (Présent ou Absent) aux Entraînements et Matchs passés {PeriodLabel}, Rdv annulés exclus")
                             <button type="button" class="sort-button"
-                                    title="@($"A répondu (Présent ou Absent) aux Entraînements et Matchs passés {PeriodLabel}, Rdv annulés exclus")"
                                     @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.ReliabilityRate)">
                                 Fiabilité@(SortIndicator(team.Id, AttendanceStatsSortColumn.ReliabilityRate))
                             </button>
                         </th>
                         @if (CompetitionsFor(team.Id).Count > 0)
                         {
-                            <th colspan="@CompetitionsFor(team.Id).Count" title="Sélections / Matchs connus de la Compétition, sur la Saison entière (non filtré par le Mois de départ)">
-                                Sélections sur la saison
+                            <th colspan="@CompetitionsFor(team.Id).Count">
+                                @InfoButton($"{team.Id}:selections", "Sélections / Matchs connus de la Compétition, sur la Saison entière (non filtré par le Mois de départ)")
+                                Sélections
                             </th>
                         }
                     </tr>
@@ -89,7 +91,6 @@ else
                             {
                                 <th>
                                     <button type="button" class="sort-button"
-                                            title="@($"Sélections en {competition.Label} / Matchs connus de la Compétition, sur la Saison")"
                                             @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.CompetitionSelections, competition.CompetitionId)">
                                         @competition.Label@(SortIndicator(team.Id, AttendanceStatsSortColumn.CompetitionSelections, competition.CompetitionId))
                                     </button>
@@ -131,6 +132,23 @@ else
     private IReadOnlyList<DateTime> _availableMonths = [];
     private string _seasonLabel = string.Empty;
     private DateTime? _startMonth;
+
+    // Une seule bulle d'aide ouverte à la fois ; un bouton (et non un title au survol) pour rester utilisable au tactile.
+    private string? _openInfoKey;
+
+    private void ToggleInfo(string key) => _openInfoKey = _openInfoKey == key ? null : key;
+
+    private RenderFragment InfoButton(string key, string text) => @<text>
+        <span class="info-wrap">
+            <button type="button" class="info-button" aria-label="Aide" aria-expanded="@(_openInfoKey == key)"
+                    @onclick="() => ToggleInfo(key)">i</button>
+            @if (_openInfoKey == key)
+            {
+                <span class="info-backdrop" @onclick="() => ToggleInfo(key)"></span>
+                <span class="info-text" role="tooltip">@text</span>
+            }
+        </span>
+    </text>;
 
     private string PeriodLabel => _startMonth is { } month ? $"depuis {MonthLabel(month).ToLowerInvariant()}" : "de la Saison";
 

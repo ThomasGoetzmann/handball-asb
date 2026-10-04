@@ -971,12 +971,69 @@ body {
     white-space: nowrap;
 }
 
+/* Bouton (i) d'aide des en-têtes de colonne : un tap ouvre/ferme une infobulle flottante
+   (hors flux, pour ne pas décaler les colonnes), sans dépendre du survol. */
+.info-wrap {
+    position: relative;
+    display: inline-block;
+    margin-right: .3rem;
+    vertical-align: middle;
+}
+
+.info-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: .95rem;
+    height: .95rem;
+    padding: 0;
+    border: 1px solid var(--accent);
+    border-radius: 50%;
+    background: none;
+    color: var(--accent);
+    font: italic 700 .65rem/1 serif;
+    cursor: pointer;
+}
+
+.info-button[aria-expanded="true"] {
+    background: var(--accent);
+    color: #fff;
+}
+
+/* Un tap en dehors de l'infobulle la referme. */
+.info-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+}
+
+.info-text {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 11;
+    width: max-content;
+    max-width: min(16rem, calc(100vw - 2rem));
+    margin-top: .3rem;
+    padding: .3rem .5rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--surface);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .3);
+    color: var(--ink);
+    font-size: .8rem;
+    font-weight: 400;
+    text-align: left;
+    white-space: normal;
+}
+
 /* Écran Statistiques (issue #121) : colonnes resserrées sur leur contenu (le nom le plus long,
    des en-têtes courts) plutôt qu'étirées sur toute la largeur comme .members-table par défaut. */
 .attendance-stats-table {
     width: auto;
 }
 
+.attendance-stats-table th,
 .attendance-stats-table td {
     white-space: nowrap;
 }
@@ -1635,4 +1692,4 @@ code {
 
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
-}
+}
