@@ -57,6 +57,46 @@ public sealed class MatchService
     public Task<bool> CanManageSelectionAsync(Guid teamId, Guid userId) =>
         _permissionChecker.HasPermissionAsync(userId, "gerer_selection_match", teamId);
 
+    /// <summary>
+    /// Matchs de l'écran Match : ceux de la Compétition choisie, ou de toutes les Équipes visibles
+    /// pour « Tous » (issue #160), triés ensemble par <see cref="OrderForDisplay(IReadOnlyList{MatchCardViewModel})"/>.
+    /// </summary>
+    public async Task<IReadOnlyList<MatchCardViewModel>> LoadForSelectionAsync(
+        IReadOnlyList<TrainingTeamOption> teamOptions, IReadOnlyList<MatchCompetitionOption> competitionOptions,
+        Guid? selectedCompetitionId, Guid currentUserId, MatchDisplayHorizon horizon, PastRdvVisibilityPreference pastVisibility)
+    {
+        // Une Équipe par chargement, en parallèle.
+        var cardsByTeam = await Task.WhenAll(
+            TeamIdsToLoad(teamOptions, competitionOptions, selectedCompetitionId)
+                .Select(teamId => LoadUpcomingAsync(teamId, currentUserId, horizon, pastVisibility)));
+        var cards = cardsByTeam.SelectMany(c => c).ToList();
+
+        if (selectedCompetitionId is { } competitionId)
+        {
+            cards = cards.Where(c => c.CompetitionId == competitionId).ToList();
+        }
+
+        return OrderForDisplay(cards);
+    }
+
+    /// <summary>
+    /// Équipes à charger : une Compétition précise choisie ne requiert que son Équipe (même
+    /// optimisation que <see cref="TrainingService.ResolveCreateTargetTeamId"/> côté « Tous » : jamais
+    /// besoin de tout recharger dès que le choix désambiguïse l'Équipe) ; « Tous » charge chaque
+    /// Équipe visible et fusionne (#159). Pure — testée directement en unitaire.
+    /// </summary>
+    internal static IReadOnlyList<Guid> TeamIdsToLoad(
+        IReadOnlyList<TrainingTeamOption> teamOptions, IReadOnlyList<MatchCompetitionOption> competitionOptions, Guid? selectedCompetitionId)
+    {
+        if (selectedCompetitionId is { } competitionId
+            && competitionOptions.FirstOrDefault(c => c.CompetitionId == competitionId) is { } competition)
+        {
+            return [competition.TeamId];
+        }
+
+        return teamOptions.Select(t => t.TeamId).ToList();
+    }
+
     public async Task<IReadOnlyList<MatchCardViewModel>> LoadUpcomingAsync(
         Guid teamId, Guid currentUserId, MatchDisplayHorizon horizon, PastRdvVisibilityPreference pastVisibility)
     {

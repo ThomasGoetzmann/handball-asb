@@ -100,6 +100,27 @@ public sealed class TrainingService
         return memberships.Models.Count > 0;
     }
 
+    /// <summary>
+    /// Entraînements de l'écran Entraînement : ceux de l'Équipe choisie, ou de toutes les Équipes
+    /// visibles pour « Tous » (issue #159), triés ensemble par date.
+    /// </summary>
+    public async Task<IReadOnlyList<TrainingCardViewModel>> LoadForSelectionAsync(
+        IReadOnlyList<TrainingTeamOption> teamOptions, Guid? selectedTeamId, Guid currentUserId, PastRdvVisibilityPreference pastVisibility)
+    {
+        // Une Équipe par chargement, en parallèle.
+        var cardsByTeam = await Task.WhenAll(
+            TeamIdsToLoad(teamOptions, selectedTeamId).Select(teamId => LoadUpcomingAsync(teamId, currentUserId, pastVisibility)));
+        return cardsByTeam.SelectMany(c => c).OrderBy(c => c.StartsAt).ToList();
+    }
+
+    /// <summary>
+    /// Équipes à charger : l'Équipe choisie seule, ou chaque Équipe visible pour « Tous » — jamais de
+    /// repli sur une seule Équipe implicite dès qu'il y en a plusieurs (issue #159). Pure — testée
+    /// directement en unitaire.
+    /// </summary>
+    internal static IReadOnlyList<Guid> TeamIdsToLoad(IReadOnlyList<TrainingTeamOption> teamOptions, Guid? selectedTeamId) =>
+        teamOptions.Where(t => selectedTeamId is null || t.TeamId == selectedTeamId).Select(t => t.TeamId).ToList();
+
     public async Task<IReadOnlyList<TrainingCardViewModel>> LoadUpcomingAsync(
         Guid teamId, Guid currentUserId, PastRdvVisibilityPreference pastVisibility)
     {

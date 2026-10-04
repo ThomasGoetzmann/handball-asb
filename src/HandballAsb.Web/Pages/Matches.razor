@@ -151,17 +151,8 @@ else
         _error = null;
         try
         {
-            // Une Équipe par chargement, en parallèle.
-            var cardsByTeam = await Task.WhenAll(
-                TeamIdsToLoad().Select(teamId => MatchService.LoadUpcomingAsync(teamId, userId, _horizon, _pastVisibility)));
-            var cards = cardsByTeam.SelectMany(c => c).ToList();
-
-            if (_selectedCompetitionId is { } competitionId)
-            {
-                cards = cards.Where(c => c.CompetitionId == competitionId).ToList();
-            }
-
-            _matches = MatchService.OrderForDisplay(cards);
+            _matches = await MatchService.LoadForSelectionAsync(
+                _teamOptions, _competitionOptions, _selectedCompetitionId, userId, _horizon, _pastVisibility);
         }
         catch (Exception)
         {
@@ -171,20 +162,6 @@ else
         {
             _loading = false;
         }
-    }
-
-    // Une Compétition précise choisie ne requiert de charger que son Équipe (même optimisation que
-    // TrainingService.ResolveCreateTargetTeamId côté "Tous" : jamais besoin de tout recharger dès
-    // que le choix désambiguïse l'Équipe) — "Tous" charge chaque Équipe visible et fusionne (#159).
-    private IReadOnlyList<Guid> TeamIdsToLoad()
-    {
-        if (_selectedCompetitionId is { } competitionId
-            && _competitionOptions.FirstOrDefault(c => c.CompetitionId == competitionId) is { } competition)
-        {
-            return [competition.TeamId];
-        }
-
-        return _teamOptions.Select(t => t.TeamId).ToList();
     }
 
     private async Task RespondAsync((MatchCardViewModel Match, string Value) payload)
@@ -200,20 +177,9 @@ else
             await MatchService.RespondAsync(payload.Match.TeamId, payload.Match.MatchId, payload.Match.StartsAt, userId, payload.Value);
             await ReloadAsync();
         }
-        catch (NotAPlayerException ex)
+        catch (Exception ex)
         {
-            var valueLabel = payload.Value == "present" ? "Présent" : "Absent";
-            _actionError =
-                $"Impossible de se marquer {valueLabel}. Ton utilisateur n'est pas configuré " +
-                $"en tant que 'Joueur' pour l'équipe {ex.TeamName}.";
-        }
-        catch (RdvFinishedException)
-        {
-            _actionError = "Impossible d'enregistrer la réponse : ce Match est déjà terminé.";
-        }
-        catch (Exception)
-        {
-            _actionError = "Impossible d'enregistrer la réponse.";
+            _actionError = RdvResponseMessages.Respond(ex, RdvKind.Match, payload.Value);
         }
     }
 
@@ -230,13 +196,9 @@ else
             await MatchService.CancelResponseAsync(match.MatchId, match.StartsAt, userId);
             await ReloadAsync();
         }
-        catch (RdvFinishedException)
+        catch (Exception ex)
         {
-            _actionError = "Impossible d'annuler la réponse : ce Match est déjà terminé.";
-        }
-        catch (Exception)
-        {
-            _actionError = "Impossible d'annuler la réponse.";
+            _actionError = RdvResponseMessages.CancelResponse(ex, RdvKind.Match);
         }
     }
 

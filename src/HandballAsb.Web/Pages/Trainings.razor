@@ -140,18 +140,7 @@ else
         _error = null;
         try
         {
-            // "Tous" charge chaque Équipe visible et fusionne (issue #159) — jamais de repli sur
-            // une seule Équipe implicite dès qu'il y en a plusieurs.
-            var teamsToLoad = _selectedTeamId is { } selectedId
-                ? _teamOptions.Where(t => t.TeamId == selectedId).ToList()
-                : _teamOptions;
-
-            // Une Équipe par chargement, en parallèle.
-            var cardsByTeam = await Task.WhenAll(
-                teamsToLoad.Select(team => TrainingService.LoadUpcomingAsync(team.TeamId, userId, _pastVisibility)));
-            var cards = cardsByTeam.SelectMany(c => c).ToList();
-
-            _occurrences = cards.OrderBy(c => c.StartsAt).ToList();
+            _occurrences = await TrainingService.LoadForSelectionAsync(_teamOptions, _selectedTeamId, userId, _pastVisibility);
         }
         catch (Exception)
         {
@@ -176,20 +165,9 @@ else
             await TrainingService.RespondAsync(payload.Occurrence.TeamId, payload.Occurrence, userId, payload.Value);
             await ReloadAsync();
         }
-        catch (NotAPlayerException ex)
+        catch (Exception ex)
         {
-            var valueLabel = payload.Value == "present" ? "Présent" : "Absent";
-            _actionError =
-                $"Impossible de se marquer {valueLabel}. Ton utilisateur n'est pas configuré " +
-                $"en tant que 'Joueur' pour l'équipe {ex.TeamName}.";
-        }
-        catch (RdvFinishedException)
-        {
-            _actionError = "Impossible d'enregistrer la réponse : cet Entraînement est déjà terminé.";
-        }
-        catch (Exception)
-        {
-            _actionError = "Impossible d'enregistrer la réponse.";
+            _actionError = RdvResponseMessages.Respond(ex, RdvKind.Training, payload.Value);
         }
     }
 
@@ -206,13 +184,9 @@ else
             await TrainingService.CancelResponseAsync(trainingId, occurrence.EndsAt, userId);
             await ReloadAsync();
         }
-        catch (RdvFinishedException)
+        catch (Exception ex)
         {
-            _actionError = "Impossible d'annuler la réponse : cet Entraînement est déjà terminé.";
-        }
-        catch (Exception)
-        {
-            _actionError = "Impossible d'annuler la réponse.";
+            _actionError = RdvResponseMessages.CancelResponse(ex, RdvKind.Training);
         }
     }
 
