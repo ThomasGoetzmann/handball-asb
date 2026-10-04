@@ -2,13 +2,14 @@
 @layout AppLayout
 @inherits AuthenticatedPageBase
 @using System.Globalization
+@using HandballAsb.Web.Device
 @using HandballAsb.Web.Auth
 @using HandballAsb.Web.Members
 @using HandballAsb.Web.Models
 @using HandballAsb.Web.Trainings
 @inject MembersService MembersService
 @inject TrainingService TrainingService
-@inject StatsStartMonthPreferenceStore StatsStartMonthPreferenceStore
+@inject DevicePreferences DevicePreferences
 
 @if (Authenticated is null)
 {
@@ -148,7 +149,7 @@ else
         var now = DateTime.UtcNow;
         _availableMonths = Season.AvailableStatsStartMonths(now);
         _seasonLabel = $"Saison {Season.StartDateFor(now).Year}";
-        _startMonth = Season.ResolveStatsStartMonth(StatsStartMonthPreferenceStore.Load(), now);
+        _startMonth = Season.ResolveStatsStartMonth(DevicePreferences.StatsStartMonth, now);
         await ReloadStatsAsync();
     }
 
@@ -158,7 +159,7 @@ else
         _startMonth = string.IsNullOrEmpty(value)
             ? null
             : DateTime.ParseExact(value, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
-        StatsStartMonthPreferenceStore.Save(value ?? string.Empty);
+        DevicePreferences.StatsStartMonth = value;
         await ReloadStatsAsync();
     }
 

@@ -5,6 +5,7 @@ using HandballAsb.Web.AppVersion;
 using HandballAsb.Web.Auth;
 using HandballAsb.Web.Caching;
 using HandballAsb.Web.Calendrier;
+using HandballAsb.Web.Device;
 using HandballAsb.Web.Home;
 using HandballAsb.Web.Matches;
 using HandballAsb.Web.Members;
@@ -75,41 +76,11 @@ builder.Services.AddScoped(sp =>
         ?? throw new InvalidOperationException("Configuration manquante : Push:VapidPublicKey (wwwroot/appsettings.json).");
     return new PushSubscriptionService(sp.GetRequiredService<Client>(), sp.GetRequiredService<PushInterop>(), vapidPublicKey);
 });
-builder.Services.AddScoped(sp =>
-{
-    // IJSInProcessRuntime : synchrone, Blazor WebAssembly uniquement — voir MatchHorizonPreferenceStore.
-    var jsRuntime = (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>();
-    return new MatchHorizonPreferenceStore(jsRuntime);
-});
-builder.Services.AddScoped(sp =>
-{
-    // IJSInProcessRuntime : synchrone, Blazor WebAssembly uniquement — voir MatchHorizonPreferenceStore.
-    var jsRuntime = (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>();
-    return new ThemePreferenceStore(jsRuntime);
-});
-builder.Services.AddScoped(sp =>
-{
-    // IJSInProcessRuntime : synchrone, Blazor WebAssembly uniquement — voir MatchHorizonPreferenceStore.
-    var jsRuntime = (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>();
-    return new HomeViewPreferenceStore(jsRuntime);
-});
-builder.Services.AddScoped(sp =>
-{
-    // IJSInProcessRuntime : synchrone, Blazor WebAssembly uniquement — voir MatchHorizonPreferenceStore.
-    var jsRuntime = (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>();
-    return new PastRdvVisibilityPreferenceStore(jsRuntime);
-});
-builder.Services.AddScoped(sp =>
-{
-    // IJSInProcessRuntime : synchrone, Blazor WebAssembly uniquement — voir MatchHorizonPreferenceStore.
-    var jsRuntime = (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>();
-    return new PushNotificationBannerDismissStore(jsRuntime);
-});
-builder.Services.AddScoped(sp =>
-{
-    // IJSInProcessRuntime : synchrone, Blazor WebAssembly uniquement — voir MatchHorizonPreferenceStore.
-    var jsRuntime = (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>();
-    return new StatsStartMonthPreferenceStore(jsRuntime);
-});
+// IJSInProcessRuntime : synchrone, Blazor WebAssembly uniquement.
+builder.Services.AddScoped(sp => (IJSInProcessRuntime)sp.GetRequiredService<IJSRuntime>());
+builder.Services.AddScoped<IDeviceStorage, LocalStorageDeviceStorage>();
+builder.Services.AddScoped<DevicePreferences>();
+builder.Services.AddScoped<ThemePreferenceStore>();
+builder.Services.AddScoped(sp => new PushNotificationBannerDismissStore(sp.GetRequiredService<IJSInProcessRuntime>()));
 
 await builder.Build().RunAsync();

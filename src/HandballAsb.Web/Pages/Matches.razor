@@ -1,6 +1,7 @@
 @page "/matchs"
 @layout AppLayout
 @inherits AuthenticatedPageBase
+@using HandballAsb.Web.Device
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Components.Matches
 @using HandballAsb.Web.Components.PushNotifications
@@ -9,8 +10,7 @@
 @using HandballAsb.Web.Trainings
 @inject MatchService MatchService
 @inject TrainingService TrainingService
-@inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
-@inject PastRdvVisibilityPreferenceStore PastRdvVisibilityPreferenceStore
+@inject DevicePreferences DevicePreferences
 
 @if (Authenticated is null)
 {
@@ -125,8 +125,8 @@ else
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
         _userId = authenticated.UserId;
-        _horizon = MatchHorizonPreferenceStore.Load();
-        _pastVisibility = PastRdvVisibilityPreferenceStore.Load();
+        _horizon = DevicePreferences.MatchHorizon;
+        _pastVisibility = DevicePreferences.PastRdvVisibility;
         _teamOptions = await TrainingService.LoadTeamOptionsAsync(authenticated.UserId);
         _competitionOptions = await MatchService.LoadCompetitionOptionsAsync(_teamOptions);
         await ReloadAsync();

@@ -3,11 +3,12 @@
 @inherits AuthenticatedPageBase
 @using HandballAsb.Web.Components.Trainings
 @using HandballAsb.Web.Components.PushNotifications
+@using HandballAsb.Web.Device
 @using HandballAsb.Web.Models
 @using HandballAsb.Web.Rdv
 @using HandballAsb.Web.Trainings
 @inject TrainingService TrainingService
-@inject PastRdvVisibilityPreferenceStore PastRdvVisibilityPreferenceStore
+@inject DevicePreferences DevicePreferences
 
 @if (Authenticated is null)
 {
@@ -116,7 +117,7 @@ else
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
         _userId = authenticated.UserId;
-        _pastVisibility = PastRdvVisibilityPreferenceStore.Load();
+        _pastVisibility = DevicePreferences.PastRdvVisibility;
         _teamOptions = await TrainingService.LoadTeamOptionsAsync(authenticated.UserId);
         await ReloadAsync();
     }

@@ -1,36 +1,28 @@
+using HandballAsb.Web.Device;
 using Microsoft.JSInterop;
 
 namespace HandballAsb.Web.Theme;
 
 /// <summary>
-/// Persiste le thème clair/sombre (Préférences ⚙, issue #45) en localStorage — même approche que
-/// <see cref="Matches.MatchHorizonPreferenceStore"/> : <see cref="IJSInProcessRuntime"/> pour un
-/// accès synchrone, disponible seulement en Blazor WebAssembly.
+/// Persiste le thème clair/sombre (Préférences ⚙, issue #45) via <see cref="DevicePreferences"/>
+/// et l'applique au document, ce qui demande <see cref="IJSInProcessRuntime"/>.
 /// </summary>
 public sealed class ThemePreferenceStore
 {
-    private const string StorageKey = "handball-asb.preferences.theme";
-
+    private readonly DevicePreferences _preferences;
     private readonly IJSInProcessRuntime _jsRuntime;
 
-    public ThemePreferenceStore(IJSInProcessRuntime jsRuntime)
+    public ThemePreferenceStore(DevicePreferences preferences, IJSInProcessRuntime jsRuntime)
     {
+        _preferences = preferences;
         _jsRuntime = jsRuntime;
     }
 
-    /// <summary>
-    /// Auto par défaut tant qu'aucun choix n'a encore été enregistré (suit la préférence système,
-    /// issue #109 ; revient sur l'écart explicite de la v1, issue #45).
-    /// </summary>
-    public ThemePreference Load()
-    {
-        var raw = _jsRuntime.Invoke<string?>("localStorage.getItem", StorageKey);
-        return Enum.TryParse<ThemePreference>(raw, out var theme) ? theme : ThemePreference.Auto;
-    }
+    public ThemePreference Load() => _preferences.Theme;
 
     public void Save(ThemePreference theme)
     {
-        _jsRuntime.InvokeVoid("localStorage.setItem", StorageKey, theme.ToString());
+        _preferences.Theme = theme;
         ApplyToDocument(theme);
     }
 

@@ -1,15 +1,14 @@
 @page "/preferences"
 @layout AppLayout
 @inherits AuthenticatedPageBase
+@using HandballAsb.Web.Device
 @using HandballAsb.Web.Home
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Models
 @using HandballAsb.Web.PushNotifications
 @using HandballAsb.Web.Rdv
 @using HandballAsb.Web.Theme
-@inject HomeViewPreferenceStore HomeViewPreferenceStore
-@inject MatchHorizonPreferenceStore MatchHorizonPreferenceStore
-@inject PastRdvVisibilityPreferenceStore PastRdvVisibilityPreferenceStore
+@inject DevicePreferences DevicePreferences
 @inject ThemePreferenceStore ThemePreferenceStore
 @inject PushSubscriptionService PushSubscriptionService
 @inject ILogger<Preferences> Logger
@@ -138,10 +137,10 @@ else
 
     protected override void OnInitialized()
     {
-        _currentHorizon = MatchHorizonPreferenceStore.Load();
-        _currentPastVisibility = PastRdvVisibilityPreferenceStore.Load();
+        _currentHorizon = DevicePreferences.MatchHorizon;
+        _currentPastVisibility = DevicePreferences.PastRdvVisibility;
         _currentTheme = ThemePreferenceStore.Load();
-        _currentHomeView = HomeViewPreferenceStore.Load();
+        _currentHomeView = DevicePreferences.HomeView;
     }
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
@@ -184,13 +183,13 @@ else
     private void SetHorizon(MatchDisplayHorizon horizon)
     {
         _currentHorizon = horizon;
-        MatchHorizonPreferenceStore.Save(horizon);
+        DevicePreferences.MatchHorizon = horizon;
     }
 
     private void SetPastVisibility(PastRdvVisibilityPreference pastVisibility)
     {
         _currentPastVisibility = pastVisibility;
-        PastRdvVisibilityPreferenceStore.Save(pastVisibility);
+        DevicePreferences.PastRdvVisibility = pastVisibility;
     }
 
     private void SetTheme(ThemePreference theme)
@@ -203,6 +202,6 @@ else
     private void SetHomeView(HomeViewPreference homeView)
     {
         _currentHomeView = homeView;
-        HomeViewPreferenceStore.Save(homeView);
+        DevicePreferences.HomeView = homeView;
     }
 }

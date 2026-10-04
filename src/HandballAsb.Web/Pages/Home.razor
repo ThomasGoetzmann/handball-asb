@@ -1,10 +1,11 @@
 @page "/"
 @layout LoginLayout
+@using HandballAsb.Web.Device
 @using HandballAsb.Web.Auth
 @using HandballAsb.Web.Home
 @using HandballAsb.Web.Trainings
 @inject AuthSession AuthSession
-@inject HomeViewPreferenceStore HomeViewPreferenceStore
+@inject DevicePreferences DevicePreferences
 @inject TrainingService TrainingService
 @inject NavigationManager NavigationManager
 @implements IDisposable
@@ -30,7 +31,7 @@
         if (state is AuthSessionState.Authenticated authenticated)
         {
             var hasAnyTeam = await TrainingService.HasAnyTeamAsync(authenticated.UserId);
-            var homeView = HomeViewPreferenceStore.Load();
+            var homeView = DevicePreferences.HomeView;
             NavigationManager.NavigateTo(HomeRedirectResolver.ResolveTargetPath(hasAnyTeam, homeView), replace: true);
         }
         else if (state is AuthSessionState.Anonymous)
