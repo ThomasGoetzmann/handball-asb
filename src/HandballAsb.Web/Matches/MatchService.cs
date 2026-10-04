@@ -551,30 +551,6 @@ public sealed class MatchService
     internal static bool IsSelectionReadOnly(DateTime startsAt, DateTime now) => startsAt <= now;
 
     /// <summary>
-    /// Deux Matchs tombent-ils sur le même weekend (CONTEXT.md § Double sélection) : vendredi,
-    /// samedi et dimanche d'une même semaine civile, jour entier, à l'heure de Paris comme
-    /// <see cref="FilterByHorizon"/>. Pure — testée directement en unitaire.
-    /// </summary>
-    internal static bool IsSameWeekend(DateTime a, DateTime b)
-    {
-        var anchorA = WeekendAnchor(TimeZoneInfo.ConvertTimeFromUtc(a, TrainingService.ParisTimeZone).Date);
-        var anchorB = WeekendAnchor(TimeZoneInfo.ConvertTimeFromUtc(b, TrainingService.ParisTimeZone).Date);
-        return anchorA is not null && anchorA == anchorB;
-    }
-
-    /// <summary>
-    /// Date du samedi d'ancrage du weekend contenant cette date — vendredi/samedi/dimanche
-    /// seulement, un Match en semaine (lundi-jeudi) n'appartient à aucun weekend.
-    /// </summary>
-    private static DateTime? WeekendAnchor(DateTime date) => date.DayOfWeek switch
-    {
-        DayOfWeek.Friday => date.AddDays(1),
-        DayOfWeek.Saturday => date,
-        DayOfWeek.Sunday => date.AddDays(-1),
-        _ => null,
-    };
-
-    /// <summary>
     /// Double sélection (CONTEXT.md, issue #170) : pour chaque Joueur, les autres Matchs de la même
     /// Équipe (Compétition différente) où il est déjà Sélectionné le même weekend que
     /// <paramref name="currentMatch"/>. Pure — testée directement en unitaire.
@@ -590,7 +566,7 @@ public sealed class MatchService
             !m.Cancelled
             && m.CompetitionId != currentMatch.CompetitionId
             && m.StartsAt is not null
-            && IsSameWeekend(m.StartsAt.Value, currentMatch.StartsAt!.Value));
+            && ParisCalendar.IsSameWeekend(m.StartsAt.Value, currentMatch.StartsAt!.Value));
 
         foreach (var candidate in candidates)
         {
@@ -627,14 +603,10 @@ public sealed class MatchService
     internal static string BuildSelectionCopyText(
         string? opponent, DateTime startsAtParis, string? location, IReadOnlyList<string> selectedNames)
     {
-        var culture = CultureInfo.GetCultureInfo("fr-FR");
-        var dayName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("dddd", culture));
-        var monthName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("MMMM", culture));
-
         var lines = new List<string>
         {
             $"Sélection – Match vs {opponent ?? "Adversaire à confirmer"}",
-            $"{dayName} {startsAtParis.Day} {monthName}, {startsAtParis:HH}h{startsAtParis:mm}",
+            $"{ParisCalendar.FormatDay(startsAtParis)}, {ParisCalendar.FormatTime(startsAtParis)}",
         };
         if (location is not null)
         {
@@ -674,11 +646,11 @@ public sealed class MatchService
             _ => throw new ArgumentOutOfRangeException(nameof(horizon), horizon, "Horizon inconnu."),
         };
 
-        var todayParis = TimeZoneInfo.ConvertTimeFromUtc(now, TrainingService.ParisTimeZone).Date;
+        var todayParis = ParisCalendar.DateOf(now);
 
         return matches
             .Where(m => m.StartsAt is null || !RdvVisibility.IsHidden(
-                TimeZoneInfo.ConvertTimeFromUtc(m.StartsAt.Value, TrainingService.ParisTimeZone).Date, todayParis, pastVisibility))
+                ParisCalendar.DateOf(m.StartsAt.Value), todayParis, pastVisibility))
             .Where(m => EffectiveSortDate(m.StartsAt, m.EstimatedWindowStart) is null || cutoff is null
                 || EffectiveSortDate(m.StartsAt, m.EstimatedWindowStart) <= cutoff)
             .ToList();

@@ -1,5 +1,6 @@
 @using System.Globalization
 @using HandballAsb.Web.Matches
+@using HandballAsb.Web.Models
 @using HandballAsb.Web.Trainings
 @inject MatchSelectionClipboard MatchSelectionClipboard
 
@@ -344,33 +345,15 @@
         if (Match.StartsAt is not { } startsAt)
         {
             return Match.EstimatedWindowStart is { } windowStart && Match.EstimatedWindowEnd is { } windowEnd
-                ? $"Date à confirmer · vers le {FormatWindow(windowStart, windowEnd)}"
+                ? $"Date à confirmer · vers le {ParisCalendar.FormatWindow(windowStart, windowEnd)}"
                 : "Date à confirmer";
         }
 
-        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone);
-        var culture = CultureInfo.GetCultureInfo("fr-FR");
-        var dayName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("dddd", culture));
-        var monthName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("MMMM", culture));
-        return $"{dayName} {startsAtParis.Day} {monthName}";
-    }
-
-    // Mois abrégé déjà en minuscules avec point en fr-FR (ex. "sept."), contrairement au mois complet
-    // ci-dessus qui est mis en majuscule pour l'affichage d'une date fixée.
-    private static string FormatWindow(DateTime start, DateTime end)
-    {
-        var culture = CultureInfo.GetCultureInfo("fr-FR");
-        return start.Month == end.Month
-            ? $"{start.Day}-{end.Day} {start.ToString("MMM", culture)}"
-            : $"{start.Day} {start.ToString("MMM", culture)}-{end.Day} {end.ToString("MMM", culture)}";
+        return ParisCalendar.FormatDay(ParisCalendar.FromUtc(startsAt));
     }
 
     // N'est appelée que si StartsAt est fixé (voir garde dans le balisage ci-dessus).
-    private string FormatTime()
-    {
-        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(Match.StartsAt!.Value, TrainingService.ParisTimeZone);
-        return $"{startsAtParis:HH}h{startsAtParis:mm}";
-    }
+    private string FormatTime() => ParisCalendar.FormatTime(ParisCalendar.FromUtc(Match.StartsAt!.Value));
 
     // GPS FFHB (champ GEO, issue #113) prioritaire quand disponible — plus précis qu'une recherche
     // texte sur le nom de la salle. Fallback texte sinon (Matchs manuels, ou pas encore back-fillés).

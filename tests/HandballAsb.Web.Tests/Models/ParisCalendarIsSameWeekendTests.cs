@@ -1,12 +1,12 @@
-using HandballAsb.Web.Matches;
+using HandballAsb.Web.Models;
 
-namespace HandballAsb.Web.Tests.Matches;
+namespace HandballAsb.Web.Tests.Models;
 
 /// <summary>
-/// Tests unitaires de <c>MatchService.IsSameWeekend</c> (CONTEXT.md § Double sélection) — pure,
+/// Tests unitaires de <c>ParisCalendar.IsSameWeekend</c> (CONTEXT.md § Double sélection) — pure,
 /// aucun accès Supabase, donc testable directement.
 /// </summary>
-public class MatchServiceIsSameWeekendTests
+public class ParisCalendarIsSameWeekendTests
 {
     [Fact]
     public void SamediEtDimancheDuMemeWeekendSontLeMemeWeekend()
@@ -16,7 +16,7 @@ public class MatchServiceIsSameWeekendTests
         var dimanche = new DateTime(2026, 9, 13);
 
         // Act
-        var same = MatchService.IsSameWeekend(samedi, dimanche);
+        var same = ParisCalendar.IsSameWeekend(samedi, dimanche);
 
         // Assert
         Assert.True(same);
@@ -30,7 +30,7 @@ public class MatchServiceIsSameWeekendTests
         var samediSuivant = new DateTime(2026, 9, 19);
 
         // Act
-        var same = MatchService.IsSameWeekend(samedi12, samediSuivant);
+        var same = ParisCalendar.IsSameWeekend(samedi12, samediSuivant);
 
         // Assert
         Assert.False(same);
@@ -44,7 +44,7 @@ public class MatchServiceIsSameWeekendTests
         var dimanche = new DateTime(2026, 9, 13);
 
         // Act
-        var same = MatchService.IsSameWeekend(vendredi, dimanche);
+        var same = ParisCalendar.IsSameWeekend(vendredi, dimanche);
 
         // Assert
         Assert.True(same);
@@ -59,7 +59,7 @@ public class MatchServiceIsSameWeekendTests
         var samediPrecedent = new DateTime(2026, 9, 12);
 
         // Act
-        var same = MatchService.IsSameWeekend(lundi, samediPrecedent);
+        var same = ParisCalendar.IsSameWeekend(lundi, samediPrecedent);
 
         // Assert
         Assert.False(same);

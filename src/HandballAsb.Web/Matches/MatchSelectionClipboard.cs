@@ -1,5 +1,5 @@
+using HandballAsb.Web.Models;
 using HandballAsb.Web.Auth;
-using HandballAsb.Web.Trainings;
 
 namespace HandballAsb.Web.Matches;
 
@@ -20,7 +20,7 @@ public sealed class MatchSelectionClipboard
 
     public ValueTask CopyAsync(string? opponent, DateTime startsAtUtc, string? location, IReadOnlyList<string> selectedNames)
     {
-        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAtUtc, TrainingService.ParisTimeZone);
+        var startsAtParis = ParisCalendar.FromUtc(startsAtUtc);
         var text = MatchService.BuildSelectionCopyText(opponent, startsAtParis, location, selectedNames);
         return _browserInterop.CopyToClipboardAsync(text);
     }

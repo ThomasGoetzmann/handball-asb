@@ -73,22 +73,11 @@ public sealed class CalendrierService
     /// </summary>
     internal static string SectionHeader(CalendrierSection section) => section.Kind switch
     {
-        CalendrierSectionKind.Day => FormatDayHeader(section.Date!.Value),
+        CalendrierSectionKind.Day => ParisCalendar.FormatDay(section.Date!.Value),
         CalendrierSectionKind.JourAConfirmer => "Jour à confirmer",
         CalendrierSectionKind.AConfirmer => "À confirmer",
         _ => throw new ArgumentOutOfRangeException(nameof(section), section.Kind, "Section inconnue."),
     };
-
-    // Même format que MatchCard.FormatDate ("Samedi 26 Septembre") — le jour calendaire d'une
-    // section Day est déjà résolu à l'heure de Paris par BuildSections. Déplacé depuis
-    // Calendrier.razor (issue #199).
-    internal static string FormatDayHeader(DateTime date)
-    {
-        var culture = CultureInfo.GetCultureInfo("fr-FR");
-        var dayName = culture.TextInfo.ToTitleCase(date.ToString("dddd", culture));
-        var monthName = culture.TextInfo.ToTitleCase(date.ToString("MMMM", culture));
-        return $"{dayName} {date.Day} {monthName}";
-    }
 
     // "Heure : " pour un jour exact (issue #190) ; "Heure à confirmer : " pour les deux
     // sous-sections sans heure connue (Jour à confirmer/À confirmer). Déplacé depuis
@@ -96,11 +85,7 @@ public sealed class CalendrierService
     internal static string TimePrefix(CalendrierSectionKind kind, CalendrierMatchRow match) =>
         kind == CalendrierSectionKind.Day ? $"{FormatTime(match.StartsAt!.Value)} : " : "Heure à confirmer : ";
 
-    private static string FormatTime(DateTime startsAt)
-    {
-        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone);
-        return $"{startsAtParis:HH}h{startsAtParis:mm}";
-    }
+    private static string FormatTime(DateTime startsAt) => ParisCalendar.FormatTime(ParisCalendar.FromUtc(startsAt));
 
     /// <summary>
     /// Texte d'un cadre Weekend/SoloDay pour l'icône de copie (issue #199) : reprend le format
@@ -177,12 +162,7 @@ public sealed class CalendrierService
     // (CONTEXT.md § Journée) — place la sous-section "Jour à confirmer" en fin de ce weekend. Un
     // jour de semaine (lundi-jeudi, cas non prévu par la FFHB pour une Journée) reste sa propre
     // clé, sans notion de weekend à étendre.
-    private static DateTime WeekendEndAnchor(DateTime date) => date.DayOfWeek switch
-    {
-        DayOfWeek.Friday => date.AddDays(2),
-        DayOfWeek.Saturday => date.AddDays(1),
-        _ => date,
-    };
+    private static DateTime WeekendEndAnchor(DateTime date) => ParisCalendar.WeekendOf(date) ?? date;
 
     /// <summary>
     /// Regroupe les <see cref="CalendrierSection"/> déjà construites par <see cref="BuildSections"/>
@@ -248,14 +228,12 @@ public sealed class CalendrierService
     // un jour de semaine, jamais rattaché à un weekend.
     private static DateTime? WeekendAnchor(CalendrierSection section) => section.Kind switch
     {
-        CalendrierSectionKind.Day when section.Date!.Value.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday or DayOfWeek.Sunday
-            => WeekendEndAnchor(section.Date.Value),
+        CalendrierSectionKind.Day => ParisCalendar.WeekendOf(section.Date!.Value),
         CalendrierSectionKind.JourAConfirmer => section.Date,
         _ => null,
     };
 
     // Un Match daté est stocké en UTC (timestamptz) ; son jour calendaire d'affichage se lit à
     // l'heure de Paris (même convention que MatchCard.FormatDate).
-    private static DateTime ToParisDate(DateTime startsAt) =>
-        TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone).Date;
+    private static DateTime ToParisDate(DateTime startsAt) => ParisCalendar.DateOf(startsAt);
 }

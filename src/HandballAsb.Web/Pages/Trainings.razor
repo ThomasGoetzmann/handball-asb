@@ -226,7 +226,7 @@ else
         _actionError = null;
         try
         {
-            var dateParis = TimeZoneInfo.ConvertTimeFromUtc(occurrence.StartsAt, TrainingService.ParisTimeZone).Date;
+            var dateParis = ParisCalendar.DateOf(occurrence.StartsAt);
             await TrainingService.CreateCancellationAsync(occurrence.TeamId, dateParis, dateParis, null, userId);
             await ReloadAsync();
         }

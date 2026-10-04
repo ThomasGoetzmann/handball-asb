@@ -35,7 +35,7 @@ public class CalendrierServiceBuildSectionsTests
     public void UnSeulMatchDate_CreeUneSectionJourUnique()
     {
         // Arrange — 26 septembre 2026 18h UTC = samedi, aucune conversion de fuseau nécessaire pour
-        // que ce test reste indépendant de MatchService.ParisTimeZone.
+        // que ce test reste indépendant de ParisCalendar.TimeZone.
         var match = Match(startsAt: new DateTime(2026, 9, 26, 18, 0, 0, DateTimeKind.Utc));
 
         // Act

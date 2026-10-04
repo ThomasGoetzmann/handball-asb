@@ -1,4 +1,5 @@
 @using System.Globalization
+@using HandballAsb.Web.Models
 @using HandballAsb.Web.Trainings
 
 <div class="card @(Occurrence.Cancelled || Occurrence.Finished ? "muted" : "")">
@@ -269,19 +270,8 @@
     }
 
     // Affichage toujours en heure de Paris (spec §3.2), indépendamment du fuseau du navigateur.
-    private string FormatDate()
-    {
-        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(Occurrence.StartsAt, TrainingService.ParisTimeZone);
-        var culture = CultureInfo.GetCultureInfo("fr-FR");
-        var dayName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("dddd", culture));
-        var monthName = culture.TextInfo.ToTitleCase(startsAtParis.ToString("MMMM", culture));
-        return $"{dayName} {startsAtParis.Day} {monthName}";
-    }
+    private string FormatDate() => ParisCalendar.FormatDay(ParisCalendar.FromUtc(Occurrence.StartsAt));
 
-    private string FormatTime()
-    {
-        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(Occurrence.StartsAt, TrainingService.ParisTimeZone);
-        var endsAtParis = TimeZoneInfo.ConvertTimeFromUtc(Occurrence.EndsAt, TrainingService.ParisTimeZone);
-        return $"{startsAtParis:HH}h{startsAtParis:mm} – {endsAtParis:HH}h{endsAtParis:mm}";
-    }
+    private string FormatTime() =>
+        $"{ParisCalendar.FormatTime(ParisCalendar.FromUtc(Occurrence.StartsAt))} – {ParisCalendar.FormatTime(ParisCalendar.FromUtc(Occurrence.EndsAt))}";
 }

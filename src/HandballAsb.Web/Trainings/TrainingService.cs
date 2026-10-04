@@ -22,10 +22,6 @@ public sealed class TrainingService
     // en suffixe du badge "Annulé" (voir ResolveCancellationReason).
     private const string DefaultCancellationReason = "Entraînement annulé";
 
-    // internal : réutilisé par TrainingCard pour l'affichage (conversion UTC -> Europe/Paris),
-    // une seule résolution de fuseau pour tout l'écran.
-    internal static readonly TimeZoneInfo ParisTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris");
-
     private readonly Supabase.Client _client;
     private readonly PermissionChecker _permissionChecker;
     private readonly ReferenceDataCache _referenceCache;
@@ -114,7 +110,7 @@ public sealed class TrainingService
             return cached.Cards;
         }
 
-        var nowParis = TimeZoneInfo.ConvertTimeFromUtc(now, ParisTimeZone);
+        var nowParis = ParisCalendar.FromUtc(now);
         var horizonEndDate = nowParis.Date.AddDays(HorizonDays);
 
         // Requêtes indépendantes : en parallèle plutôt qu'awaited en série.
@@ -152,7 +148,7 @@ public sealed class TrainingService
             var cancelled = occurrence.Materialized?.Cancelled ?? false;
             var cancellationReason = cancelled
                 ? ResolveCancellationReason(
-                    cancellations, TimeZoneInfo.ConvertTimeFromUtc(occurrence.StartsAt, ParisTimeZone).Date)
+                    cancellations, ParisCalendar.DateOf(occurrence.StartsAt))
                 : null;
 
             cards.Add(new TrainingCardViewModel(
@@ -484,8 +480,8 @@ public sealed class TrainingService
 
                 var startsAtParis = date + slot.StartTime;
                 var endsAtParis = date + slot.EndTime;
-                var startsAtUtc = ParisToUtc(startsAtParis);
-                var endsAtUtc = ParisToUtc(endsAtParis);
+                var startsAtUtc = ParisCalendar.ToUtc(startsAtParis);
+                var endsAtUtc = ParisCalendar.ToUtc(endsAtParis);
 
                 if (materializedByStartsAt.TryGetValue(startsAtUtc, out var materialized))
                 {
@@ -517,7 +513,7 @@ public sealed class TrainingService
                 continue;
             }
 
-            var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(training.StartsAt, ParisTimeZone);
+            var startsAtParis = ParisCalendar.FromUtc(training.StartsAt);
             if (RdvVisibility.IsHidden(startsAtParis.Date, nowParis.Date, pastVisibility) || startsAtParis.Date > horizonEndDateParis)
             {
                 continue;
@@ -549,7 +545,7 @@ public sealed class TrainingService
                     continue;
                 }
 
-                result.Add((ParisToUtc(date + slot.StartTime), ParisToUtc(date + slot.EndTime)));
+                result.Add((ParisCalendar.ToUtc(date + slot.StartTime), ParisCalendar.ToUtc(date + slot.EndTime)));
             }
         }
 
@@ -575,9 +571,6 @@ public sealed class TrainingService
         return mostRecent.Reason == DefaultCancellationReason ? null : mostRecent.Reason;
     }
 
-    private static DateTime ParisToUtc(DateTime parisLocal) =>
-        TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(parisLocal, DateTimeKind.Unspecified), ParisTimeZone);
-
     /// <summary>
     /// Sélectionne, parmi les Entraînements déjà matérialisés, ceux qui tombent dans une plage
     /// d'annulation et ne sont pas déjà cancelled=true (spec §4 étape 3). Pure — testée directement en unitaire.
@@ -589,7 +582,7 @@ public sealed class TrainingService
             .Where(t => !t.Cancelled)
             .Where(t =>
             {
-                var startsAtDateParis = TimeZoneInfo.ConvertTimeFromUtc(t.StartsAt, ParisTimeZone).Date;
+                var startsAtDateParis = ParisCalendar.DateOf(t.StartsAt);
                 return startsAtDateParis >= startDate.Date && startsAtDateParis <= endDate.Date;
             })
             .ToList();

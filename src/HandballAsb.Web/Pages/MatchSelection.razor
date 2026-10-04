@@ -146,12 +146,8 @@ else if (_match is not null)
 
     // Même convention d'affichage que MatchCard.FormatDate (heure de Paris), en abrégé (ex. "sam.
     // 12") : le détail d'un conflit de Double sélection tient sur une ligne courte.
-    private static string FormatConflictDate(DateTime startsAt)
-    {
-        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone);
-        var culture = CultureInfo.GetCultureInfo("fr-FR");
-        return $"{startsAtParis.ToString("ddd", culture)} {startsAtParis.Day}";
-    }
+    private static string FormatConflictDate(DateTime startsAt) =>
+        ParisCalendar.FormatShortDay(ParisCalendar.FromUtc(startsAt));
 
     // Rang de Sélection (1er, 2e, ...) : indique à l'Entraîneur le combientième Joueur il est en
     // train de sélectionner. Basé sur SelectedAt, pas sur l'ordre d'affichage — recalculé à chaque

@@ -1,3 +1,4 @@
+@using HandballAsb.Web.Models
 @using HandballAsb.Web.Trainings
 @inject TrainingService TrainingService
 
@@ -94,8 +95,8 @@
             endsAtUtc = EditingOccurrence.EndsAt;
         }
 
-        var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAtUtc, TrainingService.ParisTimeZone);
-        var endsAtParis = TimeZoneInfo.ConvertTimeFromUtc(endsAtUtc, TrainingService.ParisTimeZone);
+        var startsAtParis = ParisCalendar.FromUtc(startsAtUtc);
+        var endsAtParis = ParisCalendar.FromUtc(endsAtUtc);
         _date = startsAtParis.Date;
         _startTime = TimeOnly.FromDateTime(startsAtParis);
         _endTime = TimeOnly.FromDateTime(endsAtParis);
@@ -111,8 +112,8 @@
         _error = null;
         try
         {
-            var startsAt = ParisToUtc(_date + _startTime.ToTimeSpan());
-            var endsAt = ParisToUtc(_date + _endTime.ToTimeSpan());
+            var startsAt = ParisCalendar.ToUtc(_date + _startTime.ToTimeSpan());
+            var endsAt = ParisCalendar.ToUtc(_date + _endTime.ToTimeSpan());
             if (_targetTrainingId is { } trainingId)
             {
                 await TrainingService.UpdateManualAsync(trainingId, startsAt, endsAt);
@@ -140,8 +141,4 @@
 
     private Task Close() => OnClose.InvokeAsync();
 
-    // Saisie en heure de Paris comme partout ailleurs dans l'écran Entraînement (spec §3.2),
-    // même conversion que TrainingService.ComputeOccurrences.
-    private static DateTime ParisToUtc(DateTime parisLocal) =>
-        TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(parisLocal, DateTimeKind.Unspecified), TrainingService.ParisTimeZone);
 }

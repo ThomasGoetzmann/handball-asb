@@ -120,7 +120,7 @@
         _undated = match.StartsAt is null;
         if (match.StartsAt is { } startsAt)
         {
-            var startsAtParis = TimeZoneInfo.ConvertTimeFromUtc(startsAt, TrainingService.ParisTimeZone);
+            var startsAtParis = ParisCalendar.FromUtc(startsAt);
             _date = startsAtParis.Date;
             _time = TimeOnly.FromDateTime(startsAtParis);
         }
@@ -133,7 +133,7 @@
         try
         {
             var isHome = _isHomeSelection == "true";
-            var startsAt = _undated ? (DateTime?)null : ParisToUtc(_date + _time.ToTimeSpan());
+            var startsAt = _undated ? (DateTime?)null : ParisCalendar.ToUtc(_date + _time.ToTimeSpan());
             if (EditingId is { } matchId)
             {
                 await MatchService.UpdateManualAsync(matchId, _competitionId, _opponent, isHome, startsAt, _location);
@@ -162,6 +162,4 @@
     private Task Close() => OnClose.InvokeAsync();
 
     // Saisie en heure de Paris comme partout ailleurs dans l'écran Match (spec §3.2).
-    private static DateTime ParisToUtc(DateTime parisLocal) =>
-        TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(parisLocal, DateTimeKind.Unspecified), TrainingService.ParisTimeZone);
 }
