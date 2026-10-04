@@ -6,7 +6,14 @@
     <h1>handball-asb</h1>
 
     <form @onsubmit="ConnectAsync" @onsubmit:preventDefault="true">
-        <input type="email" @bind="_email" @bind:event="oninput" placeholder="Ton email" required />
+        @* type="text" et non "email" : le champ accepte aussi l'alias « admin », que la validation navigateur refuserait. *@
+        <input type="text" inputmode="email" autocapitalize="none" autocomplete="username" spellcheck="false"
+               @bind="Email" @bind:event="oninput" placeholder="Ton email" required />
+        @if (ShowPassword)
+        {
+            <input type="password" autocomplete="current-password" @bind="_password" @bind:event="oninput"
+                   placeholder="Mot de passe" required />
+        }
         <button type="submit" disabled="@_connecting">Se connecter</button>
     </form>
     @if (_error is not null)
@@ -19,14 +26,42 @@
     private const string UnknownEmailError = "Cet email n'est pas encore enregistré. Demande à ton entraîneur ou à l'admin de créer ton compte.";
     private const string GenericError = "Une erreur est survenue. Réessaie.";
 
+    // Alias de saisie du compte Admin principal : seul le mot est connu du navigateur, l'email
+    // qu'il désigne est résolu côté serveur (Edge Function) et ne transite jamais ici.
+    private const string AdminAlias = "admin";
+
     private string _email = string.Empty;
+    private string _password = string.Empty;
+    private bool _passwordRequired;
     private bool _connecting;
     private string? _error;
 
-    // Aucun envoi d'email, aucun clic sur un lien : l'Edge Function generate-login-link génère
+    private bool IsAdminAlias => _email.Trim().Equals(AdminAlias, StringComparison.OrdinalIgnoreCase);
+
+    // Le champ mot de passe apparaît pour l'alias, ou dès que le serveur a répondu que ce compte en a un.
+    private bool ShowPassword => _passwordRequired || IsAdminAlias;
+
+    private string Email
+    {
+        get => _email;
+        set
+        {
+            if (_email == value)
+            {
+                return;
+            }
+
+            // Changer d'identifiant invalide le « mot de passe requis » appris pour le précédent.
+            _email = value;
+            _passwordRequired = false;
+            _password = string.Empty;
+        }
+    }
+
+    // Aucun envoi d'email, aucun clic sur un lien : l'Edge Function login génère
     // un lien magique (service_role, jamais exposée au navigateur) et en extrait le hashed_token,
     // que le client échange lui-même (VerifyTokenHash) pour établir la session en place.
-    // Voir LoginLinkClient, AuthSession.SignInWithTokenHashAsync et supabase/functions/generate-login-link,
+    // Voir LoginLinkClient, AuthSession.SignInWithTokenHashAsync et supabase/functions/login-link,
     // et le compromis de sécurité v1 assumé (à revoir en v2, voir #34).
     private async Task ConnectAsync()
     {
@@ -35,13 +70,24 @@
         try
         {
             var origin = await BrowserInterop.GetOriginAsync();
-            var result = await LoginLinkClient.GenerateAsync(_email, origin);
+            var result = await LoginLinkClient.GenerateAsync(_email, origin, ShowPassword ? _password : null);
+
+            if (result.PasswordRequired)
+            {
+                // Compte protégé : pas une erreur, on demande simplement le mot de passe.
+                _passwordRequired = true;
+                return;
+            }
 
             if (result.HashedToken is null)
             {
                 // unknown_email distingue un email réellement inconnu (le seul cas où demander
                 // la création du compte est la bonne réponse) d'un échec technique de génération.
-                _error = result.UnknownEmail ? UnknownEmailError : GenericError;
+                // Avec un mot de passe saisi, le message du serveur est voulu (identifiants incorrects,
+                // compte Admin non configuré) et ne révèle pas l'existence du compte.
+                _error = result.UnknownEmail ? UnknownEmailError
+                    : ShowPassword ? result.Error ?? GenericError
+                    : GenericError;
                 return;
             }
 
