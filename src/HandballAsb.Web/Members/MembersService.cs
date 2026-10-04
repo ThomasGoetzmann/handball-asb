@@ -418,8 +418,9 @@ public sealed class MembersService
     }
 
     /// <summary>
-    /// Charge et assemble la section Taux de présence de l'écran Membres pour une Équipe (issue
-    /// #121, résolution #95) — voir <see cref="BuildAttendanceStatsRows"/>.
+    /// Charge la section Taux de présence de l'écran Statistiques pour une Équipe (issue #121,
+    /// résolution #95) : une ligne par Joueur actif, calculée en base (RPC
+    /// <c>get_attendance_stats</c>, testée en pgTAP).
     /// </summary>
     public async Task<IReadOnlyList<AttendanceStatsRow>> LoadAttendanceStatsAsync(Guid teamId, DateTime? startMonth = null)
     {
@@ -433,116 +434,5 @@ public sealed class MembersService
 
         var rows = await _client.Rpc<List<AttendanceStatsRpcRow>>("get_attendance_stats", parameters) ?? [];
         return rows.Select(r => r.ToAttendanceStatsRow()).ToList();
-    }
-
-    /// <summary>
-    /// Construit la section Taux de présence de l'écran Statistiques (issue #121, résolution #95) :
-    /// une ligne par Utilisateur ayant une Adhésion Joueur active sur l'Équipe, avec son Taux de
-    /// présence Entraînement, ses Sélections Match ventilées par Compétition, et sa Fiabilité (a-t-il répondu du
-    /// tout aux Rdv passés, retour utilisateur post-livraison), sur la Saison en cours
-    /// (<see cref="Season"/>). Pure — testée directement en unitaire.
-    /// </summary>
-    internal static List<AttendanceStatsRow> BuildAttendanceStatsRows(
-        IReadOnlyList<UserRow> users,
-        IReadOnlyList<MembershipRow> memberships,
-        IReadOnlyList<RoleRow> roles,
-        Guid teamId,
-        IReadOnlyList<TrainingRow> trainings,
-        IReadOnlyList<MatchRow> matches,
-        IReadOnlyList<ResponseRow> responses,
-        IReadOnlyList<MatchSelectionRow> selections,
-        DateTime now,
-        DateTime? startMonth = null,
-        IReadOnlyList<CompetitionRow>? competitions = null,
-        string? teamName = null)
-    {
-        var displayNameByUserId = users.ToDictionary(u => u.Id, u => u.DisplayName);
-        var playerRoleId = roles.Single(r => r.Name == "player").Id;
-        var activePlayerUserIds = memberships
-            .Where(m => m.TeamId == teamId && m.RoleId == playerRoleId && m.EndDate is null)
-            .Select(m => m.UserId)
-            .Distinct()
-            .ToList();
-
-        // Jamais avant le début de la Saison en cours,
-        // même si le mois de départ demandé appartient à une Saison précédente.
-        var seasonStartDate = startMonth is { } month && month > Season.StartDateFor(now)
-            ? month
-            : Season.StartDateFor(now);
-
-        var pastTrainingIds = trainings
-            .Where(t => t.TeamId == teamId && !t.Cancelled && t.StartsAt >= seasonStartDate && t.StartsAt < now)
-            .Select(t => t.Id)
-            .ToHashSet();
-        var totalTrainingCount = pastTrainingIds.Count;
-
-        var presentTrainingCountByUserId = responses
-            .Where(r => r.UserId is not null && r.TrainingId is { } trainingId
-                && pastTrainingIds.Contains(trainingId) && r.Value == "present")
-            .GroupBy(r => r.UserId!.Value)
-            .ToDictionary(g => g.Key, g => g.Count());
-
-        // Sélections par Compétition : toujours sur la Saison entière (jamais filtrées par le Mois de
-        // départ). Un Match sans date (Journée à confirmer) compte parmi les Matchs connus ; un Match
-        // annulé n'est ni connu ni sélectionnable (CONTEXT.md § Taux de présence).
-        var currentSeasonStart = Season.StartDateFor(now);
-        var seasonMatches = matches
-            .Where(m => m.TeamId == teamId && !m.Cancelled && (m.StartsAt is not { } startsAt || startsAt >= currentSeasonStart))
-            .ToList();
-        var knownMatchCountByCompetitionId = seasonMatches
-            .GroupBy(m => m.CompetitionId)
-            .ToDictionary(g => g.Key, g => g.Count());
-        var seasonMatchById = seasonMatches.ToDictionary(m => m.Id);
-        var responseById = responses.ToDictionary(r => r.Id);
-
-        var selectionCountByUserAndCompetition = selections
-            .Where(s => responseById.TryGetValue(s.ResponseId, out var response)
-                && response.UserId is not null && response.MatchId is { } matchId && seasonMatchById.ContainsKey(matchId))
-            .GroupBy(s => (UserId: responseById[s.ResponseId].UserId!.Value,
-                CompetitionId: seasonMatchById[responseById[s.ResponseId].MatchId!.Value].CompetitionId))
-            .ToDictionary(g => g.Key, g => g.Count());
-
-        var competitionColumns = (competitions ?? [])
-            .Where(c => knownMatchCountByCompetitionId.ContainsKey(c.Id))
-            // Championnats de l'Équipe (libellé commençant par son nom, ex. SM1/SM2 pour SM) avant
-            // les autres Compétitions (Coupes…), même convention que le libellé du Calendrier.
-            .OrderBy(c => teamName is not null && c.Label.StartsWith(teamName, StringComparison.Ordinal) ? 0 : 1)
-            .ThenBy(c => c.Label, StringComparer.Ordinal)
-            .ToList();
-
-        // Fiabilité (retour utilisateur post-livraison) : a-t-il répondu du tout — Présent ou
-        // Absent, peu importe lequel — sur les Rdv (Entraînement + Match) passés de la Saison,
-        // Entraînement/Match annulé exclu (jamais sollicité de Réponse, CONTEXT.md § Annulation).
-        var pastMatchIds = matches
-            .Where(m => m.TeamId == teamId && !m.Cancelled && m.StartsAt is { } startsAt
-                && startsAt >= seasonStartDate && startsAt < now)
-            .Select(m => m.Id)
-            .ToHashSet();
-        var totalRdvCount = pastTrainingIds.Count + pastMatchIds.Count;
-
-        var respondedRdvCountByUserId = responses
-            .Where(r => r.UserId is not null
-                && ((r.TrainingId is { } trainingId && pastTrainingIds.Contains(trainingId))
-                    || (r.MatchId is { } matchId && pastMatchIds.Contains(matchId))))
-            .GroupBy(r => r.UserId!.Value)
-            .ToDictionary(g => g.Key, g => g.Count());
-
-        return activePlayerUserIds
-            .Select(userId => new AttendanceStatsRow(
-                userId,
-                displayNameByUserId.GetValueOrDefault(userId, "?"),
-                presentTrainingCountByUserId.GetValueOrDefault(userId),
-                totalTrainingCount,
-                competitionColumns
-                    .Select(c => new CompetitionSelectionStat(
-                        c.Id,
-                        c.Label,
-                        selectionCountByUserAndCompetition.GetValueOrDefault((userId, c.Id)),
-                        knownMatchCountByCompetitionId[c.Id]))
-                    .ToList(),
-                respondedRdvCountByUserId.GetValueOrDefault(userId),
-                totalRdvCount))
-            .OrderBy(r => r.DisplayName, StringComparer.Ordinal)
-            .ToList();
     }
 }

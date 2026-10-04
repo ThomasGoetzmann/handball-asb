@@ -1,6 +1,7 @@
 using HandballAsb.Web.Auth;
 using HandballAsb.Web.Caching;
 using HandballAsb.Web.Models;
+using HandballAsb.Web.Rdv;
 using Microsoft.Extensions.Logging;
 using Supabase.Postgrest;
 
@@ -29,6 +30,8 @@ public sealed class TrainingService
     private readonly PermissionChecker _permissionChecker;
     private readonly ReferenceDataCache _referenceCache;
     private readonly ReferenceDataService _referenceData;
+    private readonly RdvResponses _responses;
+    private readonly IRdvResponseStore _store;
     private readonly ILogger<TrainingService> _logger;
 
     // TrainingService est Scoped, donc une seule instance pour toute la session (pas de scope par
@@ -44,12 +47,14 @@ public sealed class TrainingService
 
     public TrainingService(
         Supabase.Client client, PermissionChecker permissionChecker, ReferenceDataCache referenceCache,
-        ReferenceDataService referenceData, ILogger<TrainingService> logger)
+        ReferenceDataService referenceData, RdvResponses responses, IRdvResponseStore store, ILogger<TrainingService> logger)
     {
         _client = client;
         _permissionChecker = permissionChecker;
         _referenceCache = referenceCache;
         _referenceData = referenceData;
+        _responses = responses;
+        _store = store;
         _logger = logger;
     }
 
@@ -116,10 +121,10 @@ public sealed class TrainingService
         var slotsTask = _client.From<RecurringSlotRow>().Where(s => s.TeamId == teamId).Get();
         var cancellationsTask = _client.From<TrainingCancellationRow>().Where(c => c.TeamId == teamId).Get();
         var trainingsTask = _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get();
-        var playerRoleTask = _referenceData.LoadRoleAsync("player");
-        var membershipsTask = _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get();
-        var usersTask = _referenceData.LoadUsersAsync();
-        await Task.WhenAll(slotsTask, cancellationsTask, trainingsTask, playerRoleTask, membershipsTask, usersTask);
+        // Roster présent/absent/sans réponse : Joueurs uniquement
+        // (Entraîneur/Admin exclus, ils ne s'auto-déclarent jamais — voir NotAPlayerException).
+        var playersTask = _store.LoadActivePlayersAsync(teamId);
+        await Task.WhenAll(slotsTask, cancellationsTask, trainingsTask, playersTask);
 
         var slots = slotsTask.Result.Models;
         var cancellations = cancellationsTask.Result.Models;
@@ -131,27 +136,18 @@ public sealed class TrainingService
             .OrderBy(o => o.StartsAt)
             .ToList();
 
-        // Roster présent/absent/sans réponse : Joueurs uniquement
-        // (Entraîneur/Admin exclus, ils ne s'auto-déclarent jamais — voir NotAPlayerException).
-        var activePlayerUserIds = membershipsTask.Result.Models
-            .Where(m => m.RoleId == playerRoleTask.Result.Id && m.EndDate is null)
-            .Select(m => m.UserId)
-            .Distinct()
-            .ToList();
-
-        var displayNameByUserId = usersTask.Result.ToDictionary(u => u.Id, u => u.DisplayName);
-
         // Une seule requête batchée par IDs d'Entraînement matérialisé plutôt qu'une par occurrence.
-        var responsesByTraining = GroupResponsesByTraining(
-            await LoadResponsesAsync(occurrences.Where(o => o.Materialized is not null).Select(o => o.Materialized!.Id).ToList()));
+        var responsesByTraining = RdvRoster.GroupByRdv(
+            await LoadResponsesAsync(occurrences.Where(o => o.Materialized is not null).Select(o => o.Materialized!.Id).ToList()),
+            r => r.TrainingId!.Value);
 
         var cards = new List<TrainingCardViewModel>();
         foreach (var occurrence in occurrences)
         {
             var responsesByUserId = occurrence.Materialized is { } materialized
                 ? responsesByTraining.GetValueOrDefault(materialized.Id) ?? []
-                : new Dictionary<Guid, string>();
-            var roster = BuildRoster(activePlayerUserIds, displayNameByUserId, responsesByUserId);
+                : new Dictionary<Guid, ResponseSummary>();
+            var roster = RdvRoster.Build(playersTask.Result, responsesByUserId, new Dictionary<Guid, DateTime>());
 
             var cancelled = occurrence.Materialized?.Cancelled ?? false;
             var cancellationReason = cancelled
@@ -167,55 +163,16 @@ public sealed class TrainingService
                 cancelled,
                 RdvVisibility.IsPast(occurrence.EndsAt, now),
                 occurrence.Materialized?.Source,
-                roster.Present,
+                roster.Present.Select(p => p.Name).ToList(),
                 roster.Absent,
                 roster.Unknown,
-                responsesByUserId.GetValueOrDefault(currentUserId),
+                responsesByUserId.TryGetValue(currentUserId, out var myResponse) ? myResponse.Value : null,
                 cancellationReason));
         }
 
         _upcomingCache[teamId] = (currentUserId, pastVisibility, now, cards);
         return cards;
     }
-
-    /// <summary>
-    /// Répartition des Joueurs actifs d'une Équipe entre Présent/Absent/Sans réponse pour un
-    /// Entraînement donné, chaque liste triée par ordre alphabétique pour l'affichage (issue tri
-    /// alphabétique). Pure — testée directement en unitaire.
-    /// </summary>
-    internal static TrainingRoster BuildRoster(
-        IReadOnlyList<Guid> activePlayerUserIds,
-        IReadOnlyDictionary<Guid, string> displayNameByUserId,
-        IReadOnlyDictionary<Guid, string> responsesByUserId)
-    {
-        var present = new List<string>();
-        var absent = new List<string>();
-        var unknown = new List<string>();
-        foreach (var userId in activePlayerUserIds)
-        {
-            var name = displayNameByUserId.GetValueOrDefault(userId, "?");
-            if (!responsesByUserId.TryGetValue(userId, out var value))
-            {
-                unknown.Add(name);
-            }
-            else if (value == "present")
-            {
-                present.Add(name);
-            }
-            else
-            {
-                absent.Add(name);
-            }
-        }
-
-        return new TrainingRoster(
-            present.OrderBy(name => name, StringComparer.Ordinal).ToList(),
-            absent.OrderBy(name => name, StringComparer.Ordinal).ToList(),
-            unknown.OrderBy(name => name, StringComparer.Ordinal).ToList());
-    }
-
-    internal readonly record struct TrainingRoster(
-        IReadOnlyList<string> Present, IReadOnlyList<string> Absent, IReadOnlyList<string> Unknown);
 
     /// <summary>
     /// Répond Présent/Absent pour l'Utilisateur courant (self uniquement, #20).
@@ -225,39 +182,10 @@ public sealed class TrainingService
     /// </summary>
     public async Task RespondAsync(Guid teamId, TrainingCardViewModel occurrence, Guid currentUserId, string value)
     {
-        if (!await IsActivePlayerAsync(teamId, currentUserId))
-        {
-            var team = await _client.From<TeamRow>().Where(t => t.Id == teamId).Single();
-            throw new NotAPlayerException(team?.Name ?? "?");
-        }
-
-        if (RdvVisibility.IsPast(occurrence.EndsAt, DateTime.UtcNow))
-        {
-            throw new RdvFinishedException();
-        }
-
-        var trainingId = occurrence.TrainingId
-            ?? (await MaterializeAsync(teamId, occurrence.StartsAt, occurrence.EndsAt)).Id;
-
-        var existing = await _client.From<ResponseRow>()
-            .Where(r => r.UserId == currentUserId && r.TrainingId == trainingId)
-            .Single();
-
-        if (existing is null)
-        {
-            await _client.From<ResponseRow>().Insert(new ResponseRow
-            {
-                UserId = currentUserId,
-                TrainingId = trainingId,
-                Value = value,
-            });
-        }
-        else
-        {
-            existing.Value = value;
-            await _client.From<ResponseRow>().Where(r => r.Id == existing.Id).Update(existing);
-        }
-
+        await _responses.RespondAsync(
+            RdvKind.Training, teamId, currentUserId, value, occurrence.EndsAt,
+            async () => occurrence.TrainingId
+                ?? (await MaterializeAsync(teamId, occurrence.StartsAt, occurrence.EndsAt)).Id);
         _upcomingCache.Clear();
     }
 
@@ -319,12 +247,7 @@ public sealed class TrainingService
     /// </summary>
     public async Task CancelResponseAsync(Guid trainingId, DateTime endsAt, Guid currentUserId)
     {
-        if (RdvVisibility.IsPast(endsAt, DateTime.UtcNow))
-        {
-            throw new RdvFinishedException();
-        }
-
-        await _client.From<ResponseRow>().Where(r => r.UserId == currentUserId && r.TrainingId == trainingId).Delete();
+        await _responses.CancelResponseAsync(RdvKind.Training, trainingId, endsAt, currentUserId);
         _upcomingCache.Clear();
     }
 
@@ -335,15 +258,6 @@ public sealed class TrainingService
     /// </summary>
     public Task<bool> IsCoachOrAdminAsync(Guid teamId, Guid userId) =>
         _permissionChecker.HasPermissionAsync(userId, "gerer_rdv", teamId);
-
-    /// <summary>
-    /// L'Utilisateur courant a-t-il la permission renseigner_presence (Rôle Joueur uniquement) sur
-    /// cette Équipe ? Même garde que <see cref="RespondAsync"/>, exposée ici pour piloter
-    /// l'affichage des boutons Présent/Absent : un Entraîneur/Admin qui n'est pas aussi Joueur ne
-    /// doit pas les voir.
-    /// </summary>
-    public Task<bool> IsActivePlayerAsync(Guid teamId, Guid userId) =>
-        _permissionChecker.HasPermissionAsync(userId, "renseigner_presence", teamId);
 
     /// <summary>
     /// Équipe cible du bouton "+ Créer un Entraînement" (issue #159) : jamais de repli implicite
@@ -525,31 +439,6 @@ public sealed class TrainingService
             .Filter(r => r.TrainingId!, Constants.Operator.In, trainingIds.ToList())
             .Get();
         return responses.Models;
-    }
-
-    /// <summary>
-    /// Regroupe les Réponses par Entraînement puis par Utilisateur (une requête batchée plutôt
-    /// qu'une par Entraînement, voir <see cref="LoadUpcomingAsync"/>). Pure — testée directement en unitaire.
-    /// </summary>
-    internal static Dictionary<Guid, Dictionary<Guid, string>> GroupResponsesByTraining(
-        IReadOnlyList<ResponseRow> responses)
-    {
-        var byTraining = new Dictionary<Guid, Dictionary<Guid, string>>();
-        foreach (var response in responses)
-        {
-            var trainingId = response.TrainingId!.Value;
-            if (!byTraining.TryGetValue(trainingId, out var byUser))
-            {
-                byUser = [];
-                byTraining[trainingId] = byUser;
-            }
-
-            // UserId non-null : n'agit que sur des occurrences à venir, jamais anonymisées
-            // (issue #117, réservé aux Saisons passées).
-            byUser[response.UserId!.Value] = response.Value;
-        }
-
-        return byTraining;
     }
 
     /// <summary>

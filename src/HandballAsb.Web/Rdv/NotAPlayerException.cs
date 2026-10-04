@@ -1,7 +1,7 @@
-namespace HandballAsb.Web.Trainings;
+namespace HandballAsb.Web.Rdv;
 
 /// <summary>
-/// Levée par <see cref="TrainingService.RespondAsync"/> quand l'Utilisateur courant n'a pas d'Adhésion Joueur active sur l'Équipe :
+/// Levée par <see cref="RdvResponses.RespondAsync"/> quand l'Utilisateur courant n'a pas d'Adhésion Joueur active sur l'Équipe :
 /// se marquer Présent/Absent soi-même est réservé au Rôle Joueur
 /// (ni Entraîneur ni Admin, voir la migration `response_player_only`).
 /// </summary>

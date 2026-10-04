@@ -54,6 +54,8 @@ builder.Services.AddScoped<ReferenceDataCache>();
 builder.Services.AddScoped<ReferenceDataService>();
 builder.Services.AddScoped<PermissionChecker>();
 builder.Services.AddScoped<LoginLinkClient>();
+builder.Services.AddScoped<IRdvResponseStore, SupabaseRdvResponseStore>();
+builder.Services.AddScoped<RdvResponses>();
 builder.Services.AddScoped<TrainingService>();
 builder.Services.AddScoped<MatchService>();
 builder.Services.AddScoped<CalendrierService>();

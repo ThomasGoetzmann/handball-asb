@@ -1,5 +1,5 @@
--- Taux de présence agrégé en base (écran Statistiques) : mêmes règles que l'ancien calcul C#
--- BuildAttendanceStatsRows — Entraînements/Matchs passés de la Saison (annulés exclus), Sélections
+-- Taux de présence agrégé en base (écran Statistiques), seule implémentation de la règle
+-- (l'ancien calcul C# a été retiré) — Entraînements/Matchs passés de la Saison (annulés exclus), Sélections
 -- par Compétition sur la Saison entière, Joueurs actifs uniquement. Les dates sont relatives au
 -- début de la Saison courante (1er juillet UTC) ; fragile seulement le 1er juillet lui-même.
 begin;

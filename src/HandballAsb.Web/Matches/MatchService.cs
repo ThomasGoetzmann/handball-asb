@@ -2,6 +2,7 @@ using System.Globalization;
 using HandballAsb.Web.Auth;
 using HandballAsb.Web.Caching;
 using HandballAsb.Web.Models;
+using HandballAsb.Web.Rdv;
 using HandballAsb.Web.Trainings;
 using Microsoft.Extensions.Logging;
 using Supabase.Postgrest;
@@ -20,6 +21,8 @@ public sealed class MatchService
     private readonly Supabase.Client _client;
     private readonly PermissionChecker _permissionChecker;
     private readonly ReferenceDataService _referenceData;
+    private readonly RdvResponses _responses;
+    private readonly IRdvResponseStore _store;
     private readonly ILogger<MatchService> _logger;
 
     // MatchService est Scoped, donc une seule instance pour toute la session (pas de scope par
@@ -34,11 +37,14 @@ public sealed class MatchService
     private readonly Dictionary<Guid, (Guid UserId, MatchDisplayHorizon Horizon, PastRdvVisibilityPreference PastVisibility, DateTime CachedAt, IReadOnlyList<MatchCardViewModel> Cards)> _upcomingCache = new();
 
     public MatchService(
-        Supabase.Client client, PermissionChecker permissionChecker, ReferenceDataService referenceData, ILogger<MatchService> logger)
+        Supabase.Client client, PermissionChecker permissionChecker, ReferenceDataService referenceData,
+        RdvResponses responses, IRdvResponseStore store, ILogger<MatchService> logger)
     {
         _client = client;
         _permissionChecker = permissionChecker;
         _referenceData = referenceData;
+        _responses = responses;
+        _store = store;
         _logger = logger;
     }
 
@@ -70,28 +76,18 @@ public sealed class MatchService
             now));
         var matchIds = matches.Select(m => m.Id).ToList();
 
-        // Ces cinq requêtes sont indépendantes une fois `matches` connu : parties en parallèle
+        // Ces requêtes sont indépendantes une fois `matches` connu : parties en parallèle
         // plutôt qu'awaited en série (elles l'étaient avant, cf. historique).
         var competitionsTask = _referenceData.LoadCompetitionsAsync(teamId);
-        var membershipsTask = _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get();
-        var usersTask = _referenceData.LoadUsersAsync();
-        var playerRoleTask = _referenceData.LoadRoleAsync("player");
+        // Roster présent/absent/sans réponse : Joueurs uniquement (Entraîneur/Admin exclus, ils ne
+        // s'auto-déclarent jamais — voir NotAPlayerException).
+        var playersTask = _store.LoadActivePlayersAsync(teamId);
         // Une seule requête batchée par IDs de Match plutôt qu'une par Match (ex-N+1).
         var responsesTask = LoadResponsesAsync(matchIds);
-        await Task.WhenAll(competitionsTask, membershipsTask, usersTask, playerRoleTask, responsesTask);
+        await Task.WhenAll(competitionsTask, playersTask, responsesTask);
 
         var competitionLabelById = competitionsTask.Result.ToDictionary(c => c.Id, c => c.Label);
-
-        // Roster présent/absent/sans réponse : Joueurs uniquement, même règle que l'Entraînement
-        // (Entraîneur/Admin exclus, ils ne s'auto-déclarent jamais — voir NotAPlayerException).
-        var activePlayerUserIds = membershipsTask.Result.Models
-            .Where(m => m.RoleId == playerRoleTask.Result.Id && m.EndDate is null)
-            .Select(m => m.UserId)
-            .Distinct()
-            .ToList();
-
-        var displayNameByUserId = usersTask.Result.ToDictionary(u => u.Id, u => u.DisplayName);
-        var responsesByMatch = GroupResponsesByMatch(responsesTask.Result);
+        var responsesByMatch = RdvRoster.GroupByRdv(responsesTask.Result, r => r.MatchId!.Value);
 
         // Sélections des Réponses ci-dessus (#119) — connu seulement une fois les Réponses chargées,
         // donc après le WhenAll plutôt que parti en parallèle avec lui.
@@ -102,7 +98,7 @@ public sealed class MatchService
         foreach (var match in matches)
         {
             var responsesByUserId = responsesByMatch.GetValueOrDefault(match.Id) ?? [];
-            var roster = BuildRoster(activePlayerUserIds, displayNameByUserId, responsesByUserId, selectedAtByResponseId);
+            var roster = RdvRoster.Build(playersTask.Result, responsesByUserId, selectedAtByResponseId);
 
             cards.Add(new MatchCardViewModel(
                 match.Id,
@@ -313,44 +309,7 @@ public sealed class MatchService
     /// </summary>
     public async Task RespondAsync(Guid teamId, Guid matchId, DateTime? startsAt, Guid currentUserId, string value)
     {
-        if (!await IsActivePlayerAsync(teamId, currentUserId))
-        {
-            var team = await _client.From<TeamRow>().Where(t => t.Id == teamId).Single();
-            throw new NotAPlayerException(team?.Name ?? "?");
-        }
-
-        if (startsAt is { } s && RdvVisibility.IsPast(s, DateTime.UtcNow))
-        {
-            throw new RdvFinishedException();
-        }
-
-        var existing = await _client.From<ResponseRow>()
-            .Where(r => r.UserId == currentUserId && r.MatchId == matchId)
-            .Single();
-
-        if (existing is null)
-        {
-            await _client.From<ResponseRow>().Insert(new ResponseRow
-            {
-                UserId = currentUserId,
-                MatchId = matchId,
-                Value = value,
-            });
-        }
-        else
-        {
-            existing.Value = value;
-            await _client.From<ResponseRow>().Where(r => r.Id == existing.Id).Update(existing);
-
-            // Réponse → Absent : la Sélection éventuelle disparaît avec elle (#89), par code
-            // applicatif — la ligne `response` n'est pas supprimée ici, contrairement au cas
-            // Sans réponse (CancelResponseAsync) où le FK ON DELETE CASCADE suffit.
-            if (value == "absent")
-            {
-                await _client.From<MatchSelectionRow>().Where(s => s.ResponseId == existing.Id).Delete();
-            }
-        }
-
+        await _responses.RespondAsync(RdvKind.Match, teamId, currentUserId, value, startsAt, () => Task.FromResult(matchId));
         _upcomingCache.Clear();
     }
 
@@ -361,17 +320,12 @@ public sealed class MatchService
     /// </summary>
     public async Task<IReadOnlyList<PresentPlayer>> LoadPresentPlayersAsync(Guid matchId, Guid teamId)
     {
-        var membershipsTask = _client.From<MembershipRow>().Where(m => m.TeamId == teamId).Get();
-        var usersTask = _referenceData.LoadUsersAsync();
-        var playerRoleTask = _referenceData.LoadRoleAsync("player");
+        var playersTask = _store.LoadActivePlayersAsync(teamId);
         var responsesTask = _client.From<ResponseRow>().Where(r => r.MatchId == matchId).Get();
-        await Task.WhenAll(membershipsTask, usersTask, playerRoleTask, responsesTask);
+        await Task.WhenAll(playersTask, responsesTask);
 
-        var activePlayerUserIds = membershipsTask.Result.Models
-            .Where(m => m.RoleId == playerRoleTask.Result.Id && m.EndDate is null)
-            .Select(m => m.UserId)
-            .ToHashSet();
-        var displayNameByUserId = usersTask.Result.ToDictionary(u => u.Id, u => u.DisplayName);
+        var activePlayerUserIds = playersTask.Result.UserIds.ToHashSet();
+        var displayNameByUserId = playersTask.Result.DisplayNameByUserId;
         var presentResponses = responsesTask.Result.Models
             .Where(r => r.Value == "present" && activePlayerUserIds.Contains(r.UserId!.Value))
             .ToList();
@@ -518,20 +472,9 @@ public sealed class MatchService
     /// </summary>
     public async Task CancelResponseAsync(Guid matchId, DateTime? startsAt, Guid currentUserId)
     {
-        if (startsAt is { } s && RdvVisibility.IsPast(s, DateTime.UtcNow))
-        {
-            throw new RdvFinishedException();
-        }
-
-        await _client.From<ResponseRow>().Where(r => r.UserId == currentUserId && r.MatchId == matchId).Delete();
+        await _responses.CancelResponseAsync(RdvKind.Match, matchId, startsAt, currentUserId);
         _upcomingCache.Clear();
     }
-
-    // Duplique volontairement TrainingService.IsActivePlayerAsync (même permission, même règle) :
-    // les deux écrans n'ont pas d'autre dépendance commune, et l'AppShell calcule déjà IsPlayer
-    // une fois pour l'affichage — cette méthode ne sert qu'à revalider côté service avant écriture.
-    private Task<bool> IsActivePlayerAsync(Guid teamId, Guid userId) =>
-        _permissionChecker.HasPermissionAsync(userId, "renseigner_presence", teamId);
 
     /// <summary>
     /// Le cache de <see cref="LoadUpcomingAsync"/> couvre-t-il la même Équipe/Utilisateur/Horizon/
@@ -592,79 +535,6 @@ public sealed class MatchService
     /// </summary>
     private static DateTime? EffectiveSortDate(DateTime? startsAt, DateTime? estimatedWindowStart) =>
         startsAt ?? estimatedWindowStart;
-
-    /// <summary>
-    /// Réponse résumée pour l'affichage carte Match : la valeur (spec CONTEXT.md) et l'id de la
-    /// ligne `response`, nécessaire pour retrouver sa Sélection éventuelle (`match_selection.response_id`, #119).
-    /// </summary>
-    internal readonly record struct ResponseSummary(Guid ResponseId, string Value);
-
-    /// <summary>
-    /// Regroupe les Réponses par Match puis par Utilisateur (une requête batchée plutôt qu'une
-    /// par Match, voir <see cref="LoadUpcomingAsync"/>). Pure — testée directement en unitaire.
-    /// </summary>
-    internal static Dictionary<Guid, Dictionary<Guid, ResponseSummary>> GroupResponsesByMatch(
-        IReadOnlyList<ResponseRow> responses)
-    {
-        var byMatch = new Dictionary<Guid, Dictionary<Guid, ResponseSummary>>();
-        foreach (var response in responses)
-        {
-            var matchId = response.MatchId!.Value;
-            if (!byMatch.TryGetValue(matchId, out var byUser))
-            {
-                byUser = [];
-                byMatch[matchId] = byUser;
-            }
-
-            // UserId non-null : n'agit que sur des Matchs à venir (LoadUpcomingAsync), jamais
-            // anonymisés (issue #117, réservé aux Saisons passées).
-            byUser[response.UserId!.Value] = new ResponseSummary(response.Id, response.Value);
-        }
-
-        return byMatch;
-    }
-
-    internal readonly record struct Roster(
-        IReadOnlyList<PresentPlayer> Present, IReadOnlyList<string> Absent, IReadOnlyList<string> Unknown);
-
-    /// <summary>
-    /// Répartition des Joueurs actifs d'une Équipe entre Présent/Absent/Sans réponse pour un Match
-    /// donné, chaque liste triée par ordre alphabétique pour l'affichage (issue tri alphabétique) —
-    /// y compris la scission Sélectionnés/non-sélectionnés de <see cref="Components.Matches.MatchCard"/>,
-    /// qui filtre <see cref="Roster.Present"/> déjà trié. Pure — testée directement en unitaire.
-    /// </summary>
-    internal static Roster BuildRoster(
-        IReadOnlyList<Guid> activePlayerUserIds,
-        IReadOnlyDictionary<Guid, string> displayNameByUserId,
-        IReadOnlyDictionary<Guid, ResponseSummary> responsesByUserId,
-        IReadOnlyDictionary<Guid, DateTime> selectedAtByResponseId)
-    {
-        var present = new List<PresentPlayer>();
-        var absent = new List<string>();
-        var unknown = new List<string>();
-        foreach (var userId in activePlayerUserIds)
-        {
-            var name = displayNameByUserId.GetValueOrDefault(userId, "?");
-            if (!responsesByUserId.TryGetValue(userId, out var response))
-            {
-                unknown.Add(name);
-            }
-            else if (response.Value == "present")
-            {
-                var isSelected = selectedAtByResponseId.TryGetValue(response.ResponseId, out var selectedAt);
-                present.Add(new PresentPlayer(userId, response.ResponseId, name, isSelected, isSelected ? selectedAt : null));
-            }
-            else
-            {
-                absent.Add(name);
-            }
-        }
-
-        return new Roster(
-            present.OrderBy(p => p.Name, StringComparer.Ordinal).ToList(),
-            absent.OrderBy(name => name, StringComparer.Ordinal).ToList(),
-            unknown.OrderBy(name => name, StringComparer.Ordinal).ToList());
-    }
 
     /// <summary>
     /// Écran de Sélection (#118) accessible : Match daté et non annulé — sinon redirection vers
