@@ -29,9 +29,9 @@ else
     else
     {
         <label class="stats-start-month">
-            Mois de départ
+            Depuis début
             <select @onchange="OnStartMonthChanged">
-                <option value="" selected="@(_startMonth is null)">Début de saison</option>
+                <option value="" selected="@(_startMonth is null)">@_seasonLabel</option>
                 @foreach (var month in _availableMonths)
                 {
                     <option value="@month.ToString("yyyy-MM")" selected="@(_startMonth == month)">@MonthLabel(month)</option>
@@ -76,7 +76,7 @@ else
                         @if (CompetitionsFor(team.Id).Count > 0)
                         {
                             <th colspan="@CompetitionsFor(team.Id).Count" title="Sélections / Matchs connus de la Compétition, sur la Saison entière (non filtré par le Mois de départ)">
-                                Sélections
+                                Sélections sur la saison
                             </th>
                         }
                     </tr>
@@ -127,6 +127,7 @@ else
     private Dictionary<Guid, (AttendanceStatsSortColumn Column, bool Descending, Guid? CompetitionId)> _sortByTeamId = [];
 
     private IReadOnlyList<DateTime> _availableMonths = [];
+    private string _seasonLabel = string.Empty;
     private DateTime? _startMonth;
 
     private string PeriodLabel => _startMonth is { } month ? $"depuis {MonthLabel(month).ToLowerInvariant()}" : "de la Saison";
@@ -146,6 +147,7 @@ else
 
         var now = DateTime.UtcNow;
         _availableMonths = Season.AvailableStatsStartMonths(now);
+        _seasonLabel = $"Saison {Season.StartDateFor(now).Year}";
         _startMonth = Season.ResolveStatsStartMonth(StatsStartMonthPreferenceStore.Load(), now);
         await ReloadStatsAsync();
     }
