@@ -14,7 +14,13 @@ public class ScraperRunRow : BaseModel
     public Guid Id { get; set; }
 
     [Column("ran_at")]
-    public DateTime RanAt { get; set; }
+    public DateTime RanAt
+    {
+        get => _ranAt;
+        set => _ranAt = value.FixPostgrestTimestamptz();
+    }
+
+    private DateTime _ranAt;
 
     [Column("success")]
     public bool Success { get; set; }

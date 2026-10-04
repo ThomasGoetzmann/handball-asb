@@ -1,3 +1,4 @@
+using HandballAsb.Web.Auth;
 using HandballAsb.Web.Trainings;
 
 namespace HandballAsb.Web.Tests.Trainings;
@@ -15,7 +16,7 @@ public class TrainingServiceResolveCreateTargetTeamIdTests
     {
         // Arrange
         var teamId = Guid.NewGuid();
-        var teams = new[] { new TrainingTeamOption(teamId, "SM", IsPlayer: false, IsCoachOrAdmin: true) };
+        var teams = new[] { new TeamOption(teamId, "SM", IsPlayer: false, IsCoachOrAdmin: true) };
 
         // Act
         var target = TrainingService.ResolveCreateTargetTeamId(teams, selectedTeamId: null);
@@ -30,8 +31,8 @@ public class TrainingServiceResolveCreateTargetTeamIdTests
         // Arrange
         var teams = new[]
         {
-            new TrainingTeamOption(Guid.NewGuid(), "-11", IsPlayer: false, IsCoachOrAdmin: true),
-            new TrainingTeamOption(Guid.NewGuid(), "-13", IsPlayer: false, IsCoachOrAdmin: true),
+            new TeamOption(Guid.NewGuid(), "-11", IsPlayer: false, IsCoachOrAdmin: true),
+            new TeamOption(Guid.NewGuid(), "-13", IsPlayer: false, IsCoachOrAdmin: true),
         };
 
         // Act
@@ -48,8 +49,8 @@ public class TrainingServiceResolveCreateTargetTeamIdTests
         var selected = Guid.NewGuid();
         var teams = new[]
         {
-            new TrainingTeamOption(selected, "-11", IsPlayer: false, IsCoachOrAdmin: true),
-            new TrainingTeamOption(Guid.NewGuid(), "-13", IsPlayer: false, IsCoachOrAdmin: true),
+            new TeamOption(selected, "-11", IsPlayer: false, IsCoachOrAdmin: true),
+            new TeamOption(Guid.NewGuid(), "-13", IsPlayer: false, IsCoachOrAdmin: true),
         };
 
         // Act
@@ -64,7 +65,7 @@ public class TrainingServiceResolveCreateTargetTeamIdTests
     {
         // Arrange
         var selected = Guid.NewGuid();
-        var teams = new[] { new TrainingTeamOption(selected, "-11", IsPlayer: true, IsCoachOrAdmin: false) };
+        var teams = new[] { new TeamOption(selected, "-11", IsPlayer: true, IsCoachOrAdmin: false) };
 
         // Act
         var target = TrainingService.ResolveCreateTargetTeamId(teams, selectedTeamId: selected);
@@ -77,7 +78,7 @@ public class TrainingServiceResolveCreateTargetTeamIdTests
     public void AucuneEquipeCoachable_NeCibleAucuneEquipe()
     {
         // Arrange
-        var teams = new[] { new TrainingTeamOption(Guid.NewGuid(), "-11", IsPlayer: true, IsCoachOrAdmin: false) };
+        var teams = new[] { new TeamOption(Guid.NewGuid(), "-11", IsPlayer: true, IsCoachOrAdmin: false) };
 
         // Act
         var target = TrainingService.ResolveCreateTargetTeamId(teams, selectedTeamId: null);

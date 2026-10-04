@@ -3,6 +3,7 @@
 @inherits AuthenticatedPageBase
 @using HandballAsb.Web.Trainings
 @inject TrainingService TrainingService
+@inject Access Access
 
 @if (Authenticated is null)
 {
@@ -63,7 +64,7 @@ else
 }
 
 @code {
-    private IReadOnlyList<TrainingTeamOption> _coachableTeams = Array.Empty<TrainingTeamOption>();
+    private IReadOnlyList<TeamOption> _coachableTeams = Array.Empty<TeamOption>();
     private Guid? _selectedTeamId;
     private bool _sending;
     private string? _error;
@@ -73,7 +74,7 @@ else
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
-        var teamOptions = await TrainingService.LoadTeamOptionsAsync(authenticated.UserId);
+        var teamOptions = await Access.LoadTeamOptionsAsync(authenticated.UserId);
         _coachableTeams = teamOptions.Where(t => t.IsCoachOrAdmin).ToList();
         _selectedTeamId = _coachableTeams.Count == 1 ? _coachableTeams[0].TeamId : null;
     }

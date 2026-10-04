@@ -12,8 +12,13 @@ namespace HandballAsb.Web.Calendrier;
 public sealed class CalendrierService
 {
     private readonly Supabase.Client _client;
+    private readonly TimeProvider _time;
 
-    public CalendrierService(Supabase.Client client) => _client = client;
+    public CalendrierService(Supabase.Client client, TimeProvider time)
+    {
+        _client = client;
+        _time = time;
+    }
 
     /// <summary>
     /// Sections affichées par l'écran Calendrier (issue #190) : toutes les Équipes/Compétitions du
@@ -34,7 +39,7 @@ public sealed class CalendrierService
         var rows = matchesTask.Result.Models
             .Select(m => new CalendrierMatchRow(
                 m.Id,
-                m.StartsAt is { } startsAt ? startsAt.FixPostgrestTimestamptz() : null,
+                m.StartsAt,
                 m.EstimatedWindowStart,
                 m.EstimatedWindowEnd,
                 teamNameById.GetValueOrDefault(m.TeamId, "?"),
@@ -44,7 +49,7 @@ public sealed class CalendrierService
                 m.Cancelled))
             .ToList();
 
-        return BuildSections(rows, DateTime.UtcNow);
+        return BuildSections(rows, _time.GetUtcNow().UtcDateTime);
     }
 
     /// <summary>

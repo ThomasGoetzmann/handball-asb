@@ -17,10 +17,22 @@ public class TrainingRow : BaseModel
     public Guid TeamId { get; set; }
 
     [Column("starts_at")]
-    public DateTime StartsAt { get; set; }
+    public DateTime StartsAt
+    {
+        get => _startsAt;
+        set => _startsAt = value.FixPostgrestTimestamptz();
+    }
+
+    private DateTime _startsAt;
 
     [Column("ends_at")]
-    public DateTime EndsAt { get; set; }
+    public DateTime EndsAt
+    {
+        get => _endsAt;
+        set => _endsAt = value.FixPostgrestTimestamptz();
+    }
+
+    private DateTime _endsAt;
 
     // "auto_slot" (matérialisé depuis recurring_slot) ou "manual" (Rdv manuel, #27).
     [Column("source")]

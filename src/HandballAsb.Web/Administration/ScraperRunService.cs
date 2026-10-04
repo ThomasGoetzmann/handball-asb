@@ -22,6 +22,6 @@ public sealed class ScraperRunService
             .Order(r => r.RanAt, Supabase.Postgrest.Constants.Ordering.Descending)
             .Limit(1)
             .Get();
-        return result.Models.FirstOrDefault()?.RanAt.FixPostgrestTimestamptz();
+        return result.Models.FirstOrDefault()?.RanAt;
     }
 }

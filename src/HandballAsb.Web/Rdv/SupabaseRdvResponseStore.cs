@@ -21,7 +21,7 @@ public sealed class SupabaseRdvResponseStore : IRdvResponseStore
     }
 
     public Task<bool> IsActivePlayerAsync(Guid teamId, Guid userId) =>
-        _permissionChecker.HasPermissionAsync(userId, "renseigner_presence", teamId);
+        _permissionChecker.HasPermissionAsync(userId, Permissions.RenseignerPresence, teamId);
 
     public async Task<string?> FindTeamNameAsync(Guid teamId) =>
         (await _client.From<TeamRow>().Where(t => t.Id == teamId).Single())?.Name;

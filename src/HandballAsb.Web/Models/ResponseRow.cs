@@ -33,7 +33,13 @@ public class ResponseRow : BaseModel
     public Guid? EnteredByUserId { get; set; }
 
     [Column("responded_at")]
-    public DateTime RespondedAt { get; set; }
+    public DateTime RespondedAt
+    {
+        get => _respondedAt;
+        set => _respondedAt = value.FixPostgrestTimestamptz();
+    }
+
+    private DateTime _respondedAt;
 
     // Jeton anonyme (issue #117) : posé uniquement à l'Anonymisation, en même temps que UserId/
     // EnteredByUserId sont mis à NULL. Stable seulement pour l'exécution qui l'a posé (CONTEXT.md).

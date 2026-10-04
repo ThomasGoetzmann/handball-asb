@@ -20,5 +20,11 @@ public class SeasonAnonymizationRow : BaseModel
     public Guid PerformedBy { get; set; }
 
     [Column("performed_at")]
-    public DateTime PerformedAt { get; set; }
+    public DateTime PerformedAt
+    {
+        get => _performedAt;
+        set => _performedAt = value.FixPostgrestTimestamptz();
+    }
+
+    private DateTime _performedAt;
 }

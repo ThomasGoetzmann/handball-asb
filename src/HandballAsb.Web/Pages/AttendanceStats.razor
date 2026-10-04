@@ -8,8 +8,9 @@
 @using HandballAsb.Web.Models
 @using HandballAsb.Web.Trainings
 @inject MembersService MembersService
-@inject TrainingService TrainingService
+@inject Access Access
 @inject DevicePreferences DevicePreferences
+@inject TimeProvider Time
 
 @if (Authenticated is null)
 {
@@ -143,10 +144,10 @@ else
     {
         // Une section par Équipe, réservée à qui détient voir_statistiques sur cette Équipe
         // (résolution #95/#145) : jamais à un Joueur simple, même pour lui-même.
-        var options = await TrainingService.LoadTeamOptionsAsync(authenticated.UserId);
+        var options = await Access.LoadTeamOptionsAsync(authenticated.UserId);
         _teams = options.Where(o => o.CanSeeStats).Select(o => new TeamRow { Id = o.TeamId, Name = o.TeamName }).ToList();
 
-        var now = DateTime.UtcNow;
+        var now = Time.GetUtcNow().UtcDateTime;
         _availableMonths = Season.AvailableStatsStartMonths(now);
         _seasonLabel = $"Saison {Season.StartDateFor(now).Year}";
         _startMonth = Season.ResolveStatsStartMonth(DevicePreferences.StatsStartMonth, now);

@@ -19,11 +19,13 @@ public sealed class MembersService
 {
     private readonly Supabase.Client _client;
     private readonly ReferenceDataService _referenceData;
+    private readonly TimeProvider _time;
 
-    public MembersService(Supabase.Client client, ReferenceDataService referenceData)
+    public MembersService(Supabase.Client client, ReferenceDataService referenceData, TimeProvider time)
     {
         _client = client;
         _referenceData = referenceData;
+        _time = time;
     }
 
     /// <summary>
@@ -142,7 +144,7 @@ public sealed class MembersService
             case RoleAssignmentAction.Reopen:
             case RoleAssignmentAction.Remove:
                 var membership = existingMemberships.Single(m => m.Id == decision.MembershipId);
-                membership.EndDate = decision.Action == RoleAssignmentAction.Remove ? DateTime.UtcNow.Date : null;
+                membership.EndDate = decision.Action == RoleAssignmentAction.Remove ? _time.GetUtcNow().UtcDateTime.Date : null;
                 await _client.From<MembershipRow>().Where(m => m.Id == membership.Id).Update(membership);
                 break;
 
@@ -352,7 +354,7 @@ public sealed class MembersService
         var audits = (await _client.From<SeasonAnonymizationRow>().Get()).Models;
         var users = await LoadAllUsersAsync();
 
-        return BuildSeasonAnonymizationSummaries(trainings, matches, responses, audits, users, DateTime.UtcNow);
+        return BuildSeasonAnonymizationSummaries(trainings, matches, responses, audits, users, _time.GetUtcNow().UtcDateTime);
     }
 
     /// <summary>

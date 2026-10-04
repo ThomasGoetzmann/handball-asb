@@ -8,7 +8,7 @@
 @inject ScraperRunService ScraperRunService
 @inject MembersService MembersService
 @inject SeasonAnonymizationClient SeasonAnonymizationClient
-@inject PermissionChecker PermissionChecker
+@inject Access Access
 
 @if (Authenticated is null)
 {
@@ -118,7 +118,7 @@ else
     // accordées qu'à l'Admin (role_permission) : l'une ou l'autre suffit comme garde de page.
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
-        if (!await PermissionChecker.HasPermissionAsync(authenticated.UserId, "declencher_scraper"))
+        if (!await Access.CanTriggerScraperAsync(authenticated.UserId))
         {
             NavigationManager.NavigateTo("/", replace: true);
             return;

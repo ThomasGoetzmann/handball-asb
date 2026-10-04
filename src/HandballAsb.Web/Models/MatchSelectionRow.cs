@@ -25,5 +25,11 @@ public class MatchSelectionRow : BaseModel
     public Guid? SelectedBy { get; set; }
 
     [Column("selected_at")]
-    public DateTime SelectedAt { get; set; }
+    public DateTime SelectedAt
+    {
+        get => _selectedAt;
+        set => _selectedAt = value.FixPostgrestTimestamptz();
+    }
+
+    private DateTime _selectedAt;
 }

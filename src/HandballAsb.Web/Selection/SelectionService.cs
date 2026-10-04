@@ -35,10 +35,10 @@ public sealed class SelectionService
     /// L'Utilisateur courant peut-il gérer la Sélection de ce Match (gerer_selection_match) ?
     /// Contrairement aux autres actions de gestion d'Équipe/Rdv, l'Admin n'a PAS cette permission
     /// (résolution #145 : décision de coaching, pas d'administration) — jamais la même chose que
-    /// <see cref="Trainings.TrainingService.IsCoachOrAdminAsync"/> (gerer_rdv) depuis la migration RBAC.
+    /// <c>gerer_rdv</c> depuis la migration RBAC.
     /// </summary>
     public Task<bool> CanManageSelectionAsync(Guid teamId, Guid userId) =>
-        _permissionChecker.HasPermissionAsync(userId, "gerer_selection_match", teamId);
+        _permissionChecker.HasPermissionAsync(userId, Permissions.GererSelectionMatch, teamId);
 
     /// <summary>
     /// Présents au Match donné, avec leur état de Sélection (#118/#119) — doit fonctionner même pour
@@ -95,7 +95,6 @@ public sealed class SelectionService
         }
 
         var otherMatches = (await _client.From<MatchRow>().Where(m => m.TeamId == currentMatch.TeamId).Get()).Models
-            .Select(m => m.FixTimestamps())
             .Where(m => m.Id != currentMatch.Id)
             .ToList();
 

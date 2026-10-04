@@ -23,73 +23,24 @@ public sealed class TrainingService
     private const string DefaultCancellationReason = "Entraînement annulé";
 
     private readonly Supabase.Client _client;
-    private readonly PermissionChecker _permissionChecker;
-    private readonly ReferenceDataCache _referenceCache;
     private readonly ReferenceDataService _referenceData;
     private readonly RdvResponses _responses;
     private readonly IRdvResponseStore _store;
     private readonly RdvListCache<TrainingCardViewModel> _listCache;
     private readonly ILogger<TrainingService> _logger;
+    private readonly TimeProvider _time;
 
     public TrainingService(
-        Supabase.Client client, PermissionChecker permissionChecker, ReferenceDataCache referenceCache,
-        ReferenceDataService referenceData, RdvResponses responses, IRdvResponseStore store,
-        RdvListCache<TrainingCardViewModel> listCache, ILogger<TrainingService> logger)
+        Supabase.Client client, ReferenceDataService referenceData, RdvResponses responses, IRdvResponseStore store,
+        RdvListCache<TrainingCardViewModel> listCache, ILogger<TrainingService> logger, TimeProvider time)
     {
         _client = client;
-        _permissionChecker = permissionChecker;
-        _referenceCache = referenceCache;
         _referenceData = referenceData;
         _responses = responses;
         _store = store;
         _listCache = listCache;
         _logger = logger;
-    }
-
-    /// <summary>
-    /// Équipes VISIBLES de l'Utilisateur pour le sélecteur d'Équipe (issue #159, remplace l'ex-
-    /// "équipe courante" globale de <c>ResolveCurrentTeamIdAsync</c>) : Adhésion active (IsPlayer/
-    /// IsCoachOrAdmin, recalculés PAR Équipe via <c>has_permission</c>, jamais dupliqué côté C#) ou
-    /// bypass <c>voir_statistiques</c> (Admin/Responsable, #159). Filtré ici en C#, pas en RLS :
-    /// depuis <c>team_select_authenticated</c> (issue #190, Calendrier), la RLS de <c>team</c> est
-    /// ouverte à tout Utilisateur authentifié — sans ce filtre, un Entraîneur verrait toutes les
-    /// Équipes du Club dans ce sélecteur, pas seulement la sienne (régression constatée, #191).
-    /// </summary>
-    public Task<IReadOnlyList<TrainingTeamOption>> LoadTeamOptionsAsync(Guid userId) =>
-        _referenceCache.GetOrAddAsync($"team-options:{userId}", TimeSpan.FromSeconds(60), async () =>
-        {
-            // Visibilité et Rôles calculés côté base en un seul appel (RPC get_my_team_options),
-            // plutôt que 3 RPC has_permission par Équipe : même règles, triées par nom.
-            var rows = await _client.Rpc<List<TeamOptionRpcRow>>("get_my_team_options", null) ?? [];
-            return (IReadOnlyList<TrainingTeamOption>)rows.Select(r => r.ToTeamOption()).ToList();
-        });
-
-    /// <summary>
-    /// L'Utilisateur courant est-il Entraîneur/Admin sur AU MOINS UNE Équipe (existentiel, p_team_id
-    /// omis côté has_permission) ? Sert uniquement à décider si les entrées "Équipe"/"Statistiques"/
-    /// "Annuler des Entraînements" du menu ⚙ (AppLayout, globales, hors contexte d'une Équipe
-    /// précise) doivent être proposées — jamais utilisé pour autoriser une action concrète, qui
-    /// reste toujours vérifiée par Équipe (<see cref="IsCoachOrAdminAsync"/>).
-    /// </summary>
-    public Task<bool> IsCoachOrAdminOnAnyTeamAsync(Guid userId) =>
-        _permissionChecker.HasPermissionAsync(userId, "gerer_rdv");
-
-    /// <summary>
-    /// L'Utilisateur a-t-il au moins une Équipe (Adhésion active, ou bypass <c>voir_statistiques</c>
-    /// pour un Rôle global Admin/Responsable) ? Gate global d'AppLayout (issue #159) et redirection
-    /// par défaut de "/" (issue #191) — existentiel et bon marché (2 appels max), contrairement à
-    /// <see cref="LoadTeamOptionsAsync"/> qui recalcule la visibilité PAR Équipe (coût proportionnel
-    /// au nombre d'Équipes du Club) pour construire les options du sélecteur.
-    /// </summary>
-    public async Task<bool> HasAnyTeamAsync(Guid userId)
-    {
-        if (await _permissionChecker.HasPermissionAsync(userId, "voir_statistiques"))
-        {
-            return true;
-        }
-
-        var memberships = await _client.From<MembershipRow>().Where(m => m.UserId == userId && m.EndDate == null).Get();
-        return memberships.Models.Count > 0;
+        _time = time;
     }
 
     /// <summary>
@@ -97,7 +48,7 @@ public sealed class TrainingService
     /// visibles pour « Tous » (issue #159), triés ensemble par date.
     /// </summary>
     public async Task<IReadOnlyList<TrainingCardViewModel>> LoadForSelectionAsync(
-        IReadOnlyList<TrainingTeamOption> teamOptions, Guid? selectedTeamId, Guid currentUserId, PastRdvVisibilityPreference pastVisibility)
+        IReadOnlyList<TeamOption> teamOptions, Guid? selectedTeamId, Guid currentUserId, PastRdvVisibilityPreference pastVisibility)
     {
         // Une Équipe par chargement, en parallèle.
         var cardsByTeam = await Task.WhenAll(
@@ -110,7 +61,7 @@ public sealed class TrainingService
     /// repli sur une seule Équipe implicite dès qu'il y en a plusieurs (issue #159). Pure — testée
     /// directement en unitaire.
     /// </summary>
-    internal static IReadOnlyList<Guid> TeamIdsToLoad(IReadOnlyList<TrainingTeamOption> teamOptions, Guid? selectedTeamId) =>
+    internal static IReadOnlyList<Guid> TeamIdsToLoad(IReadOnlyList<TeamOption> teamOptions, Guid? selectedTeamId) =>
         teamOptions.Where(t => selectedTeamId is null || t.TeamId == selectedTeamId).Select(t => t.TeamId).ToList();
 
     public Task<IReadOnlyList<TrainingCardViewModel>> LoadUpcomingAsync(
@@ -120,7 +71,7 @@ public sealed class TrainingService
     private async Task<IReadOnlyList<TrainingCardViewModel>> BuildUpcomingAsync(
         Guid teamId, Guid currentUserId, PastRdvVisibilityPreference pastVisibility)
     {
-        var now = DateTime.UtcNow;
+        var now = _time.GetUtcNow().UtcDateTime;
         var nowParis = ParisCalendar.FromUtc(now);
         var horizonEndDate = nowParis.Date.AddDays(HorizonDays);
 
@@ -135,9 +86,7 @@ public sealed class TrainingService
 
         var slots = slotsTask.Result.Models;
         var cancellations = cancellationsTask.Result.Models;
-        var trainings = trainingsTask.Result.Models
-            .Select(FixTimestamps)
-            .ToList();
+        var trainings = trainingsTask.Result.Models.ToList();
 
         var occurrences = ComputeOccurrences(slots, cancellations, trainings, nowParis, horizonEndDate, pastVisibility)
             .OrderBy(o => o.StartsAt)
@@ -209,7 +158,7 @@ public sealed class TrainingService
     public async Task<TrainingRow?> LoadTrainingAsync(Guid trainingId)
     {
         var training = await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Single();
-        return training is null ? null : FixTimestamps(training);
+        return training;
     }
 
     /// <summary>
@@ -222,7 +171,7 @@ public sealed class TrainingService
         var training = await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Single()
             ?? throw new InvalidOperationException($"Entraînement {trainingId} introuvable.");
 
-        var updated = ApplyManualUpdate(FixTimestamps(training), startsAt, endsAt);
+        var updated = ApplyManualUpdate(training, startsAt, endsAt);
         await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Update(updated);
         _listCache.Clear();
     }
@@ -258,21 +207,13 @@ public sealed class TrainingService
     }
 
     /// <summary>
-    /// L'Utilisateur courant peut-il gérer les Rdv de cette Équipe (gerer_rdv, spec §3.3 :
-    /// Entraîneur/Admin) ? Gate seulement l'affichage du formulaire — RLS reste le seul point
-    /// d'application réel (spec §3.3).
-    /// </summary>
-    public Task<bool> IsCoachOrAdminAsync(Guid teamId, Guid userId) =>
-        _permissionChecker.HasPermissionAsync(userId, "gerer_rdv", teamId);
-
-    /// <summary>
     /// Équipe cible du bouton "+ Créer un Entraînement" (issue #159) : jamais de repli implicite
     /// sur une Équipe non choisie explicitement dès qu'il y a ambiguïté — soit une seule Équipe
     /// coachable existe (aucun choix à faire), soit une Équipe précise est déjà sélectionnée via
     /// les chips ; sinon (Tous + plusieurs Équipes coachables) le bouton reste caché, voir
     /// Trainings.razor. Pure — testée directement en unitaire.
     /// </summary>
-    internal static Guid? ResolveCreateTargetTeamId(IReadOnlyList<TrainingTeamOption> teams, Guid? selectedTeamId)
+    internal static Guid? ResolveCreateTargetTeamId(IReadOnlyList<TeamOption> teams, Guid? selectedTeamId)
     {
         if (selectedTeamId is { } id)
         {
@@ -310,9 +251,7 @@ public sealed class TrainingService
         };
         await _client.From<TrainingCancellationRow>().Insert(cancellation);
 
-        var trainings = (await _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get()).Models
-            .Select(FixTimestamps)
-            .ToList();
+        var trainings = (await _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get()).Models.ToList();
         foreach (var training in TrainingsToCancel(trainings, cancellation.StartDate, cancellation.EndDate))
         {
             training.Cancelled = true;
@@ -403,7 +342,7 @@ public sealed class TrainingService
                 Source = "auto_slot",
                 Cancelled = cancelled,
             });
-            return FixTimestamps(inserted.Models.Single());
+            return inserted.Models.Single();
         }
         catch (Exception ex)
         {
@@ -419,19 +358,8 @@ public sealed class TrainingService
                 throw;
             }
 
-            return FixTimestamps(existing);
+            return existing;
         }
-    }
-
-    /// <summary>
-    /// Corrige StartsAt/EndsAt d'un Entraînement fraîchement lu depuis Supabase —
-    /// voir <see cref="PostgrestDateTimeExtensions.FixPostgrestTimestamptz"/>.
-    /// </summary>
-    private static TrainingRow FixTimestamps(TrainingRow training)
-    {
-        training.StartsAt = training.StartsAt.FixPostgrestTimestamptz();
-        training.EndsAt = training.EndsAt.FixPostgrestTimestamptz();
-        return training;
     }
 
     /// <summary>

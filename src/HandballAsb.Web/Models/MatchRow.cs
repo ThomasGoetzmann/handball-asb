@@ -22,7 +22,13 @@ public class MatchRow : BaseModel
     public Guid CompetitionId { get; set; }
 
     [Column("starts_at")]
-    public DateTime? StartsAt { get; set; }
+    public DateTime? StartsAt
+    {
+        get => _startsAt;
+        set => _startsAt = value.FixPostgrestTimestamptz();
+    }
+
+    private DateTime? _startsAt;
 
     [Column("opponent")]
     public string? Opponent { get; set; }

@@ -9,7 +9,7 @@
 @using HandballAsb.Web.Rdv
 @using HandballAsb.Web.Trainings
 @inject MatchService MatchService
-@inject TrainingService TrainingService
+@inject Access Access
 @inject DevicePreferences DevicePreferences
 
 @if (Authenticated is null)
@@ -105,7 +105,7 @@ else
     private string? _error;
     private string? _actionError;
     private IReadOnlyList<MatchCardViewModel> _matches = Array.Empty<MatchCardViewModel>();
-    private IReadOnlyList<TrainingTeamOption> _teamOptions = Array.Empty<TrainingTeamOption>();
+    private IReadOnlyList<TeamOption> _teamOptions = Array.Empty<TeamOption>();
     private IReadOnlyList<MatchCompetitionOption> _competitionOptions = Array.Empty<MatchCompetitionOption>();
     // null = "Tous" (défaut) — jamais résolu en une Compétition unique implicite (issue #160, même
     // principe que TrainingService.ResolveCreateTargetTeamId côté Entraînement, #159).
@@ -127,12 +127,12 @@ else
         _userId = authenticated.UserId;
         _horizon = DevicePreferences.MatchHorizon;
         _pastVisibility = DevicePreferences.PastRdvVisibility;
-        _teamOptions = await TrainingService.LoadTeamOptionsAsync(authenticated.UserId);
+        _teamOptions = await Access.LoadTeamOptionsAsync(authenticated.UserId);
         _competitionOptions = await MatchService.LoadCompetitionOptionsAsync(_teamOptions);
         await ReloadAsync();
     }
 
-    private TrainingTeamOption? FindTeamOption(Guid teamId) => _teamOptions.FirstOrDefault(t => t.TeamId == teamId);
+    private TeamOption? FindTeamOption(Guid teamId) => _teamOptions.FirstOrDefault(t => t.TeamId == teamId);
 
     private async Task SelectCompetitionAsync(Guid? competitionId)
     {

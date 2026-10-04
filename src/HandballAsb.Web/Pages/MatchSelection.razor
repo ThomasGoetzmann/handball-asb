@@ -8,6 +8,7 @@
 @using HandballAsb.Web.Selection
 @using HandballAsb.Web.Models
 @using HandballAsb.Web.Trainings
+@inject TimeProvider Time
 @inject MatchService MatchService
 @inject SelectionService SelectionService
 @inject MatchSelectionClipboard MatchSelectionClipboard
@@ -133,7 +134,7 @@ else if (_match is not null)
 
         _match = match;
         _currentUserId = authenticated.UserId;
-        _readOnly = SelectionService.IsSelectionReadOnly(match.StartsAt!.Value, DateTime.UtcNow);
+        _readOnly = SelectionService.IsSelectionReadOnly(match.StartsAt!.Value, Time.GetUtcNow().UtcDateTime);
         _players = (await SelectionService.LoadPresentPlayersAsync(MatchId, match.TeamId)).ToList();
         _conflictsByUserId = await SelectionService.LoadDoubleSelectionConflictsAsync(match);
         _loading = false;
@@ -171,7 +172,7 @@ else if (_match is not null)
         try
         {
             await SelectionService.SetSelectedAsync(player.ResponseId, selected, _currentUserId);
-            _players[index] = player with { Selected = selected, SelectedAt = selected ? DateTime.UtcNow : null };
+            _players[index] = player with { Selected = selected, SelectedAt = selected ? Time.GetUtcNow().UtcDateTime : null };
         }
         catch (Exception)
         {
@@ -189,7 +190,7 @@ else if (_match is not null)
         }
 
         _actionError = null;
-        var now = DateTime.UtcNow;
+        var now = Time.GetUtcNow().UtcDateTime;
         for (var i = 0; i < _players.Count; i++)
         {
             if (_players[i].Selected)

@@ -6,7 +6,7 @@
 @using HandballAsb.Web.Trainings
 @inject AuthSession AuthSession
 @inject DevicePreferences DevicePreferences
-@inject TrainingService TrainingService
+@inject Access Access
 @inject NavigationManager NavigationManager
 @implements IDisposable
 
@@ -30,7 +30,7 @@
     {
         if (state is AuthSessionState.Authenticated authenticated)
         {
-            var hasAnyTeam = await TrainingService.HasAnyTeamAsync(authenticated.UserId);
+            var hasAnyTeam = await Access.HasAnyTeamAsync(authenticated.UserId);
             var homeView = DevicePreferences.HomeView;
             NavigationManager.NavigateTo(HomeRedirectResolver.ResolveTargetPath(hasAnyTeam, homeView), replace: true);
         }

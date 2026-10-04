@@ -55,6 +55,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ReferenceDataCache>();
 builder.Services.AddScoped<ReferenceDataService>();
 builder.Services.AddScoped<PermissionChecker>();
+builder.Services.AddScoped<IAccessStore, SupabaseAccessStore>();
+builder.Services.AddScoped<Access>();
 builder.Services.AddScoped<LoginLinkClient>();
 builder.Services.AddScoped<IRdvResponseStore, SupabaseRdvResponseStore>();
 builder.Services.AddScoped<RdvResponses>();

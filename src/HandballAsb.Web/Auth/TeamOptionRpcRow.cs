@@ -1,8 +1,8 @@
 using Newtonsoft.Json;
 
-namespace HandballAsb.Web.Trainings;
+namespace HandballAsb.Web.Auth;
 
-/// <summary>Une ligne de la RPC <c>get_my_team_options</c>, convertie en <see cref="TrainingTeamOption"/>.</summary>
+/// <summary>Une ligne de la RPC <c>get_my_team_options</c>, convertie en <see cref="TeamOption"/>.</summary>
 public sealed class TeamOptionRpcRow
 {
     [JsonProperty("team_id")]
@@ -20,5 +20,5 @@ public sealed class TeamOptionRpcRow
     [JsonProperty("can_see_stats")]
     public bool CanSeeStats { get; set; }
 
-    public TrainingTeamOption ToTeamOption() => new(TeamId, TeamName, IsPlayer, IsCoachOrAdmin, CanSeeStats);
+    public TeamOption ToTeamOption() => new(TeamId, TeamName, IsPlayer, IsCoachOrAdmin, CanSeeStats);
 }

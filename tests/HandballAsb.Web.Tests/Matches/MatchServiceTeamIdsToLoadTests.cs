@@ -1,4 +1,5 @@
 using HandballAsb.Web.Matches;
+using HandballAsb.Web.Auth;
 using HandballAsb.Web.Trainings;
 
 namespace HandballAsb.Web.Tests.Matches;
@@ -9,7 +10,7 @@ namespace HandballAsb.Web.Tests.Matches;
 /// </summary>
 public class MatchServiceTeamIdsToLoadTests
 {
-    private static TrainingTeamOption Team(Guid id) => new(id, "Équipe", IsPlayer: true, IsCoachOrAdmin: false);
+    private static TeamOption Team(Guid id) => new(id, "Équipe", IsPlayer: true, IsCoachOrAdmin: false);
 
     [Fact]
     public void SansCompetitionChoisie_ChargeToutesLesEquipesVisibles()

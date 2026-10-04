@@ -8,6 +8,7 @@
 @using HandballAsb.Web.Rdv
 @using HandballAsb.Web.Trainings
 @inject TrainingService TrainingService
+@inject Access Access
 @inject DevicePreferences DevicePreferences
 
 @if (Authenticated is null)
@@ -101,7 +102,7 @@ else
     private string? _error;
     private string? _actionError;
     private IReadOnlyList<TrainingCardViewModel> _occurrences = Array.Empty<TrainingCardViewModel>();
-    private IReadOnlyList<TrainingTeamOption> _teamOptions = Array.Empty<TrainingTeamOption>();
+    private IReadOnlyList<TeamOption> _teamOptions = Array.Empty<TeamOption>();
     // null = "Tous" (défaut) — jamais résolu en une Équipe unique implicite (issue #159/#146).
     private Guid? _selectedTeamId;
     private Guid? _userId;
@@ -118,11 +119,11 @@ else
     {
         _userId = authenticated.UserId;
         _pastVisibility = DevicePreferences.PastRdvVisibility;
-        _teamOptions = await TrainingService.LoadTeamOptionsAsync(authenticated.UserId);
+        _teamOptions = await Access.LoadTeamOptionsAsync(authenticated.UserId);
         await ReloadAsync();
     }
 
-    private TrainingTeamOption? FindTeamOption(Guid teamId) => _teamOptions.FirstOrDefault(t => t.TeamId == teamId);
+    private TeamOption? FindTeamOption(Guid teamId) => _teamOptions.FirstOrDefault(t => t.TeamId == teamId);
 
     private async Task SelectTeamAsync(Guid? teamId)
     {

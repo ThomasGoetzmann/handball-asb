@@ -1,3 +1,4 @@
+using HandballAsb.Web.Auth;
 using HandballAsb.Web.Trainings;
 
 namespace HandballAsb.Web.Tests.Trainings;
@@ -9,7 +10,7 @@ namespace HandballAsb.Web.Tests.Trainings;
 /// </summary>
 public class TrainingServiceTeamIdsToLoadTests
 {
-    private static TrainingTeamOption Team(Guid id) => new(id, "Équipe", IsPlayer: true, IsCoachOrAdmin: false);
+    private static TeamOption Team(Guid id) => new(id, "Équipe", IsPlayer: true, IsCoachOrAdmin: false);
 
     [Fact]
     public void SansEquipeChoisie_ChargeToutesLesEquipesVisibles()

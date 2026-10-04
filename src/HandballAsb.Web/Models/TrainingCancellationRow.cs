@@ -29,5 +29,11 @@ public class TrainingCancellationRow : BaseModel
     public Guid CreatedBy { get; set; }
 
     [Column("created_at", ignoreOnInsert: true)]
-    public DateTime CreatedAt { get; set; }
+    public DateTime CreatedAt
+    {
+        get => _createdAt;
+        set => _createdAt = value.FixPostgrestTimestamptz();
+    }
+
+    private DateTime _createdAt;
 }

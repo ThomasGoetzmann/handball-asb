@@ -1,4 +1,5 @@
 using System.Globalization;
+using HandballAsb.Web.Auth;
 using HandballAsb.Web.Caching;
 using HandballAsb.Web.Models;
 using HandballAsb.Web.Rdv;
@@ -23,10 +24,12 @@ public sealed class MatchService
     private readonly IRdvResponseStore _store;
     private readonly RdvListCache<MatchCardViewModel> _listCache;
     private readonly ILogger<MatchService> _logger;
+    private readonly TimeProvider _time;
 
     public MatchService(
         Supabase.Client client, ReferenceDataService referenceData,
-        RdvResponses responses, IRdvResponseStore store, RdvListCache<MatchCardViewModel> listCache, ILogger<MatchService> logger)
+        RdvResponses responses, IRdvResponseStore store, RdvListCache<MatchCardViewModel> listCache, ILogger<MatchService> logger,
+        TimeProvider time)
     {
         _client = client;
         _referenceData = referenceData;
@@ -34,6 +37,7 @@ public sealed class MatchService
         _store = store;
         _listCache = listCache;
         _logger = logger;
+        _time = time;
     }
 
     /// <summary>
@@ -41,7 +45,7 @@ public sealed class MatchService
     /// pour « Tous » (issue #160), triés ensemble par <see cref="OrderForDisplay(IReadOnlyList{MatchCardViewModel})"/>.
     /// </summary>
     public async Task<IReadOnlyList<MatchCardViewModel>> LoadForSelectionAsync(
-        IReadOnlyList<TrainingTeamOption> teamOptions, IReadOnlyList<MatchCompetitionOption> competitionOptions,
+        IReadOnlyList<TeamOption> teamOptions, IReadOnlyList<MatchCompetitionOption> competitionOptions,
         Guid? selectedCompetitionId, Guid currentUserId, MatchDisplayHorizon horizon, PastRdvVisibilityPreference pastVisibility)
     {
         // Une Équipe par chargement, en parallèle.
@@ -65,7 +69,7 @@ public sealed class MatchService
     /// Équipe visible et fusionne (#159). Pure — testée directement en unitaire.
     /// </summary>
     internal static IReadOnlyList<Guid> TeamIdsToLoad(
-        IReadOnlyList<TrainingTeamOption> teamOptions, IReadOnlyList<MatchCompetitionOption> competitionOptions, Guid? selectedCompetitionId)
+        IReadOnlyList<TeamOption> teamOptions, IReadOnlyList<MatchCompetitionOption> competitionOptions, Guid? selectedCompetitionId)
     {
         if (selectedCompetitionId is { } competitionId
             && competitionOptions.FirstOrDefault(c => c.CompetitionId == competitionId) is { } competition)
@@ -84,10 +88,9 @@ public sealed class MatchService
     private async Task<IReadOnlyList<MatchCardViewModel>> BuildUpcomingAsync(
         Guid teamId, Guid currentUserId, MatchDisplayHorizon horizon, PastRdvVisibilityPreference pastVisibility)
     {
-        var now = DateTime.UtcNow;
+        var now = _time.GetUtcNow().UtcDateTime;
         var matches = OrderForDisplay(FilterByHorizon(
             (await _client.From<MatchRow>().Where(m => m.TeamId == teamId).Get()).Models
-                .Select(m => m.FixTimestamps())
                 .ToList(),
             horizon,
             pastVisibility,
@@ -215,7 +218,7 @@ public sealed class MatchService
     public async Task<MatchRow?> LoadMatchAsync(Guid matchId)
     {
         var match = await _client.From<MatchRow>().Where(m => m.Id == matchId).Single();
-        return match is null ? null : match.FixTimestamps();
+        return match;
     }
 
     /// <summary>
@@ -229,7 +232,7 @@ public sealed class MatchService
         var match = await _client.From<MatchRow>().Where(m => m.Id == matchId).Single()
             ?? throw new InvalidOperationException($"Match {matchId} introuvable.");
 
-        var updated = ApplyManualUpdate(match.FixTimestamps(), competitionId, opponent, isHome, startsAt, location);
+        var updated = ApplyManualUpdate(match, competitionId, opponent, isHome, startsAt, location);
         await _client.From<MatchRow>().Where(m => m.Id == matchId).Update(updated);
         _listCache.Clear();
     }
@@ -243,11 +246,11 @@ public sealed class MatchService
 
     /// <summary>
     /// Compétitions du filtre de l'écran Match (issue #160, chips Variante B actée sur #147), à
-    /// travers toutes les Équipes visibles de l'Utilisateur (<see cref="TrainingService.LoadTeamOptionsAsync"/>,
+    /// travers toutes les Équipes visibles de l'Utilisateur (<see cref="Access.LoadTeamOptionsAsync"/>,
     /// même résolution de Rôle par Adhésion que l'Entraînement, #159) — triées par libellé.
     /// </summary>
     public async Task<IReadOnlyList<MatchCompetitionOption>> LoadCompetitionOptionsAsync(
-        IReadOnlyList<TrainingTeamOption> teamOptions)
+        IReadOnlyList<TeamOption> teamOptions)
     {
         // En parallèle : une requête (en cache) par Équipe, indépendantes entre elles.
         var competitionsByTeam = await Task.WhenAll(teamOptions.Select(async team =>
@@ -267,7 +270,7 @@ public sealed class MatchService
     /// directement en unitaire.
     /// </summary>
     internal static Guid? ResolveCreateTargetTeamId(
-        IReadOnlyList<TrainingTeamOption> teams, IReadOnlyList<MatchCompetitionOption> competitions, Guid? selectedCompetitionId)
+        IReadOnlyList<TeamOption> teams, IReadOnlyList<MatchCompetitionOption> competitions, Guid? selectedCompetitionId)
     {
         if (selectedCompetitionId is not { } competitionId)
         {

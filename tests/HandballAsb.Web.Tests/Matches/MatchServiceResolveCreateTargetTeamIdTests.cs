@@ -1,4 +1,5 @@
 using HandballAsb.Web.Matches;
+using HandballAsb.Web.Auth;
 using HandballAsb.Web.Trainings;
 
 namespace HandballAsb.Web.Tests.Matches;
@@ -17,7 +18,7 @@ public class MatchServiceResolveCreateTargetTeamIdTests
     {
         // Arrange
         var teamId = Guid.NewGuid();
-        var teams = new[] { new TrainingTeamOption(teamId, "SM", IsPlayer: false, IsCoachOrAdmin: true) };
+        var teams = new[] { new TeamOption(teamId, "SM", IsPlayer: false, IsCoachOrAdmin: true) };
         var competitions = new[] { new MatchCompetitionOption(Guid.NewGuid(), teamId, "SM1") };
 
         // Act
@@ -36,8 +37,8 @@ public class MatchServiceResolveCreateTargetTeamIdTests
         var teamB = Guid.NewGuid();
         var teams = new[]
         {
-            new TrainingTeamOption(teamA, "-11", IsPlayer: false, IsCoachOrAdmin: true),
-            new TrainingTeamOption(teamB, "-13", IsPlayer: false, IsCoachOrAdmin: true),
+            new TeamOption(teamA, "-11", IsPlayer: false, IsCoachOrAdmin: true),
+            new TeamOption(teamB, "-13", IsPlayer: false, IsCoachOrAdmin: true),
         };
         var competitions = new[]
         {
@@ -62,8 +63,8 @@ public class MatchServiceResolveCreateTargetTeamIdTests
         var competitionA = Guid.NewGuid();
         var teams = new[]
         {
-            new TrainingTeamOption(teamA, "-11", IsPlayer: false, IsCoachOrAdmin: true),
-            new TrainingTeamOption(teamB, "-13", IsPlayer: false, IsCoachOrAdmin: true),
+            new TeamOption(teamA, "-11", IsPlayer: false, IsCoachOrAdmin: true),
+            new TeamOption(teamB, "-13", IsPlayer: false, IsCoachOrAdmin: true),
         };
         var competitions = new[]
         {
@@ -84,7 +85,7 @@ public class MatchServiceResolveCreateTargetTeamIdTests
         // Arrange
         var teamId = Guid.NewGuid();
         var competitionId = Guid.NewGuid();
-        var teams = new[] { new TrainingTeamOption(teamId, "SM", IsPlayer: true, IsCoachOrAdmin: false) };
+        var teams = new[] { new TeamOption(teamId, "SM", IsPlayer: true, IsCoachOrAdmin: false) };
         var competitions = new[] { new MatchCompetitionOption(competitionId, teamId, "SM1") };
 
         // Act
@@ -100,7 +101,7 @@ public class MatchServiceResolveCreateTargetTeamIdTests
         // Arrange — id de Compétition qui ne correspond à aucune option connue (ex. filtre devenu
         // obsolète après un rechargement des Compétitions visibles).
         var teamId = Guid.NewGuid();
-        var teams = new[] { new TrainingTeamOption(teamId, "SM", IsPlayer: false, IsCoachOrAdmin: true) };
+        var teams = new[] { new TeamOption(teamId, "SM", IsPlayer: false, IsCoachOrAdmin: true) };
         var competitions = new[] { new MatchCompetitionOption(Guid.NewGuid(), teamId, "SM1") };
 
         // Act

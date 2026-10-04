@@ -6,7 +6,7 @@
 @using HandballAsb.Web.Members
 @using HandballAsb.Web.Models
 @inject MembersService MembersService
-@inject PermissionChecker PermissionChecker
+@inject Access Access
 
 @if (_rows is null)
 {
@@ -139,7 +139,7 @@ else
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
-        if (!await PermissionChecker.HasPermissionAsync(authenticated.UserId, "gerer_utilisateurs"))
+        if (!await Access.CanManageUsersAsync(authenticated.UserId))
         {
             NavigationManager.NavigateTo("/", replace: true);
             return;
