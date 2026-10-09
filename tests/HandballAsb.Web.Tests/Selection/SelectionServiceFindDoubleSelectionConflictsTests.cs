@@ -1,4 +1,3 @@
-using HandballAsb.Web.Matches;
 using HandballAsb.Web.Selection;
 using HandballAsb.Web.Models;
 

@@ -9,11 +9,14 @@ Directory.SetCurrentDirectory(Environment.GetEnvironmentVariable("CLAUDE_PROJECT
 
 // Évite une boucle infinie si Claude est déjà en train de corriger suite à un échec précédent.
 var input = JsonNode.Parse(Console.In.ReadToEnd());
-if (input?["stop_hook_active"]?.GetValue<bool>() == true) return 0;
+if (input?["stop_hook_active"]?.GetValue<bool>() == true)
+{
+    return 0;
+}
 
 var failures = new List<string>();
 
-Check("dotnet", ["*.cs", "*.razor", "*.csproj", "*.props", "*.targets", "*.slnx"], () =>
+Check("dotnet", ["*.cs", "*.razor", "*.csproj", "*.props", "*.targets", "*.slnx", ".editorconfig"], () =>
 {
     var build = Run("dotnet", ["build", "HandballAsb.slnx", "--nologo", "-v", "q", "-clp:NoSummary"]);
     if (build.ExitCode != 0)
@@ -40,7 +43,10 @@ Check("dotnet", ["*.cs", "*.razor", "*.csproj", "*.props", "*.targets", "*.slnx"
 Check("deno", ["supabase/functions"], () =>
 {
     var test = Run("deno", ["test", "--reporter=dot", "--quiet"], "supabase/functions");
-    if (test.ExitCode == 0) return null;
+    if (test.ExitCode == 0)
+    {
+        return null;
+    }
 
     // Le reporter dot affiche un caractère par test : seules les erreurs détaillées sont utiles.
     var errors = test.Output.Split('\n').Where(l => l.Trim() is not ("." or "!" or ""));
@@ -52,13 +58,20 @@ Check("deno", ["supabase/functions"], () =>
 Check("pgtap", ["supabase/migrations", "supabase/tests"], () =>
 {
     var migrate = Run("supabase", ["migration", "up", "--local"]);
-    if (migrate.ExitCode != 0) return "supabase migration up --local a échoué :\n" + Tail(migrate.Output);
+    if (migrate.ExitCode != 0)
+    {
+        return "supabase migration up --local a échoué :\n" + Tail(migrate.Output);
+    }
 
     var test = Run("supabase", ["test", "db", "--local"]);
     return test.ExitCode == 0 ? null : "supabase test db --local a échoué :\n" + Tail(test.Output);
 }, precondition: () => Run("supabase", ["status"]).ExitCode == 0);
 
-if (failures.Count == 0) return 0;
+if (failures.Count == 0)
+{
+    return 0;
+}
+
 Console.Error.WriteLine(string.Join("\n\n", failures));
 return 2;
 
@@ -68,8 +81,14 @@ void Check(string name, string[] paths, Func<string?> verify, Func<bool>? precon
 {
     var stamp = $".tmp/last-check-{name}.sha";
     var current = Fingerprint(paths);
-    if (File.Exists(stamp) && File.ReadAllText(stamp).Trim() == current) return;
-    if (precondition?.Invoke() == false) return;
+    if (File.Exists(stamp) && File.ReadAllText(stamp).Trim() == current)
+    {
+        return;
+    }
+    if (precondition?.Invoke() == false)
+    {
+        return;
+    }
 
     var error = verify();
     if (error is not null)

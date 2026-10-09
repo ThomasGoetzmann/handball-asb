@@ -4,7 +4,7 @@ namespace HandballAsb.Web.PushNotifications;
 
 /// <summary>
 /// Persiste le compteur de dismiss du bandeau d'incitation aux notifications push sur l'accueil
-/// (issue #188) en localStorage — même approche que <see cref="Rdv.PastRdvVisibilityPreferenceStore"/> :
+/// (issue #188) en localStorage — même approche que <see cref="Device.DevicePreferences"/> :
 /// <see cref="IJSInProcessRuntime"/> pour un accès synchrone, disponible seulement en Blazor
 /// WebAssembly. Deux clés séparées (compteur + date) plutôt qu'un objet JSON, comme les autres
 /// stores de préférences du projet qui n'en ont jamais eu besoin jusqu'ici.

@@ -8,7 +8,7 @@ namespace HandballAsb.Web.PlaywrightTests;
 /// Entraîneur créé sur -11 et -13, chacune une seule Compétition, migration `seed_teams_competitions`)
 /// : contrairement à l'Entraînement, le filtre Match porte sur la Compétition, pas sur l'Équipe —
 /// avec une seule Compétition par Équipe ici, le nombre de chips reste identique (Tous + 2), mais la
-/// résolution de la cible du bouton "+ Créer" diffère (voir <see cref="HandballAsb.Web.Matches.MatchService.ResolveCreateTargetTeamId"/>) :
+/// résolution de la cible du bouton "+ Créer" diffère (voir <c>MatchService.ResolveCreateTargetTeamId</c>) :
 /// choisir une Compétition désambiguïse toujours son Équipe, même avec plusieurs Équipes coachables.
 /// </summary>
 [Collection(BackendFixtureCollection.Name)]

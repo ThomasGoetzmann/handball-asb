@@ -1,6 +1,5 @@
 using HandballAsb.Web.Matches;
 using HandballAsb.Web.Auth;
-using HandballAsb.Web.Trainings;
 
 namespace HandballAsb.Web.Tests.Matches;
 

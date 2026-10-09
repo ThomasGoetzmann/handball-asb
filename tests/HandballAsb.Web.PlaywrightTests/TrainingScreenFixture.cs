@@ -11,7 +11,7 @@ namespace HandballAsb.Web.PlaywrightTests;
 /// (partagés via <c>IClassFixture</c>),
 /// contre le vrai projet Supabase configuré dans wwwroot/appsettings.json — pas de mock.
 /// Ces tests exercent donc la vraie désérialisation Postgrest
-/// (voir <see cref="HandballAsb.Web.Models.PostgrestDateTimeExtensions"/>), jamais couverte par les tests unitaires purs.
+/// (voir <c>PostgrestDateTimeExtensions</c>), jamais couverte par les tests unitaires purs.
 /// </summary>
 public sealed class TrainingScreenFixture : IAsyncLifetime
 {

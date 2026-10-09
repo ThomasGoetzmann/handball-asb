@@ -3,7 +3,6 @@ using HandballAsb.Web.Caching;
 using HandballAsb.Web.Matches;
 using HandballAsb.Web.Models;
 using HandballAsb.Web.Rdv;
-using Supabase.Postgrest;
 
 namespace HandballAsb.Web.Selection;
 
