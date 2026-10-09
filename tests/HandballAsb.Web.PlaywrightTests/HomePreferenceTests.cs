@@ -5,13 +5,12 @@ namespace HandballAsb.Web.PlaywrightTests;
 /// <summary>
 /// Préférence de page d'accueil par défaut (issue #77, résolution #70) : section "Page d'accueil
 /// par défaut" du panneau Préférences, et redirection de `/` (Pages/Home.razor) qui en découle.
-/// Contre le vrai projet Supabase — pas de mock (voir TrainingScreenFixture). `entraineur@yopmail.com`
-/// plutôt que `joueur@yopmail.com` : ce dernier est absent de auth.users en dev (voir issue #75).
+/// Contre le Supabase local — pas de mock (voir TrainingScreenFixture), compte `entraineur.local@yopmail.com`.
 /// </summary>
 [Collection(BackendFixtureCollection.Name)]
 public sealed class HomePreferenceTests(TrainingScreenFixture fixture)
 {
-    private const string CoachEmail = "entraineur@yopmail.com";
+    private const string CoachEmail = "entraineur.local@yopmail.com";
 
     [Fact]
     public async Task DefaultHomeView_IsTrainings()
@@ -48,9 +47,9 @@ public sealed class HomePreferenceTests(TrainingScreenFixture fixture)
             await Assertions.Expect(HomeViewButton(page, "Match")).ToHaveClassAsync("active");
 
             // Act : persistance en localStorage, vérifiée après un rechargement à froid.
+            // Préférences est une page (/preferences) : le rechargement y reste, pas de liste à attendre.
             await page.ReloadAsync();
-            await page.WaitForSelectorAsync(".card-list, .empty");
-            await OpenPreferencesPanelAsync(page);
+            await Assertions.Expect(page.Locator(".preferences-panel")).ToBeVisibleAsync();
 
             // Assert
             await Assertions.Expect(HomeViewButton(page, "Match")).ToHaveClassAsync("active");

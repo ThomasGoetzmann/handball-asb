@@ -9,7 +9,7 @@ namespace HandballAsb.Web.PlaywrightTests;
 [Collection(BackendFixtureCollection.Name)]
 public sealed class HeaderNavigationTests(TrainingScreenFixture fixture)
 {
-    private const string PlayerEmail = "joueur@yopmail.com";
+    private const string PlayerEmail = "joueur01.local@yopmail.com";
 
     [Fact]
     public async Task HeaderBrand_IsClickable_AndNavigatesToHome()
@@ -54,13 +54,11 @@ public sealed class HeaderNavigationTests(TrainingScreenFixture fixture)
             // Get background color without hover (initial)
             var initialBgColor = await brandLink.EvaluateAsync<string>("el => window.getComputedStyle(el).backgroundColor");
 
-            // Hover and get background color
             await brandLink.HoverAsync();
-            var hoverBgColor = await brandLink.EvaluateAsync<string>("el => window.getComputedStyle(el).backgroundColor");
 
-            // Assert - The background color should change on hover
-            // A simple check that the styles are different (hover effect is applied)
-            Assert.NotEqual(initialBgColor, hoverBgColor);
+            // Assert - ToHaveCSSAsync réessaie jusqu'au délai : la couleur passe par une
+            // transition CSS (150 ms), une lecture immédiate après le survol verrait encore l'ancienne.
+            await Assertions.Expect(brandLink).Not.ToHaveCSSAsync("background-color", initialBgColor);
         }
         finally
         {

@@ -12,7 +12,7 @@ namespace HandballAsb.Web.PlaywrightTests;
 [Collection(BackendFixtureCollection.Name)]
 public sealed class CalendrierAccessWithoutTeamTests(TrainingScreenFixture fixture)
 {
-    private const string AdminEmail = "admin@yopmail.com";
+    private const string AdminEmail = "admin.local@yopmail.com";
 
     [Fact]
     public async Task WithoutAnyTeam_LoginRedirectsToCalendrier()

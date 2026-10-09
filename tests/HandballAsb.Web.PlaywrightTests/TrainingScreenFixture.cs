@@ -9,7 +9,7 @@ namespace HandballAsb.Web.PlaywrightTests;
 /// <summary>
 /// Démarre le serveur de dev Blazor et un navigateur Chromium une seule fois pour toute la classe de tests
 /// (partagés via <c>IClassFixture</c>),
-/// contre le vrai projet Supabase configuré dans wwwroot/appsettings.json — pas de mock.
+/// contre le Supabase local (`supabase start`) configuré dans wwwroot/appsettings.Development.json — pas de mock.
 /// Ces tests exercent donc la vraie désérialisation Postgrest
 /// (voir <c>PostgrestDateTimeExtensions</c>), jamais couverte par les tests unitaires purs.
 /// </summary>
@@ -18,6 +18,10 @@ public sealed class TrainingScreenFixture : IAsyncLifetime
     // Public : les tests de l'écran de connexion (état anonyme) y naviguent directement,
     // sans passer par LoginAsync.
     public const string BaseUrl = "http://127.0.0.1:5179";
+
+    // Nombre de Joueurs de l'Équipe SM dans supabase/seed.sql (joueur01..joueur25) : base du
+    // compte "sans réponse" des rosters, l'Entraîneur n'y figurant pas.
+    public const int SmPlayerCount = 25;
 
     private static readonly HttpClient Http = new();
 
@@ -99,7 +103,7 @@ public sealed class TrainingScreenFixture : IAsyncLifetime
     {
         var page = await Browser.NewPageAsync();
         await page.GotoAsync(BaseUrl);
-        await page.FillAsync("input[type=email]", email);
+        await page.FillAsync(".login input[autocomplete=username]", email);
         await page.ClickAsync("button[type=submit]");
         await page.WaitForSelectorAsync(".card-list, .calendrier-list, .empty, .error", new PageWaitForSelectorOptions { Timeout = 15_000 });
         return page;
@@ -230,9 +234,12 @@ public sealed class TrainingScreenFixture : IAsyncLifetime
         throw new TimeoutException($"Le serveur de dev ({baseUrl}) n'a pas démarré dans le délai imparti.");
     }
 
+    // appsettings.Development.json et non appsettings.json : le serveur de dev tourne en
+    // Development, donc l'app parle au Supabase local — les appels REST de nettoyage doivent
+    // viser le même backend (et jamais la prod).
     private static (string Url, string AnonKey) LoadSupabaseConfig()
     {
-        var path = Path.Combine(RepoRoot(), "src", "HandballAsb.Web", "wwwroot", "appsettings.json");
+        var path = Path.Combine(RepoRoot(), "src", "HandballAsb.Web", "wwwroot", "appsettings.Development.json");
         using var stream = File.OpenRead(path);
         var json = JsonDocument.Parse(stream);
         var supabase = json.RootElement.GetProperty("Supabase");

@@ -4,7 +4,7 @@ namespace HandballAsb.Web.PlaywrightTests;
 
 /// <summary>
 /// Page Administration (⚙ → Administration, spec §7.1, issue #120) : visible uniquement pour
-/// l'Admin, distincte d'Équipe (Entraîneur+Admin). Contre le vrai projet Supabase — pas de mock
+/// l'Admin, distincte d'Équipe (Entraîneur+Admin). Contre le Supabase local — pas de mock
 /// (voir TrainingScreenFixture). Ne clique jamais sur "Relancer l'import FFHB" : ce bouton
 /// déclenche un vrai workflow GitHub Actions (issue #120) — pas de couverture automatisée de cet
 /// effet de bord ici, seulement de la visibilité/du gating.
@@ -12,8 +12,8 @@ namespace HandballAsb.Web.PlaywrightTests;
 [Collection(BackendFixtureCollection.Name)]
 public sealed class AdministrationScreenTests(TrainingScreenFixture fixture)
 {
-    private const string CoachEmail = "entraineur@yopmail.com";
-    private const string AdminEmail = "admin@yopmail.com";
+    private const string CoachEmail = "entraineur.local@yopmail.com";
+    private const string AdminEmail = "admin.local@yopmail.com";
 
     [Fact]
     public async Task SettingsGear_AdministrationItemVisibleForAdmin()

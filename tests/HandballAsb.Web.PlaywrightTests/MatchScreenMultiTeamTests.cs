@@ -4,7 +4,7 @@ namespace HandballAsb.Web.PlaywrightTests;
 
 /// <summary>
 /// Sélecteur de Compétition de l'écran Match pour un Utilisateur multi-Adhésions (issue #160) —
-/// même montage jetable que <see cref="TrainingScreenMultiTeamTests"/> (compte `admin@yopmail.com`,
+/// même montage jetable que <see cref="TrainingScreenMultiTeamTests"/> (compte `admin.local@yopmail.com`,
 /// Entraîneur créé sur -11 et -13, chacune une seule Compétition, migration `seed_teams_competitions`)
 /// : contrairement à l'Entraînement, le filtre Match porte sur la Compétition, pas sur l'Équipe —
 /// avec une seule Compétition par Équipe ici, le nombre de chips reste identique (Tous + 2), mais la
@@ -14,7 +14,7 @@ namespace HandballAsb.Web.PlaywrightTests;
 [Collection(BackendFixtureCollection.Name)]
 public sealed class MatchScreenMultiTeamTests(TrainingScreenFixture fixture)
 {
-    private const string AdminEmail = "admin@yopmail.com";
+    private const string AdminEmail = "admin.local@yopmail.com";
     private const string TeamA = "-11";
     private const string TeamB = "-13";
 

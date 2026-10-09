@@ -3,6 +3,7 @@
 -- appliqué au projet distant, comptes/emails fictifs, sûr à committer.
 --
 -- Comptes créés (mot de passe jamais utilisé — flux passwordless, voir generate-login-link) :
+--   - admin.local@yopmail.com               (Admin, Rôle global — utilisé par les tests Playwright)
 --   - entraineur.local@yopmail.com          (Entraîneur, Équipe SM)
 --   - joueur01.local .. joueur25.local@yopmail.com (Joueur, Équipe SM)
 --
@@ -62,6 +63,7 @@ insert into seed_double_selection_players (display_name, email, group_name) valu
 do $$
 declare
   v_entraineur_id uuid := gen_random_uuid();
+  v_admin_id uuid := gen_random_uuid();
   v_team_id uuid;
   v_sm1_id uuid;
   v_sm2_id uuid;
@@ -92,6 +94,9 @@ begin
   select '00000000-0000-0000-0000-000000000000'::uuid, v_entraineur_id, 'authenticated', 'authenticated',
          'entraineur.local@yopmail.com', '', now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now(), '', '', '', '', ''
   union all
+  select '00000000-0000-0000-0000-000000000000'::uuid, v_admin_id, 'authenticated', 'authenticated',
+         'admin.local@yopmail.com', '', now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now(), '', '', '', '', ''
+  union all
   select '00000000-0000-0000-0000-000000000000'::uuid, id, 'authenticated', 'authenticated',
          email, '', now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now(), '', '', '', '', ''
   from seed_double_selection_players;
@@ -100,6 +105,9 @@ begin
   select v_entraineur_id, v_entraineur_id::text,
          jsonb_build_object('sub', v_entraineur_id::text, 'email', 'entraineur.local@yopmail.com'), 'email', now(), now(), now()
   union all
+  select v_admin_id, v_admin_id::text,
+         jsonb_build_object('sub', v_admin_id::text, 'email', 'admin.local@yopmail.com'), 'email', now(), now(), now()
+  union all
   select id, id::text, jsonb_build_object('sub', id::text, 'email', email), 'email', now(), now(), now()
   from seed_double_selection_players;
 
@@ -107,7 +115,13 @@ begin
   insert into public."user" (id, display_name)
   select v_entraineur_id, 'Entraîneur Local'
   union all
+  select v_admin_id, 'Admin Local'
+  union all
   select id, display_name from seed_double_selection_players;
+
+  -- Admin : Rôle global (user_role), sans Adhésion d'Équipe.
+  insert into public.user_role (user_id, role_id)
+  select v_admin_id, id from public.role where name = 'admin';
 
   insert into public.membership (user_id, team_id, role_id)
   values (v_entraineur_id, v_team_id, v_coach_role_id);

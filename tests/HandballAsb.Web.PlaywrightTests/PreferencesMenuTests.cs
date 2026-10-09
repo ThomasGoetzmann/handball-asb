@@ -5,12 +5,12 @@ namespace HandballAsb.Web.PlaywrightTests;
 /// <summary>
 /// Préférences (⚙ → Préférences, spec §7.1, issues #28/#57) : horizon d'affichage des Matchs et
 /// thème, dans un panneau dédié (depuis #57 — plus de contrôles inline dans .settings-menu). Contre
-/// le vrai projet Supabase — pas de mock (voir TrainingScreenFixture).
+/// le Supabase local — pas de mock (voir TrainingScreenFixture).
 /// </summary>
 [Collection(BackendFixtureCollection.Name)]
 public sealed class PreferencesMenuTests(TrainingScreenFixture fixture)
 {
-    private const string PlayerEmail = "joueur@yopmail.com";
+    private const string PlayerEmail = "joueur01.local@yopmail.com";
 
     [Fact]
     public async Task DefaultHorizon_IsOneMonth()
@@ -65,9 +65,9 @@ public sealed class PreferencesMenuTests(TrainingScreenFixture fixture)
             await HorizonButton(page, "3 mois").ClickAsync();
 
             // Act
+            // Préférences est une page (/preferences) : le rechargement y reste, pas de liste à attendre.
             await page.ReloadAsync();
-            await page.WaitForSelectorAsync(".card-list, .empty");
-            await OpenPreferencesPanelAsync(page);
+            await Assertions.Expect(page.Locator(".preferences-panel")).ToBeVisibleAsync();
 
             // Assert
             await Assertions.Expect(HorizonButton(page, "3 mois")).ToHaveClassAsync("active");
@@ -86,8 +86,10 @@ public sealed class PreferencesMenuTests(TrainingScreenFixture fixture)
         var page = await fixture.LoginAsync(PlayerEmail);
         try
         {
-            // Act
-            await OpenPreferencesPanelAsync(page);
+            // Act : la version vit sur la page À propos depuis l'issue #115.
+            await page.Locator("button.gear-button").ClickAsync();
+            await page.Locator(".settings-menu button:has-text('À propos')").ClickAsync();
+            await page.WaitForURLAsync("**/a-propos");
 
             // Assert
             await Assertions.Expect(page.Locator(".version-info")).ToHaveTextAsync("commit : dev");

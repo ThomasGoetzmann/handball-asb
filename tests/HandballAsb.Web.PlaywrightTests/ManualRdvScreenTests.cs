@@ -4,8 +4,8 @@ using Microsoft.Playwright;
 namespace HandballAsb.Web.PlaywrightTests;
 
 /// <summary>
-/// Rdv manuels (issue #27), contre le vrai projet Supabase — compte fixture
-/// `entraineur@yopmail.com`, déjà en base. Couvre le cycle complet création → affichage →
+/// Rdv manuels (issue #27), contre le Supabase local — compte fixture
+/// `entraineur.local@yopmail.com`, issus de supabase/seed.sql. Couvre le cycle complet création → affichage →
 /// suppression via la modale inline (remplace la page dédiée d'origine, retour utilisateur), et
 /// les deux régressions signalées en usage réel : un Rdv manuel qui ne correspondait à aucun
 /// Créneau récurrent n'apparaissait jamais dans la liste (voir TrainingService.ComputeOccurrences),
@@ -14,7 +14,7 @@ namespace HandballAsb.Web.PlaywrightTests;
 [Collection(BackendFixtureCollection.Name)]
 public sealed class ManualRdvScreenTests(TrainingScreenFixture fixture)
 {
-    private const string CoachEmail = "entraineur@yopmail.com";
+    private const string CoachEmail = "entraineur.local@yopmail.com";
 
     [Fact]
     public async Task CreateManualTraining_UnalignedWithSlot_AppearsInList_ThenDeleteRemovesIt()
@@ -32,7 +32,7 @@ public sealed class ManualRdvScreenTests(TrainingScreenFixture fixture)
 
             // Act : ouverture de la modale depuis le bouton inline en haut de liste (remplace
             // l'ancienne entrée du menu ⚙ + page dédiée).
-            await page.Locator(".list-actions button").ClickAsync();
+            await page.Locator(".list-actions > button").ClickAsync();
             await Assertions.Expect(page.Locator(".modal-panel")).ToBeVisibleAsync();
 
             await page.Locator(".modal-panel input.date").FillAsync(targetDate.ToString("yyyy-MM-dd"));
@@ -77,7 +77,7 @@ public sealed class ManualRdvScreenTests(TrainingScreenFixture fixture)
             await page.WaitForSelectorAsync(".card-list, .empty");
 
             // Act
-            await page.Locator(".list-actions button").ClickAsync();
+            await page.Locator(".list-actions > button").ClickAsync();
             await Assertions.Expect(page.Locator(".modal-panel")).ToBeVisibleAsync();
 
             await page.Locator(".modal-panel input.opponent").FillAsync(opponent);

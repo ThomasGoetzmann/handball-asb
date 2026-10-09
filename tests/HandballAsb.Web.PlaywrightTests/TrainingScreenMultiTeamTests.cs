@@ -4,15 +4,15 @@ namespace HandballAsb.Web.PlaywrightTests;
 
 /// <summary>
 /// Sélecteur d'Équipe de l'écran Entraînement pour un Utilisateur multi-Adhésions (issue #159) —
-/// compte fixture `admin@yopmail.com` (Admin, gerer_adhesions global) pour créer un Entraîneur
+/// compte fixture `admin.local@yopmail.com` (Admin, gerer_adhesions global) pour créer un Entraîneur
 /// jetable sur deux Équipes (-11 et -13, seedées par #156), jamais réutilisées par les autres
-/// tests fixtures mono-Équipe (`entraineur@yopmail.com` reste sur SM) — supprimé en fin de test
+/// tests fixtures mono-Équipe (`entraineur.local@yopmail.com` reste sur SM) — supprimé en fin de test
 /// (`delete-user`, cascade sur les Adhésions).
 /// </summary>
 [Collection(BackendFixtureCollection.Name)]
 public sealed class TrainingScreenMultiTeamTests(TrainingScreenFixture fixture)
 {
-    private const string AdminEmail = "admin@yopmail.com";
+    private const string AdminEmail = "admin.local@yopmail.com";
     private const string TeamA = "-11";
     private const string TeamB = "-13";
 

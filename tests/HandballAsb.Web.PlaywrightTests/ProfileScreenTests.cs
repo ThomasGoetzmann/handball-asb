@@ -4,14 +4,14 @@ namespace HandballAsb.Web.PlaywrightTests;
 
 /// <summary>
 /// UI Profil (bloc icône+nom de l'en-tête → Profil, issues #56/#60/#79) : nom d'affichage self-service, email en lecture seule et
-/// tableau des Adhésions actives. Contre le vrai projet Supabase — comptes fixtures
-/// `joueur@yopmail.com`/`entraineur@yopmail.com`, déjà en base (voir TrainingScreenFixture).
+/// tableau des Adhésions actives. Contre le Supabase local — comptes fixtures
+/// `joueur01.local@yopmail.com`/`entraineur.local@yopmail.com`, issus de supabase/seed.sql (voir TrainingScreenFixture).
 /// </summary>
 [Collection(BackendFixtureCollection.Name)]
 public sealed class ProfileScreenTests(TrainingScreenFixture fixture)
 {
-    private const string PlayerEmail = "joueur@yopmail.com";
-    private const string CoachEmail = "entraineur@yopmail.com";
+    private const string PlayerEmail = "joueur01.local@yopmail.com";
+    private const string CoachEmail = "entraineur.local@yopmail.com";
 
     [Fact]
     public async Task UserNameLink_NavigatesToProfile_ForEveryRole()

@@ -4,8 +4,8 @@ using Microsoft.Playwright;
 namespace HandballAsb.Web.PlaywrightTests;
 
 /// <summary>
-/// Écran Entraînement (issue #20), contre le vrai projet Supabase —
-/// comptes fixtures `joueur@yopmail.com` et `entraineur@yopmail.com`, déjà en base.
+/// Écran Entraînement (issue #20), contre le Supabase local —
+/// comptes fixtures `joueur01.local@yopmail.com` et `entraineur.local@yopmail.com`, issus de supabase/seed.sql.
 /// Backend réel et partagé, sans reset entre les runs : chaque test cible une carte
 /// d'indice différent pour rester indépendant des autres, et se remet dans l'état
 /// "sans réponse" avant de commencer (`EnsureUnansweredAsync`).
@@ -13,8 +13,8 @@ namespace HandballAsb.Web.PlaywrightTests;
 [Collection(BackendFixtureCollection.Name)]
 public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
 {
-    private const string PlayerEmail = "joueur@yopmail.com";
-    private const string CoachEmail = "entraineur@yopmail.com";
+    private const string PlayerEmail = "joueur01.local@yopmail.com";
+    private const string CoachEmail = "entraineur.local@yopmail.com";
 
     [Fact]
     public async Task RespondPresent_MaterializesAndPersistsAfterFullReload()
@@ -29,7 +29,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
             await card.Locator("button.btn-present").ClickAsync();
 
             // Assert
-            await AssertCardStateAsync(page, cardIndex: 0, expectedResponse: "Présent", present: 1, absent: 0, unknown: 0);
+            await AssertCardStateAsync(page, cardIndex: 0, expectedResponse: "Présent", present: 1, absent: 0, unknown: TrainingScreenFixture.SmPlayerCount - 1);
 
             // Act : rechargement complet — régression du bug PostgrestDateTimeExtensions
             // (starts_at renvoyé en heure locale, cassant la fusion avec l'occurrence virtuelle).
@@ -37,7 +37,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
             await page.WaitForSelectorAsync(".card-list");
 
             // Assert
-            await AssertCardStateAsync(page, cardIndex: 0, expectedResponse: "Présent", present: 1, absent: 0, unknown: 0);
+            await AssertCardStateAsync(page, cardIndex: 0, expectedResponse: "Présent", present: 1, absent: 0, unknown: TrainingScreenFixture.SmPlayerCount - 1);
         }
         finally
         {
@@ -59,7 +59,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
             await card.Locator("button.btn-absent").ClickAsync();
 
             // Assert
-            await AssertCardStateAsync(page, cardIndex: 1, expectedResponse: "Absent", present: 0, absent: 1, unknown: 0);
+            await AssertCardStateAsync(page, cardIndex: 1, expectedResponse: "Absent", present: 0, absent: 1, unknown: TrainingScreenFixture.SmPlayerCount - 1);
 
             // Act : change d'avis via le crayon.
             card = GetCard(page, 1);
@@ -67,7 +67,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
             await card.Locator("button.btn-present").ClickAsync();
 
             // Assert
-            await AssertCardStateAsync(page, cardIndex: 1, expectedResponse: "Présent", present: 1, absent: 0, unknown: 0);
+            await AssertCardStateAsync(page, cardIndex: 1, expectedResponse: "Présent", present: 1, absent: 0, unknown: TrainingScreenFixture.SmPlayerCount - 1);
         }
         finally
         {
@@ -89,14 +89,14 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
             await card.Locator("button.btn-present").ClickAsync();
 
             // Assert
-            await AssertCardStateAsync(page, cardIndex: 2, expectedResponse: "Présent", present: 1, absent: 0, unknown: 0);
+            await AssertCardStateAsync(page, cardIndex: 2, expectedResponse: "Présent", present: 1, absent: 0, unknown: TrainingScreenFixture.SmPlayerCount - 1);
 
             // Act
             card = GetCard(page, 2);
             await card.Locator("button[title=\"Annuler ma réponse\"]").ClickAsync();
 
             // Assert
-            await AssertUnansweredAsync(page, cardIndex: 2, present: 0, absent: 0, unknown: 1);
+            await AssertUnansweredAsync(page, cardIndex: 2, present: 0, absent: 0, unknown: TrainingScreenFixture.SmPlayerCount);
         }
         finally
         {
@@ -159,18 +159,21 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
             await OpenCancellationPanelAsync(page);
             var startDate = page.Locator(".cancellation-form .start-date");
             var endDate = page.Locator(".cancellation-form .end-date");
+            // Relatives à aujourd'hui : des dates fixes finissent par tomber avant la date de fin par défaut.
+            var laterStart = DateTime.Today.AddDays(20).ToString("yyyy-MM-dd");
+            var earlierStart = DateTime.Today.AddDays(10).ToString("yyyy-MM-dd");
 
             // Act : date de début après la date de fin par défaut (aujourd'hui).
-            await startDate.FillAsync("2026-09-20");
+            await startDate.FillAsync(laterStart);
 
             // Assert : la date de fin s'aligne dessus.
-            Assert.Equal("2026-09-20", await endDate.InputValueAsync());
+            Assert.Equal(laterStart, await endDate.InputValueAsync());
 
             // Act : nouvelle date de début, toujours avant la date de fin déjà choisie.
-            await startDate.FillAsync("2026-09-10");
+            await startDate.FillAsync(earlierStart);
 
             // Assert : la date de fin n'est pas retouchée.
-            Assert.Equal("2026-09-20", await endDate.InputValueAsync());
+            Assert.Equal(laterStart, await endDate.InputValueAsync());
         }
         finally
         {
@@ -241,7 +244,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
             var targetDate = NthUpcomingSlotDate(index: 3);
             var playerCard = await EnsureUnansweredAsync(playerPage, cardIndex: 3);
             await playerCard.Locator("button.btn-present").ClickAsync();
-            await AssertCardStateAsync(playerPage, cardIndex: 3, expectedResponse: "Présent", present: 1, absent: 0, unknown: 0);
+            await AssertCardStateAsync(playerPage, cardIndex: 3, expectedResponse: "Présent", present: 1, absent: 0, unknown: TrainingScreenFixture.SmPlayerCount - 1);
 
             await coachPage.ReloadAsync();
             await coachPage.WaitForSelectorAsync(".card-list");
@@ -249,7 +252,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
             // Act : l'Entraîneur annule cette occurrence via le menu secondaire de la carte (issue #71).
             var card = GetCard(coachPage, 3);
             await card.Locator("button.menu-trigger").ClickAsync();
-            await card.Locator("button.menu-item").ClickAsync();
+            await card.Locator("button.menu-item:has-text('Annuler cet Entraînement')").ClickAsync();
 
             // Assert : carte grisée, repliée, sans boutons Présent/Absent — juste un bouton Rétablir.
             await AssertCancelledCardAsync(coachPage, cardIndex: 3);

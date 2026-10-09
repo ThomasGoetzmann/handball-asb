@@ -4,8 +4,8 @@ using Microsoft.Playwright;
 namespace HandballAsb.Web.PlaywrightTests;
 
 /// <summary>
-/// Écran Match (issue #22), contre le vrai projet Supabase — comptes fixtures
-/// `joueur@yopmail.com` et `entraineur@yopmail.com`, données seedées manuellement
+/// Écran Match (issue #22), contre le Supabase local — comptes fixtures
+/// `joueur01.local@yopmail.com` et `entraineur.local@yopmail.com`, données de supabase/seed.sql
 /// (migration `seed_matches_paris_time`, pas encore le scraper #23) : 3 Matchs datés
 /// (indices 0-2) puis 1 Match sans date encore fixée (indice 3).
 /// Backend réel et partagé, sans reset entre les runs — même précaution que
@@ -15,8 +15,8 @@ namespace HandballAsb.Web.PlaywrightTests;
 [Collection(BackendFixtureCollection.Name)]
 public sealed class MatchScreenTests(TrainingScreenFixture fixture)
 {
-    private const string PlayerEmail = "joueur@yopmail.com";
-    private const string CoachEmail = "entraineur@yopmail.com";
+    private const string PlayerEmail = "joueur01.local@yopmail.com";
+    private const string CoachEmail = "entraineur.local@yopmail.com";
 
     [Fact]
     public async Task RespondPresent_PersistsAfterFullReload()
@@ -31,14 +31,14 @@ public sealed class MatchScreenTests(TrainingScreenFixture fixture)
             await card.Locator("button.btn-present").ClickAsync();
 
             // Assert
-            await AssertDatedCardStateAsync(page, cardIndex: 0, expectedResponse: "Présent", present: 1, absent: 0, unknown: 0);
+            await AssertDatedCardStateAsync(page, cardIndex: 0, expectedResponse: "Présent", present: 1, absent: 0, unknown: TrainingScreenFixture.SmPlayerCount - 1);
 
             // Act
             await page.ReloadAsync();
             await NavigateToMatchesAsync(page);
 
             // Assert
-            await AssertDatedCardStateAsync(page, cardIndex: 0, expectedResponse: "Présent", present: 1, absent: 0, unknown: 0);
+            await AssertDatedCardStateAsync(page, cardIndex: 0, expectedResponse: "Présent", present: 1, absent: 0, unknown: TrainingScreenFixture.SmPlayerCount - 1);
         }
         finally
         {
@@ -60,7 +60,7 @@ public sealed class MatchScreenTests(TrainingScreenFixture fixture)
             await card.Locator("button.btn-absent").ClickAsync();
 
             // Assert
-            await AssertDatedCardStateAsync(page, cardIndex: 1, expectedResponse: "Absent", present: 0, absent: 1, unknown: 0);
+            await AssertDatedCardStateAsync(page, cardIndex: 1, expectedResponse: "Absent", present: 0, absent: 1, unknown: TrainingScreenFixture.SmPlayerCount - 1);
 
             // Act : change d'avis via le crayon.
             card = GetCard(page, 1);
@@ -68,7 +68,7 @@ public sealed class MatchScreenTests(TrainingScreenFixture fixture)
             await card.Locator("button.btn-present").ClickAsync();
 
             // Assert
-            await AssertDatedCardStateAsync(page, cardIndex: 1, expectedResponse: "Présent", present: 1, absent: 0, unknown: 0);
+            await AssertDatedCardStateAsync(page, cardIndex: 1, expectedResponse: "Présent", present: 1, absent: 0, unknown: TrainingScreenFixture.SmPlayerCount - 1);
         }
         finally
         {
@@ -90,7 +90,7 @@ public sealed class MatchScreenTests(TrainingScreenFixture fixture)
             await card.Locator("button.btn-present").ClickAsync();
 
             // Assert
-            await AssertDatedCardStateAsync(page, cardIndex: 2, expectedResponse: "Présent", present: 1, absent: 0, unknown: 0);
+            await AssertDatedCardStateAsync(page, cardIndex: 2, expectedResponse: "Présent", present: 1, absent: 0, unknown: TrainingScreenFixture.SmPlayerCount - 1);
 
             // Act
             card = GetCard(page, 2);

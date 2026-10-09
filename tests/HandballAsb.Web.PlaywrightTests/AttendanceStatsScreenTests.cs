@@ -5,14 +5,14 @@ namespace HandballAsb.Web.PlaywrightTests;
 /// <summary>
 /// Écran Statistiques (⚙ → Statistiques, issue #121 : Taux de présence, résolution #95, sa propre
 /// entrée de menu plutôt qu'une section de l'écran Équipe) — Entraîneur/Admin uniquement, jamais un
-/// Joueur simple. Contre le vrai projet Supabase — comptes fixtures `entraineur@yopmail.com`
-/// (Entraîneur) et `admin@yopmail.com` (Admin), déjà en base (voir MembersScreenTests).
+/// Joueur simple. Contre le Supabase local — comptes fixtures `entraineur.local@yopmail.com`
+/// (Entraîneur) et `admin.local@yopmail.com` (Admin), issus de supabase/seed.sql (voir MembersScreenTests).
 /// </summary>
 [Collection(BackendFixtureCollection.Name)]
 public sealed class AttendanceStatsScreenTests(TrainingScreenFixture fixture)
 {
-    private const string CoachEmail = "entraineur@yopmail.com";
-    private const string AdminEmail = "admin@yopmail.com";
+    private const string CoachEmail = "entraineur.local@yopmail.com";
+    private const string AdminEmail = "admin.local@yopmail.com";
 
     [Fact]
     public async Task SettingsGear_StatisticsItemVisibleForCoach()

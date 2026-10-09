@@ -4,8 +4,8 @@ namespace HandballAsb.Web.PlaywrightTests;
 
 /// <summary>
 /// UI écran Membres (issue #180, liste en lecture seule + recherche ; issue #181, parcours Inscrire
-/// et fiche Membre), contre le vrai projet Supabase — comptes fixtures `admin@yopmail.com` (Admin)
-/// et `entraineur@yopmail.com` (Entraîneur), déjà en base. Remplace l'écran Équipe (`/equipes`,
+/// et fiche Membre), contre le Supabase local — comptes fixtures `admin.local@yopmail.com` (Admin)
+/// et `entraineur.local@yopmail.com` (Entraîneur), issus de supabase/seed.sql. Remplace l'écran Équipe (`/equipes`,
 /// retiré — issue #182). Chaque test qui crée un Utilisateur via Inscrire le supprime ensuite via
 /// `delete-user` (finally) — jamais de suppression physique dans l'app réelle (CONTEXT.md), mais un
 /// fixture de test n'a pas vocation à persister.
@@ -13,8 +13,8 @@ namespace HandballAsb.Web.PlaywrightTests;
 [Collection(BackendFixtureCollection.Name)]
 public sealed class MembersListScreenTests(TrainingScreenFixture fixture)
 {
-    private const string CoachEmail = "entraineur@yopmail.com";
-    private const string AdminEmail = "admin@yopmail.com";
+    private const string CoachEmail = "entraineur.local@yopmail.com";
+    private const string AdminEmail = "admin.local@yopmail.com";
 
     [Fact]
     public async Task DirectUrlAccess_ByCoach_RedirectsAway()
@@ -26,9 +26,9 @@ public sealed class MembersListScreenTests(TrainingScreenFixture fixture)
             // Act
             await page.GotoAsync($"{TrainingScreenFixture.BaseUrl}/membres");
 
-            // Assert
-            await page.WaitForSelectorAsync(".app-shell");
-            Assert.DoesNotContain("/membres", page.Url);
+            // Assert : la garde redirige après un appel de permission asynchrone — `.app-shell` est
+            // déjà affiché avant, attendre la navigation elle-même évite une course.
+            await page.WaitForURLAsync(url => !url.Contains("/membres"));
         }
         finally
         {
@@ -113,9 +113,8 @@ public sealed class MembersListScreenTests(TrainingScreenFixture fixture)
             await OpenMembersListAsync(page);
             var select = page.Locator(".members-list-team-filter select");
 
-            // Act : la première Équipe réelle de la liste ("" = Toutes les Équipes, "unassigned" = Bénévoles).
-            var teamValue = await select.Locator("option").Nth(2).GetAttributeAsync("value");
-            await select.SelectOptionAsync(teamValue!);
+            // Act : SM, la seule Équipe peuplée par supabase/seed.sql (une Équipe vide n'affiche pas de tableau).
+            await select.SelectOptionAsync(new SelectOptionValue { Label = "SM" });
 
             // Assert : plus de colonne "Équipes" résumée, mais les 2 colonnes Joueur/Entraîneur (variante D, issue #176).
             await Assertions.Expect(page.Locator(".members-table th:has-text('Joueur')")).ToBeVisibleAsync();

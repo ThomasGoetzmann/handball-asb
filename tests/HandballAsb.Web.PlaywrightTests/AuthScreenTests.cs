@@ -22,7 +22,7 @@ public sealed class AuthScreenTests(TrainingScreenFixture fixture)
             await page.WaitForURLAsync("**/login");
 
             // Act
-            await page.FillAsync("input[type=email]", unknownEmail);
+            await page.FillAsync(".login input[autocomplete=username]", unknownEmail);
             await page.ClickAsync("button[type=submit]");
 
             // Assert

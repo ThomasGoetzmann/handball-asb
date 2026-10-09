@@ -4,24 +4,25 @@ namespace HandballAsb.Web.PlaywrightTests;
 
 /// <summary>
 /// Sélecteur de Compétition de l'écran Match (issue #160, généralise l'ex-filtre codé en dur
-/// Tous/SM1/SM2) — compte fixture `entraineur@yopmail.com` (Entraîneur, Équipe SM), qui n'a qu'une
+/// Tous/SM1/SM2) — compte fixture `entraineur.local@yopmail.com` (Entraîneur, Équipe SM), qui n'a qu'une
 /// seule Équipe mais déjà trois Compétitions (SM1/SM2 depuis `seed_sm`, "CdM Enc." ajoutée par
 /// `seed_teams_competitions`, issue #156) : cas mono-Équipe/multi-Compétition, distinct du cas
 /// multi-Équipe couvert par <see cref="MatchScreenMultiTeamTests"/>. Lecture seule (aucune Réponse
 /// écrite), donc pas de nettoyage en <c>finally</c> contrairement à <see cref="MatchScreenTests"/>.
 /// Données seedées par `seed_matches` : 2 Matchs SM1 (tous deux datés), 2 Matchs SM2 (dont 1 non
-/// daté), aucun Match "CdM Enc." — 4 au total avec le filtre "Tous".
+/// daté), aucun Match "CdM Enc." — 4 au total avec le filtre "Tous". Les 2 Matchs de
+/// supabase/seed.sql (~30 jours plus tard) restent hors de l'horizon par défaut (un mois).
 /// </summary>
 [Collection(BackendFixtureCollection.Name)]
 public sealed class MatchScreenCompetitionFilterTests(TrainingScreenFixture fixture)
 {
-    private const string CoachEmail = "entraineur@yopmail.com";
+    private const string CoachEmail = "entraineur.local@yopmail.com";
 
     [Fact]
     public async Task ChipsTousSm1Sm2_FiltrentLaListeParCompetition()
     {
         // Arrange
-        var page = await fixture.LoginAsync(CoachEmail);
+        var page = await LoginAndNavigateToMatchesAsync(fixture, CoachEmail);
         try
         {
             // Assert : chips "Tous" + une par Compétition visible (SM1, SM2, CdM Enc.), "Tous" actif
@@ -64,7 +65,7 @@ public sealed class MatchScreenCompetitionFilterTests(TrainingScreenFixture fixt
         // Arrange — une seule Équipe coachable (SM) : le bouton "+ Créer un Match" (issue #160,
         // même emplacement empilé sous le filtre que "+ Créer un Entraînement", #159) ne doit
         // jamais dépendre du filtre Compétition tant qu'une seule Équipe est possible.
-        var page = await fixture.LoginAsync(CoachEmail);
+        var page = await LoginAndNavigateToMatchesAsync(fixture, CoachEmail);
         try
         {
             // Assert
@@ -80,5 +81,14 @@ public sealed class MatchScreenCompetitionFilterTests(TrainingScreenFixture fixt
         {
             await page.Context.CloseAsync();
         }
+    }
+
+    private static async Task<IPage> LoginAndNavigateToMatchesAsync(TrainingScreenFixture fixture, string email)
+    {
+        var page = await fixture.LoginAsync(email);
+        await page.Locator(".tab-bar a:has-text('Match')").ClickAsync();
+        await page.WaitForURLAsync("**/matchs");
+        await page.WaitForSelectorAsync(".card-list, .empty");
+        return page;
     }
 }
