@@ -7,12 +7,12 @@ namespace HandballAsb.Web.PlaywrightTests;
 /// <summary>
 /// Écran Match (issue #22), contre le Supabase local — comptes fixtures
 /// `joueur01.local@yopmail.com` et `entraineur.local@yopmail.com` (Équipe SM), issus de supabase/seed.sql.
-/// Données seedées par `seed_matches` : 2 Matchs SM1 (tous deux datés), 2 Matchs SM2 (dont 1 non
-/// daté), aucun Match "CdM Enc." — 4 au total avec le filtre "Tous". Les 2 Matchs de
-/// supabase/seed.sql (~30 jours plus tard) restent hors de l'horizon par défaut (un mois).
+/// Les Matchs de `seed_matches` sont datés relativement au jour du `supabase db reset` (SM1 et SM2, dont un SM2 non daté) :
+/// les tests ne comptent donc pas les cartes, mais il faut refaire un reset une fois les Matchs seedés passés.
 /// Backend réel et partagé, sans reset entre les runs — même précaution que
 /// <see cref="TrainingScreenTests"/> : un parcours qui écrit une Réponse revient à l'état
 /// "sans réponse" avant de commencer et en `finally`.
+/// La pastille de Compétition et le lien Maps d'une carte sont testés en bUnit (MatchCardTests).
 /// </summary>
 [Collection(BackendFixtureCollection.Name)]
 public sealed class MatchScreenTests(TrainingScreenFixture fixture)
@@ -25,40 +25,40 @@ public sealed class MatchScreenTests(TrainingScreenFixture fixture)
     {
         // Arrange
         var page = await OpenTabAsync(await fixture.LoginAsync(PlayerEmail), "Match", "matchs");
+        var card = await PinByDateAsync(page, page.Locator(".card[data-date]:not(.muted)").First);
         try
         {
-            var card = await EnsureUnansweredAsync(page, cardIndex: 0);
+            await EnsureUnansweredAsync(card);
 
             // Act
             await card.Locator("button.btn-present").ClickAsync();
 
             // Assert
-            await AssertDatedCardAsync(page, cardIndex: 0, expectedResponse: "Présent", present: 1, absent: 0);
+            await AssertRespondedAsync(card, expectedResponse: "Présent", present: 1, absent: 0);
 
             // Act
             await page.ReloadAsync();
             await OpenTabAsync(page, "Match", "matchs");
 
             // Assert
-            await AssertDatedCardAsync(page, cardIndex: 0, expectedResponse: "Présent", present: 1, absent: 0);
+            await AssertRespondedAsync(card, expectedResponse: "Présent", present: 1, absent: 0);
 
             // Act : change d'avis via le crayon.
-            card = GetCard(page, 0);
             await card.Locator("button[title=\"Modifier ma réponse\"]").ClickAsync();
             await card.Locator("button.btn-absent").ClickAsync();
 
             // Assert
-            await AssertDatedCardAsync(page, cardIndex: 0, expectedResponse: "Absent", present: 0, absent: 1);
+            await AssertRespondedAsync(card, expectedResponse: "Absent", present: 0, absent: 1);
 
             // Act
-            await GetCard(page, 0).Locator("button[title=\"Annuler ma réponse\"]").ClickAsync();
+            await card.Locator("button[title=\"Annuler ma réponse\"]").ClickAsync();
 
             // Assert
-            await AssertUnansweredAsync(page, cardIndex: 0);
+            await AssertUnansweredAsync(card);
         }
         finally
         {
-            await CancelResponseIfAnyAsync(page, cardIndex: 0);
+            await CancelResponseIfAnyAsync(card);
             await page.Context.CloseAsync();
         }
     }
@@ -72,28 +72,28 @@ public sealed class MatchScreenTests(TrainingScreenFixture fixture)
         var page = await OpenTabAsync(await fixture.LoginAsync(CoachEmail), "Match", "matchs");
         try
         {
-            // Assert : chips "Tous" + une par Compétition, "Tous" actif par défaut, 4 Matchs (issue #160).
+            // Assert : chips "Tous" + une par Compétition, "Tous" actif par défaut (issue #160).
             await Assertions.Expect(page.Locator(".competition-selector button")).ToHaveCountAsync(4);
-            await Assertions.Expect(CompetitionChip(page, "Tous")).ToHaveClassAsync("active");
-            await AssertMatchListAsync(page, count: 4);
+            await Assertions.Expect(Chip(page, ".competition-selector", "Tous")).ToHaveClassAsync("active");
+            await AssertMatchListAsync(page, "SM1", "SM2");
 
             // Act
-            await CompetitionChip(page, "SM1").ClickAsync();
+            await Chip(page, ".competition-selector", "SM1").ClickAsync();
 
             // Assert
-            await AssertMatchListAsync(page, count: 2, onlyCompetition: "SM1");
+            await AssertMatchListAsync(page, "SM1");
 
             // Act
-            await CompetitionChip(page, "SM2").ClickAsync();
+            await Chip(page, ".competition-selector", "SM2").ClickAsync();
 
             // Assert : dont le Match non daté (issue #158).
-            await AssertMatchListAsync(page, count: 2, onlyCompetition: "SM2");
+            await AssertMatchListAsync(page, "SM2");
 
             // Act
-            await CompetitionChip(page, "Tous").ClickAsync();
+            await Chip(page, ".competition-selector", "Tous").ClickAsync();
 
             // Assert
-            await AssertMatchListAsync(page, count: 4);
+            await AssertMatchListAsync(page, "SM1", "SM2");
         }
         finally
         {
@@ -101,35 +101,23 @@ public sealed class MatchScreenTests(TrainingScreenFixture fixture)
         }
     }
 
-    private static ILocator CompetitionChip(IPage page, string label) =>
-        page.Locator(".competition-selector button", new PageLocatorOptions { HasTextString = label });
-
     /// <summary>
-    /// Assertion unique pour la liste filtrée : nombre de cartes, toutes de la Compétition filtrée le cas échéant, et
-    /// bouton "+ Créer un Match" toujours visible — une seule Équipe coachable, il ne dépend
-    /// jamais du filtre (issue #160).
+    /// Assertion unique pour la liste filtrée : au moins un Match de chaque Compétition attendue, aucun d'une autre,
+    /// et bouton "+ Créer un Match" toujours visible — une seule Équipe coachable, il ne dépend jamais du filtre (issue #160).
     /// </summary>
-    private static async Task AssertMatchListAsync(IPage page, int count, string? onlyCompetition = null)
+    private static async Task AssertMatchListAsync(IPage page, params string[] expectedCompetitions)
     {
-        await Assertions.Expect(page.Locator(".card")).ToHaveCountAsync(count);
-        if (onlyCompetition is not null)
+        var pills = page.Locator(".competition-pill");
+        foreach (var competition in expectedCompetitions)
         {
-            await Assertions.Expect(page.Locator(".competition-pill")).ToHaveTextAsync(Enumerable.Repeat(onlyCompetition, count).ToArray());
+            await Assertions.Expect(pills.Filter(new LocatorFilterOptions { HasTextRegex = ExactText(competition) }).First).ToBeVisibleAsync();
         }
 
+        var otherPills = expectedCompetitions.Aggregate(pills, (remaining, competition) =>
+            remaining.Filter(new LocatorFilterOptions { HasNotTextRegex = ExactText(competition) }));
+        await Assertions.Expect(otherPills).ToHaveCountAsync(0);
         await Assertions.Expect(page.Locator(".list-actions button", new PageLocatorOptions { HasTextString = "Créer" })).ToBeVisibleAsync();
     }
 
-    /// <summary>
-    /// Assertion unique pour une carte Match datée répondue : Réponse et roster, plus les deux
-    /// champs propres à #22 (pastille de Compétition, adresse en lien Maps).
-    /// </summary>
-    private static async Task AssertDatedCardAsync(IPage page, int cardIndex, string expectedResponse, int present, int absent)
-    {
-        await AssertRespondedAsync(page, cardIndex, expectedResponse, present, absent);
-
-        var card = GetCard(page, cardIndex);
-        await Assertions.Expect(card.Locator(".competition-pill")).ToHaveTextAsync(new Regex("^SM[12]$"));
-        await Assertions.Expect(card.Locator(".where a")).ToHaveAttributeAsync("href", new Regex("^https://www\\.google\\.com/maps/search"));
-    }
+    private static Regex ExactText(string text) => new($"^{Regex.Escape(text)}$");
 }

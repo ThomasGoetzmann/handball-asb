@@ -35,10 +35,10 @@ public sealed class MultiTeamCoachTests(TrainingScreenFixture fixture)
 
                 // Assert : jamais de repli sur une seule Équipe implicite dès qu'il y en a plusieurs
                 // (voir TrainingService.ResolveCreateTargetTeamId).
-                await AssertTousSelectedAndCreateHiddenAsync(page, ".team-selector button");
+                await AssertTousSelectedAndCreateHiddenAsync(page, ".team-selector");
 
                 // Act
-                await Chip(page, ".team-selector button", TeamA).ClickAsync();
+                await Chip(page, ".team-selector", TeamA).ClickAsync();
 
                 // Assert
                 await Assertions.Expect(CreateButton(page)).ToBeVisibleAsync();
@@ -48,10 +48,10 @@ public sealed class MultiTeamCoachTests(TrainingScreenFixture fixture)
                 await OpenTabAsync(page, "Match", "matchs");
 
                 // Assert
-                await AssertTousSelectedAndCreateHiddenAsync(page, ".competition-selector button");
+                await AssertTousSelectedAndCreateHiddenAsync(page, ".competition-selector");
 
                 // Act : label = nom d'Équipe ici, une Compétition par Équipe sur -11/-13.
-                await Chip(page, ".competition-selector button", TeamA).ClickAsync();
+                await Chip(page, ".competition-selector", TeamA).ClickAsync();
 
                 // Assert
                 await Assertions.Expect(CreateButton(page)).ToBeVisibleAsync();
@@ -72,9 +72,6 @@ public sealed class MultiTeamCoachTests(TrainingScreenFixture fixture)
         }
     }
 
-    private static ILocator Chip(IPage page, string chipSelector, string label) =>
-        page.Locator(chipSelector, new PageLocatorOptions { HasTextString = label });
-
     private static ILocator CreateButton(IPage page) =>
         page.Locator(".list-actions button", new PageLocatorOptions { HasTextString = "Créer" });
 
@@ -82,10 +79,10 @@ public sealed class MultiTeamCoachTests(TrainingScreenFixture fixture)
     /// Assertion unique pour l'état par défaut : chips "Tous" + une par Équipe, "Tous" actif, et
     /// bouton "+ Créer" caché faute de cible non ambiguë.
     /// </summary>
-    private static async Task AssertTousSelectedAndCreateHiddenAsync(IPage page, string chipSelector)
+    private static async Task AssertTousSelectedAndCreateHiddenAsync(IPage page, string selectorClass)
     {
-        await Assertions.Expect(page.Locator(chipSelector)).ToHaveCountAsync(3);
-        await Assertions.Expect(Chip(page, chipSelector, "Tous")).ToHaveClassAsync("active");
+        await Assertions.Expect(page.Locator($"{selectorClass} button")).ToHaveCountAsync(3);
+        await Assertions.Expect(Chip(page, selectorClass, "Tous")).ToHaveClassAsync("active");
         await Assertions.Expect(CreateButton(page)).Not.ToBeVisibleAsync();
     }
 }

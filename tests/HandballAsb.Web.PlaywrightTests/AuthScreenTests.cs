@@ -26,8 +26,7 @@ public sealed class AuthScreenTests(TrainingScreenFixture fixture)
             await page.ClickAsync("button[type=submit]");
 
             // Assert
-            await Assertions.Expect(page.Locator(".error"))
-                .ToHaveTextAsync("Cet email n'est pas encore enregistré. Demande à ton entraîneur ou à l'admin de créer ton compte.");
+            await Assertions.Expect(page.Locator(".error")).ToContainTextAsync("pas encore enregistré");
         }
         finally
         {

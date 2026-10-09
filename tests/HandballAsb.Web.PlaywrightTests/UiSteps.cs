@@ -23,20 +23,23 @@ internal static class UiSteps
         await page.Locator($".settings-menu button:has-text('{entryLabel}')").ClickAsync();
     }
 
-    public static ILocator GetCard(IPage page, int cardIndex) => page.Locator(".card").Nth(cardIndex);
+    /// <summary>
+    /// Fige une carte par son jour (`data-date`) :
+    /// le locator reste sur la même carte même si la liste se recharge ou qu'une carte s'insère avant.
+    /// </summary>
+    public static async Task<ILocator> PinByDateAsync(IPage page, ILocator card)
+    {
+        var date = await card.GetAttributeAsync("data-date")
+            ?? throw new InvalidOperationException("Carte sans data-date (Match non daté ?).");
+        return page.Locator($".card[data-date='{date}']");
+    }
 
     /// <summary>Annule une Réponse déjà présente sur la carte, pour repartir d'un état connu.</summary>
-    public static async Task<ILocator> EnsureUnansweredAsync(IPage page, int cardIndex)
+    public static async Task EnsureUnansweredAsync(ILocator card)
     {
-        var card = GetCard(page, cardIndex);
-        if (await card.Locator("button[title=\"Annuler ma réponse\"]").CountAsync() > 0)
-        {
-            await card.Locator("button[title=\"Annuler ma réponse\"]").ClickAsync();
-            card = GetCard(page, cardIndex);
-        }
-
-        await Assertions.Expect(card.Locator("button.btn-present")).ToBeVisibleAsync();
-        return card;
+        // Attend la fin du chargement de la carte, avec ou sans Réponse, avant de regarder laquelle.
+        await Assertions.Expect(card.Locator("button.btn-present, button[title=\"Annuler ma réponse\"]").First).ToBeVisibleAsync();
+        await CancelResponseIfAnyAsync(card);
     }
 
     /// <summary>
@@ -44,13 +47,12 @@ internal static class UiSteps
     /// que le dispatch DOM, pas la fin du DELETE + rechargement en arrière-plan — sinon le contexte
     /// se ferme avant l'annulation et laisse une Réponse fantôme pour le prochain run.
     /// </summary>
-    public static async Task CancelResponseIfAnyAsync(IPage page, int cardIndex)
+    public static async Task CancelResponseIfAnyAsync(ILocator card)
     {
-        var card = GetCard(page, cardIndex);
         if (await card.Locator("button[title=\"Annuler ma réponse\"]").CountAsync() > 0)
         {
             await card.Locator("button[title=\"Annuler ma réponse\"]").ClickAsync();
-            await Assertions.Expect(GetCard(page, cardIndex).Locator("button.btn-present")).ToBeVisibleAsync();
+            await Assertions.Expect(card.Locator("button.btn-present")).ToBeVisibleAsync();
         }
     }
 
@@ -58,20 +60,22 @@ internal static class UiSteps
     /// Assertion unique (TESTING_GUIDELINES.md) pour une carte répondue :
     /// libellé de Réponse et roster présent/absent/sans réponse, vérifiés ensemble.
     /// </summary>
-    public static async Task AssertRespondedAsync(IPage page, int cardIndex, string expectedResponse, int present, int absent)
+    public static async Task AssertRespondedAsync(ILocator card, string expectedResponse, int present, int absent)
     {
-        var card = GetCard(page, cardIndex);
         await Assertions.Expect(card.Locator(".responded-row")).ToContainTextAsync($"Répondu :\n{expectedResponse}");
         await AssertRosterAsync(card, present, absent);
     }
 
     /// <summary>Assertion unique pour une carte sans réponse : boutons visibles et roster vide.</summary>
-    public static async Task AssertUnansweredAsync(IPage page, int cardIndex)
+    public static async Task AssertUnansweredAsync(ILocator card)
     {
-        var card = GetCard(page, cardIndex);
         await Assertions.Expect(card.Locator("button.btn-present")).ToBeVisibleAsync();
         await AssertRosterAsync(card, present: 0, absent: 0);
     }
+
+    /// <summary>Bouton d'un sélecteur de chips (Équipe, Compétition), par son libellé exact.</summary>
+    public static ILocator Chip(IPage page, string selectorClass, string label) =>
+        page.Locator(selectorClass).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = label, Exact = true });
 
     /// <summary>
     /// Crée un Utilisateur via le parcours Inscrire (écran Membres, issue #181) en un seul appel

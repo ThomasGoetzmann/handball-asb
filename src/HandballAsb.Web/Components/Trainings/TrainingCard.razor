@@ -2,7 +2,8 @@
 @using HandballAsb.Web.Models
 @using HandballAsb.Web.Trainings
 
-<div class="card @(Occurrence.Cancelled || Occurrence.Finished ? "muted" : "")">
+@* data-date : jour à Paris, pour cibler la carte depuis les tests Playwright. *@
+<div class="card @(Occurrence.Cancelled || Occurrence.Finished ? "muted" : "")" data-date="@ParisCalendar.FromUtc(Occurrence.StartsAt).ToString("yyyy-MM-dd")">
     @if (!Occurrence.Cancelled)
     {
         <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>

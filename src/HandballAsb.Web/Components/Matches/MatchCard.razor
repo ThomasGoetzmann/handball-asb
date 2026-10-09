@@ -4,7 +4,8 @@
 @using HandballAsb.Web.Trainings
 @inject MatchSelectionClipboard MatchSelectionClipboard
 
-<div class="card @(Match.Cancelled || Match.Finished ? "muted" : "")">
+@* data-date : jour à Paris, absent pour un Match non daté, pour cibler la carte depuis les tests Playwright. *@
+<div class="card @(Match.Cancelled || Match.Finished ? "muted" : "")" data-date="@(Match.StartsAt is { } startsAt ? ParisCalendar.FromUtc(startsAt).ToString("yyyy-MM-dd") : null)">
     @if (Match.StartsAt is not null && !Match.Cancelled)
     {
         <button type="button" class="chevron" @onclick="ToggleExpanded"><i class="bi @(_expanded ? "bi-caret-up-fill" : "bi-caret-down-fill")"></i></button>

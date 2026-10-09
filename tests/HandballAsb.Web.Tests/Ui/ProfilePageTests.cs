@@ -1,6 +1,8 @@
 using Bunit;
 using HandballAsb.Web.Auth;
+using HandballAsb.Web.Layout;
 using HandballAsb.Web.Models;
+using Microsoft.AspNetCore.Components;
 using ProfilePage = HandballAsb.Web.Pages.Profile;
 
 namespace HandballAsb.Web.Tests.Ui;
@@ -62,5 +64,25 @@ public sealed class ProfilePageTests : ComponentTestContext
 
         // Assert
         Assert.Contains("vide", cut.Find(".profile-panel .error").TextContent);
+    }
+
+    [Fact]
+    public void Enregistrer_MetAJourLeNomDeLEnTeteSansRecharger()
+    {
+        // Arrange : la page rendue dans le layout, qui affiche le nom dans l'en-tête.
+        Navigation.NavigateTo("/profil");
+        var cut = Render<AppLayout>(parameters => parameters
+            .Add(layout => layout.Body, (RenderFragment)(builder =>
+            {
+                builder.OpenComponent<ProfilePage>(0);
+                builder.CloseComponent();
+            })));
+        cut.Find(".profile-panel input[type=text]").Input("Nouveau nom");
+
+        // Act
+        cut.Find(".profile-panel > button").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Contains("Nouveau nom", cut.Find(".user-name").TextContent));
     }
 }

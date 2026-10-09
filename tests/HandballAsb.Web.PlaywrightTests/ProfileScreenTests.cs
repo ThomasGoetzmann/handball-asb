@@ -33,10 +33,9 @@ public sealed class ProfileScreenTests(TrainingScreenFixture fixture)
             // Act
             await SaveDisplayNameAsync(page, renamed);
 
-            // Assert : topline mise à jour sans recharger (spec #56 — pas d'historique de rendu à revoir).
+            // Act : rechargement une fois la sauvegarde terminée.
+            // Le nom dans l'en-tête sert ici d'attente, son affichage est testé en bUnit.
             await Assertions.Expect(page.Locator(".user-name")).ToContainTextAsync(renamed);
-
-            // Act
             await page.ReloadAsync();
             await page.WaitForSelectorAsync(".profile-panel");
 

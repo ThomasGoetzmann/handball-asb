@@ -4,7 +4,7 @@ using HandballAsb.Web.Matches;
 
 namespace HandballAsb.Web.Tests.Ui;
 
-/// <summary>Carte Match (issue #22) : boutons de Réponse, Match pas encore daté.</summary>
+/// <summary>Carte Match (issue #22) : boutons de Réponse, Match pas encore daté, pastille et adresse.</summary>
 public sealed class MatchCardTests : ComponentTestContext
 {
     [Fact]
@@ -42,6 +42,21 @@ public sealed class MatchCardTests : ComponentTestContext
             () => Assert.Empty(cut.FindAll("button.chevron")),
             () => Assert.Empty(cut.FindAll("button.btn-present")),
             () => Assert.Empty(cut.FindAll(".summary-line")));
+    }
+
+    [Fact]
+    public void AvecUneAdresse_AfficheLaPastilleDeCompetitionEtUnLienMaps()
+    {
+        // Arrange
+        var match = Match() with { Location = "Gymnase de Betschdorf" };
+
+        // Act
+        var cut = RenderCard(match, isPlayer: true, isCoachOrAdmin: false);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal("SM1", cut.Find(".competition-pill").TextContent),
+            () => Assert.StartsWith("https://www.google.com/maps/search", cut.Find(".where a").GetAttribute("href")));
     }
 
     private IRenderedComponent<MatchCard> RenderCard(MatchCardViewModel match, bool isPlayer, bool isCoachOrAdmin) =>

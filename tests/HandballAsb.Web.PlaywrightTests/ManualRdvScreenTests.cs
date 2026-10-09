@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.Playwright;
 using static HandballAsb.Web.PlaywrightTests.UiSteps;
 
@@ -16,7 +15,6 @@ namespace HandballAsb.Web.PlaywrightTests;
 public sealed class ManualRdvScreenTests(TrainingScreenFixture fixture)
 {
     private const string CoachEmail = "entraineur.local@yopmail.com";
-    private const string Opponent = "Test E2E Adversaire";
 
     [Fact]
     public async Task EntraineurCreePuisSupprimeUnEntrainementEtUnMatchManuels()
@@ -25,8 +23,10 @@ public sealed class ManualRdvScreenTests(TrainingScreenFixture fixture)
         // précisément le cas qui ne s'affichait jamais avant le correctif de ComputeOccurrences.
         var page = await OpenTabAsync(await fixture.LoginAsync(CoachEmail), "Entraînement", "entrainements");
         var targetDate = NextDateExcludingSlotWeekdays();
-        var trainingCard = page.Locator(".card").Filter(new LocatorFilterOptions { HasTextString = FormatFrenchDate(targetDate) });
-        var matchCard = page.Locator(".card").Filter(new LocatorFilterOptions { HasTextString = Opponent });
+        var trainingCard = page.Locator($".card[data-date='{targetDate:yyyy-MM-dd}']");
+        // Adversaire unique : une carte laissée par un run interrompu ne doit pas créer d'ambiguïté.
+        var opponent = $"Test E2E {Guid.NewGuid():N}"[..17];
+        var matchCard = page.Locator(".card").Filter(new LocatorFilterOptions { HasTextString = opponent });
         try
         {
             // Act : ouverture de la modale depuis le bouton inline en haut de liste.
@@ -35,7 +35,7 @@ public sealed class ManualRdvScreenTests(TrainingScreenFixture fixture)
             await page.Locator(".modal-panel input.start-time").FillAsync("18:00");
 
             // Assert : l'heure de fin se cale automatiquement sur +2h.
-            Assert.Equal("20:00", await page.Locator(".modal-panel input.end-time").InputValueAsync());
+            await Assertions.Expect(page.Locator(".modal-panel input.end-time")).ToHaveValueAsync("20:00");
 
             // Act
             await page.Locator(".modal-panel button.submit").ClickAsync();
@@ -54,7 +54,7 @@ public sealed class ManualRdvScreenTests(TrainingScreenFixture fixture)
             // Act : Match manuel, à l'extérieur et non daté.
             await OpenTabAsync(page, "Match", "matchs");
             await page.Locator(".list-actions > button").ClickAsync();
-            await page.Locator(".modal-panel input.opponent").FillAsync(Opponent);
+            await page.Locator(".modal-panel input.opponent").FillAsync(opponent);
             // Régression réelle : la sélection Domicile/Extérieur ne "prenait" pas (select lié à
             // un bool). Le correctif lie le select à une string ; ce test échouerait sinon.
             await page.Locator(".modal-panel select.is-home").SelectOptionAsync("false");
@@ -86,8 +86,7 @@ public sealed class ManualRdvScreenTests(TrainingScreenFixture fixture)
 
     /// <summary>
     /// Prochain jour (à partir de demain) qui n'est ni mardi ni jeudi — jours du Créneau récurrent
-    /// seedé (issue #18) — dupliqué ici volontairement, comme <c>TrainingScreenTests.NthUpcomingSlotDate</c> :
-    /// ce test ne peut pas appeler du code interne de HandballAsb.Web.
+    /// seedé (issue #18), dupliqué ici volontairement : ce test ne peut pas appeler du code interne de HandballAsb.Web.
     /// </summary>
     private static DateTime NextDateExcludingSlotWeekdays()
     {
@@ -102,12 +101,4 @@ public sealed class ManualRdvScreenTests(TrainingScreenFixture fixture)
         return date;
     }
 
-    // Même formatage que TrainingCard.FormatDate — dupliqué ici volontairement, voir la note ci-dessus.
-    private static string FormatFrenchDate(DateTime date)
-    {
-        var culture = CultureInfo.GetCultureInfo("fr-FR");
-        var dayName = culture.TextInfo.ToTitleCase(date.ToString("dddd", culture));
-        var monthName = culture.TextInfo.ToTitleCase(date.ToString("MMMM", culture));
-        return $"{dayName} {date.Day} {monthName}";
-    }
 }
