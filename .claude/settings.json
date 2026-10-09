@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/supabase-prod-guard.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "dotnet run \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/DotnetBuild.cs",
+            "timeout": 300,
+            "statusMessage": "dotnet build HandballAsb.slnx..."
+          }
+        ]
+      }
+    ]
+  }
+}
