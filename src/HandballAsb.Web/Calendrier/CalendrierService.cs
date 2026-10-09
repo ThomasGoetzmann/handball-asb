@@ -1,6 +1,4 @@
-using System.Globalization;
 using HandballAsb.Web.Models;
-using HandballAsb.Web.Trainings;
 
 namespace HandballAsb.Web.Calendrier;
 

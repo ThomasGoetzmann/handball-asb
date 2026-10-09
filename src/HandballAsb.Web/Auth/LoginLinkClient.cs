@@ -1,5 +1,4 @@
 using System.Net.Http.Json;
-using Microsoft.Extensions.Configuration;
 
 namespace HandballAsb.Web.Auth;
 

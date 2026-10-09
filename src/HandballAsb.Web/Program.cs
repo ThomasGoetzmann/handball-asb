@@ -6,7 +6,6 @@ using HandballAsb.Web.Auth;
 using HandballAsb.Web.Caching;
 using HandballAsb.Web.Calendrier;
 using HandballAsb.Web.Device;
-using HandballAsb.Web.Home;
 using HandballAsb.Web.Matches;
 using HandballAsb.Web.Members;
 using HandballAsb.Web.Profile;

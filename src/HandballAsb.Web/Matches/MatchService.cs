@@ -1,11 +1,8 @@
-using System.Globalization;
 using HandballAsb.Web.Auth;
 using HandballAsb.Web.Caching;
 using HandballAsb.Web.Models;
 using HandballAsb.Web.Rdv;
 using HandballAsb.Web.Trainings;
-using Microsoft.Extensions.Logging;
-using Supabase.Postgrest;
 
 namespace HandballAsb.Web.Matches;
 

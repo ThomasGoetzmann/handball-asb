@@ -274,8 +274,8 @@ public sealed class MembersService
     /// Construit la liste des lignes de l'écran Membres (issue #180) : une ligne par `user`, avec
     /// ses Rôles globaux (Bénévole/Responsable/Admin, table `user_role`), ses Rôles par Équipe
     /// (Joueur/Entraîneur, table `membership`) et son Blocage (issue #181, sous-section réservée
-    /// `gerer_utilisateurs` de la fiche Membre) — même construction de colonnes Équipe que
-    /// <see cref="BuildMemberRows"/>. Pure — testée directement en unitaire.
+    /// `gerer_utilisateurs` de la fiche Membre).
+    /// Pure — testée directement en unitaire.
     /// </summary>
     internal static List<MemberListRow> BuildMemberListRows(
         IReadOnlyList<UserRow> users,

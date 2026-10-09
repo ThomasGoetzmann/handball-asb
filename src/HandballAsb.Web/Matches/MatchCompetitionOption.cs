@@ -5,7 +5,7 @@ namespace HandballAsb.Web.Matches;
 /// actée sur #147), avec l'Équipe qui la porte (une Compétition appartient toujours à exactement une
 /// Équipe, CONTEXT.md) — nécessaire pour résoudre la cible du bouton "+ Créer un Match"
 /// (<see cref="MatchService.ResolveCreateTargetTeamId"/>) une fois une Compétition précise choisie.
-/// Construite à partir des Équipes visibles de <see cref="Access.LoadTeamOptionsAsync"/>
+/// Construite à partir des Équipes visibles de <see cref="Auth.Access.LoadTeamOptionsAsync"/>
 /// (même résolution de Rôle par Adhésion que l'Entraînement, #159).
 /// </summary>
 public sealed record MatchCompetitionOption(Guid CompetitionId, Guid TeamId, string Label);

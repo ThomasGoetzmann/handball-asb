@@ -1,4 +1,3 @@
-using HandballAsb.Web.Models;
 using HandballAsb.Web.Rdv;
 
 namespace HandballAsb.Web.Tests.Rdv;
