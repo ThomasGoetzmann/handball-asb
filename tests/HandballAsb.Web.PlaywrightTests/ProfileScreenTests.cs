@@ -14,80 +14,60 @@ public sealed class ProfileScreenTests(TrainingScreenFixture fixture)
     private const string CoachEmail = "entraineur.local@yopmail.com";
 
     [Fact]
-    public async Task RenameDisplayName_UpdatesToplineAndPersistsAfterReload()
+    public async Task JoueurRenomme_PersisteApresRechargement_MaisPasVersUnNomDejaPris()
     {
         // Arrange
+        var coachPage = await fixture.LoginAsync(CoachEmail);
         var page = await fixture.LoginAsync(PlayerEmail);
+        var input = page.Locator(".profile-panel input[type=text]");
         var renamed = $"Joueur-{Guid.NewGuid():N}"[..16];
         string? original = null;
         try
         {
+            await OpenProfilePanelAsync(coachPage);
+            var coachDisplayName = await coachPage.Locator(".profile-panel input[type=text]").InputValueAsync();
+
             await OpenProfilePanelAsync(page);
-            var input = page.Locator(".profile-panel input[type=text]");
             original = await input.InputValueAsync();
 
             // Act
-            await input.FillAsync(renamed);
-            await page.Locator(".profile-panel > button:has-text('Enregistrer')").ClickAsync();
+            await SaveDisplayNameAsync(page, renamed);
 
             // Assert : topline mise à jour sans recharger (spec #56 — pas d'historique de rendu à revoir).
             await Assertions.Expect(page.Locator(".user-name")).ToContainTextAsync(renamed);
 
-            // Act : persiste après reload.
+            // Act
             await page.ReloadAsync();
             await page.WaitForSelectorAsync(".profile-panel");
-            var displayNameInputAfterReload = page.Locator(".profile-panel input[type=text]");
-            await Assertions.Expect(displayNameInputAfterReload).Not.ToHaveValueAsync(string.Empty);
 
             // Assert
-            await Assertions.Expect(page.Locator(".profile-panel input[type=text]")).ToHaveValueAsync(renamed);
+            await Assertions.Expect(input).ToHaveValueAsync(renamed);
+
+            // Act : le nom déjà pris par l'Entraîneur — contrainte unique globale (spec #56),
+            // pas de repli sur une unicité par Équipe.
+            await SaveDisplayNameAsync(page, coachDisplayName);
+
+            // Assert
+            await Assertions.Expect(page.Locator(".profile-panel .error")).ToContainTextAsync("déjà pris");
         }
         finally
         {
             // Restaure le nom d'origine : compte fixture partagé par tous les autres tests Playwright.
             if (original is not null)
             {
-                // Navigue vers le profil si pas déjà sur la page
-                if (!page.Url.EndsWith("/profil"))
-                {
-                    await page.Locator(".user-name").ClickAsync();
-                    await page.WaitForURLAsync("**/profil");
-                }
-
-                await page.Locator(".profile-panel input[type=text]").FillAsync(original);
-                await page.Locator(".profile-panel > button:has-text('Enregistrer')").ClickAsync();
+                await SaveDisplayNameAsync(page, original);
+                await Assertions.Expect(page.Locator(".user-name")).ToContainTextAsync(original);
             }
 
+            await coachPage.Context.CloseAsync();
             await page.Context.CloseAsync();
         }
     }
 
-    [Fact]
-    public async Task RenameDisplayName_ToNameAlreadyTaken_ShowsError()
+    private static async Task SaveDisplayNameAsync(IPage page, string displayName)
     {
-        // Arrange : le nom déjà pris par l'Entraîneur — contrainte unique globale (spec #56),
-        // pas de repli sur une unicité par Équipe.
-        var coachPage = await fixture.LoginAsync(CoachEmail);
-        var playerPage = await fixture.LoginAsync(PlayerEmail);
-        try
-        {
-            await OpenProfilePanelAsync(coachPage);
-            var coachDisplayName = await coachPage.Locator(".profile-panel input[type=text]").InputValueAsync();
-
-            await OpenProfilePanelAsync(playerPage);
-
-            // Act
-            await playerPage.Locator(".profile-panel input[type=text]").FillAsync(coachDisplayName);
-            await playerPage.Locator(".profile-panel > button:has-text('Enregistrer')").ClickAsync();
-
-            // Assert
-            await Assertions.Expect(playerPage.Locator(".profile-panel .error")).ToContainTextAsync("déjà pris");
-        }
-        finally
-        {
-            await coachPage.Context.CloseAsync();
-            await playerPage.Context.CloseAsync();
-        }
+        await page.Locator(".profile-panel input[type=text]").FillAsync(displayName);
+        await page.Locator(".profile-panel > button:has-text('Enregistrer')").ClickAsync();
     }
 
     private static async Task OpenProfilePanelAsync(IPage page)
@@ -100,7 +80,6 @@ public sealed class ProfileScreenTests(TrainingScreenFixture fixture)
         // Le panneau s'affiche avant la fin du chargement (nom d'affichage/Adhésions, tous deux
         // async, OnInitializedAsync) : attendre que le champ soit rempli avant d'interagir avec
         // lui, sinon une lecture immédiate de sa valeur (InputValueAsync) peut tomber sur "".
-        var displayNameInput = page.Locator(".profile-panel input[type=text]");
-        await Assertions.Expect(displayNameInput).Not.ToHaveValueAsync(string.Empty);
+        await Assertions.Expect(page.Locator(".profile-panel input[type=text]")).Not.ToHaveValueAsync(string.Empty);
     }
 }

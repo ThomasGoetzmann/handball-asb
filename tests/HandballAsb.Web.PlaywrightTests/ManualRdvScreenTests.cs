@@ -1,11 +1,12 @@
 using System.Globalization;
 using Microsoft.Playwright;
+using static HandballAsb.Web.PlaywrightTests.UiSteps;
 
 namespace HandballAsb.Web.PlaywrightTests;
 
 /// <summary>
 /// Rdv manuels (issue #27), contre le Supabase local — compte fixture
-/// `entraineur.local@yopmail.com`, issus de supabase/seed.sql. Couvre le cycle complet création → affichage →
+/// `entraineur.local@yopmail.com`, issu de supabase/seed.sql. Couvre le cycle complet création → affichage →
 /// suppression via la modale inline (remplace la page dédiée d'origine, retour utilisateur), et
 /// les deux régressions signalées en usage réel : un Rdv manuel qui ne correspondait à aucun
 /// Créneau récurrent n'apparaissait jamais dans la liste (voir TrainingService.ComputeOccurrences),
@@ -15,48 +16,60 @@ namespace HandballAsb.Web.PlaywrightTests;
 public sealed class ManualRdvScreenTests(TrainingScreenFixture fixture)
 {
     private const string CoachEmail = "entraineur.local@yopmail.com";
+    private const string Opponent = "Test E2E Adversaire";
 
     [Fact]
-    public async Task CreateManualTraining_UnalignedWithSlot_AppearsInList_ThenDeleteRemovesIt()
+    public async Task EntraineurCreePuisSupprimeUnEntrainementEtUnMatchManuels()
     {
         // Arrange : jour choisi hors du Créneau récurrent seedé (mardi/jeudi, issue #18) — c'est
         // précisément le cas qui ne s'affichait jamais avant le correctif de ComputeOccurrences.
-        var page = await fixture.LoginAsync(CoachEmail);
+        var page = await OpenTabAsync(await fixture.LoginAsync(CoachEmail), "Entraînement", "entrainements");
         var targetDate = NextDateExcludingSlotWeekdays();
-        var dateLabel = FormatFrenchDate(targetDate);
+        var trainingCard = page.Locator(".card").Filter(new LocatorFilterOptions { HasTextString = FormatFrenchDate(targetDate) });
+        var matchCard = page.Locator(".card").Filter(new LocatorFilterOptions { HasTextString = Opponent });
         try
         {
-            await page.Locator(".tab-bar a:has-text('Entraînement')").ClickAsync();
-            await page.WaitForURLAsync("**/entrainements");
-            await page.WaitForSelectorAsync(".card-list, .empty");
-
-            // Act : ouverture de la modale depuis le bouton inline en haut de liste (remplace
-            // l'ancienne entrée du menu ⚙ + page dédiée).
+            // Act : ouverture de la modale depuis le bouton inline en haut de liste.
             await page.Locator(".list-actions > button").ClickAsync();
-            await Assertions.Expect(page.Locator(".modal-panel")).ToBeVisibleAsync();
-
             await page.Locator(".modal-panel input.date").FillAsync(targetDate.ToString("yyyy-MM-dd"));
             await page.Locator(".modal-panel input.start-time").FillAsync("18:00");
 
             // Assert : l'heure de fin se cale automatiquement sur +2h.
             Assert.Equal("20:00", await page.Locator(".modal-panel input.end-time").InputValueAsync());
 
+            // Act
             await page.Locator(".modal-panel button.submit").ClickAsync();
 
             // Assert : la modale se ferme et la carte apparaît, sans rechargement de page (la liste
             // se met à jour en place — régression réelle sur la création avant ce correctif).
             await Assertions.Expect(page.Locator(".modal-backdrop")).Not.ToBeVisibleAsync();
-            var card = page.Locator(".card").Filter(new LocatorFilterOptions { HasTextString = dateLabel });
-            await Assertions.Expect(card).ToBeVisibleAsync();
-            await Assertions.Expect(card.Locator(".when-time")).ToContainTextAsync("18h00 – 20h00");
+            await Assertions.Expect(trainingCard.Locator(".when-time")).ToContainTextAsync("18h00 – 20h00");
 
             // Act : suppression réelle via le menu secondaire (réservée aux Rdv manuels, #27).
-            await card.Locator("button.menu-trigger").ClickAsync();
-            await card.Locator("button.menu-item.danger:not(.icon-x)").ClickAsync();
-            await card.Locator(".menu-confirm-actions button", new LocatorLocatorOptions { HasTextString = "Confirmer" }).ClickAsync();
+            await DeleteManualRdvAsync(trainingCard);
 
             // Assert : la carte a bien disparu (suppression physique, pas juste grisée).
-            await Assertions.Expect(page.Locator(".card").Filter(new LocatorFilterOptions { HasTextString = dateLabel })).Not.ToBeVisibleAsync();
+            await Assertions.Expect(trainingCard).Not.ToBeVisibleAsync();
+
+            // Act : Match manuel, à l'extérieur et non daté.
+            await OpenTabAsync(page, "Match", "matchs");
+            await page.Locator(".list-actions > button").ClickAsync();
+            await page.Locator(".modal-panel input.opponent").FillAsync(Opponent);
+            // Régression réelle : la sélection Domicile/Extérieur ne "prenait" pas (select lié à
+            // un bool). Le correctif lie le select à une string ; ce test échouerait sinon.
+            await page.Locator(".modal-panel select.is-home").SelectOptionAsync("false");
+            await page.Locator(".modal-panel input.undated").CheckAsync();
+            await page.Locator(".modal-panel button.submit").ClickAsync();
+
+            // Assert
+            await Assertions.Expect(page.Locator(".modal-backdrop")).Not.ToBeVisibleAsync();
+            await Assertions.Expect(matchCard.Locator(".venue")).ToContainTextAsync("Extérieur");
+
+            // Act
+            await DeleteManualRdvAsync(matchCard);
+
+            // Assert
+            await Assertions.Expect(matchCard).Not.ToBeVisibleAsync();
         }
         finally
         {
@@ -64,48 +77,11 @@ public sealed class ManualRdvScreenTests(TrainingScreenFixture fixture)
         }
     }
 
-    [Fact]
-    public async Task CreateManualMatch_AwaySelection_ShowsExterieur_ThenDeleteRemovesIt()
+    private static async Task DeleteManualRdvAsync(ILocator card)
     {
-        // Arrange
-        var page = await fixture.LoginAsync(CoachEmail);
-        const string opponent = "Test E2E Adversaire";
-        try
-        {
-            await page.Locator(".tab-bar a:has-text('Match')").ClickAsync();
-            await page.WaitForURLAsync("**/matchs");
-            await page.WaitForSelectorAsync(".card-list, .empty");
-
-            // Act
-            await page.Locator(".list-actions > button").ClickAsync();
-            await Assertions.Expect(page.Locator(".modal-panel")).ToBeVisibleAsync();
-
-            await page.Locator(".modal-panel input.opponent").FillAsync(opponent);
-            // Régression réelle : la sélection Domicile/Extérieur ne "prenait" pas (select lié à
-            // un bool). Le correctif lie le select à une string ; ce test échouerait sinon.
-            await page.Locator(".modal-panel select.is-home").SelectOptionAsync("false");
-            await page.Locator(".modal-panel input.undated").CheckAsync();
-
-            await page.Locator(".modal-panel button.submit").ClickAsync();
-
-            // Assert
-            await Assertions.Expect(page.Locator(".modal-backdrop")).Not.ToBeVisibleAsync();
-            var card = page.Locator(".card").Filter(new LocatorFilterOptions { HasTextString = opponent });
-            await Assertions.Expect(card).ToBeVisibleAsync();
-            await Assertions.Expect(card.Locator(".venue")).ToContainTextAsync("Extérieur");
-
-            // Act : suppression réelle.
-            await card.Locator("button.menu-trigger").ClickAsync();
-            await card.Locator("button.menu-item.danger:not(.icon-x)").ClickAsync();
-            await card.Locator(".menu-confirm-actions button", new LocatorLocatorOptions { HasTextString = "Confirmer" }).ClickAsync();
-
-            // Assert
-            await Assertions.Expect(page.Locator(".card").Filter(new LocatorFilterOptions { HasTextString = opponent })).Not.ToBeVisibleAsync();
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
+        await card.Locator("button.menu-trigger").ClickAsync();
+        await card.Locator("button.menu-item.danger:not(.icon-x)").ClickAsync();
+        await card.Locator(".menu-confirm-actions button", new LocatorLocatorOptions { HasTextString = "Confirmer" }).ClickAsync();
     }
 
     /// <summary>
