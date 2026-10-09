@@ -17,9 +17,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "dotnet run \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/DotnetBuild.cs",
+            "command": "dotnet run \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/StopChecks.cs",
             "timeout": 300,
-            "statusMessage": "dotnet build HandballAsb.slnx..."
+            "statusMessage": "Vérifications (build, tests unitaires, Deno, pgTAP)..."
           }
         ]
       }
