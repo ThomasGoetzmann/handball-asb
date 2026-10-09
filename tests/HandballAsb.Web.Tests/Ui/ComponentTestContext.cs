@@ -7,10 +7,12 @@ using HandballAsb.Web.Caching;
 using HandballAsb.Web.Device;
 using HandballAsb.Web.Matches;
 using HandballAsb.Web.Members;
+using HandballAsb.Web.Profile;
 using HandballAsb.Web.PushNotifications;
 using HandballAsb.Web.Rdv;
 using HandballAsb.Web.Tests.Auth;
 using HandballAsb.Web.Tests.Device;
+using HandballAsb.Web.Tests.Profile;
 using HandballAsb.Web.Tests.Rdv;
 using HandballAsb.Web.Theme;
 using HandballAsb.Web.Trainings;
@@ -22,7 +24,7 @@ namespace HandballAsb.Web.Tests.Ui;
 
 /// <summary>
 /// Contexte bUnit commun aux tests de composants : même graphe de services que Program.cs,
-/// avec des doubles pour la session, les Permissions, le stockage de l'appareil et le HTTP.
+/// avec des doubles pour la session, les Permissions, le Profil, le stockage de l'appareil et le HTTP.
 /// Les services adossés à Supabase reçoivent un client qui ne pointe vers rien :
 /// un test qui déclencherait un vrai appel échouerait, au lieu de toucher une base.
 /// </summary>
@@ -39,6 +41,7 @@ public abstract class ComponentTestContext : BunitContext
     internal FakeAuthSession AuthSession { get; } = new();
     internal InMemoryAccessStore AccessStore { get; } = new();
     internal InMemoryDeviceStorage DeviceStorage { get; } = new();
+    internal InMemoryProfileStore ProfileStore { get; } = new();
 
     protected ComponentTestContext()
     {
@@ -67,6 +70,7 @@ public abstract class ComponentTestContext : BunitContext
         Services.AddSingleton<IAccessStore>(AccessStore);
         Services.AddSingleton<IDeviceStorage>(DeviceStorage);
         Services.AddSingleton<IRdvResponseStore>(new InMemoryRdvResponseStore());
+        Services.AddSingleton<IProfileStore>(ProfileStore);
 
         Services.AddScoped<ReferenceDataCache>();
         Services.AddScoped<ReferenceDataService>();
@@ -84,6 +88,7 @@ public abstract class ComponentTestContext : BunitContext
         Services.AddScoped<MembersService>();
         Services.AddScoped<CreateUserClient>();
         Services.AddScoped<MatchSelectionClipboard>();
+        Services.AddScoped<ProfileService>();
     }
 
     protected BunitNavigationManager Navigation => Services.GetRequiredService<BunitNavigationManager>();

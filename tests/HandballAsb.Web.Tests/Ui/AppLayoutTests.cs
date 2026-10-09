@@ -98,6 +98,19 @@ public sealed class AppLayoutTests : ComponentTestContext
             () => Assert.Equal("Retour à l'accueil", brand.GetAttribute("title")));
     }
 
+    [Fact]
+    public void NomDeLUtilisateur_EstUnLienVersLeProfil()
+    {
+        // Arrange : jamais réservé Entraîneur/Admin (issue #79).
+        SignIn(hasMembership: true, Permissions.RenseignerPresence);
+
+        // Act
+        var userName = RenderLayout("/entrainements").Find("a.user-name");
+
+        // Assert
+        Assert.Equal("/profil", userName.GetAttribute("href"));
+    }
+
     private IRenderedComponent<AppLayout> RenderLayout(string path)
     {
         Navigation.NavigateTo(path);

@@ -17,7 +17,7 @@ Vient en complément de [CODING_GUIDELINES.md](./CODING_GUIDELINES.md), qui s'ap
 - Playwright ne tourne pas en CI : un comportement critique ne doit pas reposer uniquement sur un test Playwright.
 - Ce qui se voit dans un composant (visibilité selon le rôle, validation, préférences) se teste en bUnit.
   Playwright reste pour ce qui traverse le backend : persistance, rechargement complet, Edge Functions, contraintes Postgres.
-- bUnit : hériter de `ComponentTestContext`, qui fournit des doubles pour la session (`IAuthSession`), les Permissions et le stockage de l'appareil.
+- bUnit : hériter de `ComponentTestContext`, qui fournit des doubles pour la session (`IAuthSession`), les Permissions, le Profil (`IProfileStore`) et le stockage de l'appareil.
   Une page qui charge ses données via un service adossé à Supabase n'est pas testable ainsi tant que ce service n'a pas de seam.
 
 ## Nommage

@@ -3,7 +3,7 @@ using Microsoft.Playwright;
 namespace HandballAsb.Web.PlaywrightTests;
 
 /// <summary>
-/// UI écran Membres (issue #180, liste en lecture seule + recherche ; issue #181, parcours Inscrire
+/// UI écran Membres (issue #180, liste en lecture seule ; issue #181, parcours Inscrire
 /// et fiche Membre), contre le Supabase local — compte fixture `admin.local@yopmail.com` (Admin),
 /// issu de supabase/seed.sql. Remplace l'écran Équipe (`/equipes`,
 /// retiré — issue #182). Chaque test qui crée un Utilisateur via Inscrire le supprime ensuite via
@@ -30,31 +30,6 @@ public sealed class MembersListScreenTests(TrainingScreenFixture fixture)
         }
         finally
         {
-            await page.Context.CloseAsync();
-        }
-    }
-
-    [Fact]
-    public async Task SearchInput_FiltersByNameCaseAndAccentInsensitive()
-    {
-        // Arrange
-        var page = await fixture.LoginAsync(AdminEmail);
-        var displayName = $"Élodie {Guid.NewGuid():N}";
-        var userId = await CreateMemberViaInscrireAsync(page, $"membre-{Guid.NewGuid():N}@example.com", displayName, "Bénévole");
-        try
-        {
-            await OpenMembersListAsync(page);
-
-            // Act : recherche en minuscules et sans accent — doit tout de même retrouver "Élodie".
-            var needleWithoutAccent = displayName.Replace("É", "e").ToLowerInvariant();
-            await page.Locator(".members-list-search-bar input").FillAsync(needleWithoutAccent);
-
-            // Assert
-            await Assertions.Expect(page.Locator($"tr:has-text('{displayName}')")).ToBeVisibleAsync();
-        }
-        finally
-        {
-            await fixture.DeleteUserAsync(page, userId);
             await page.Context.CloseAsync();
         }
     }

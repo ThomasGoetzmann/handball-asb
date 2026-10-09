@@ -21,4 +21,17 @@ public sealed class HomePageTests : ComponentTestContext
         // Assert
         Assert.Equal("http://localhost/matchs", Navigation.Uri);
     }
+
+    [Fact]
+    public void SansAdhesion_RedirigeVersLeCalendrier()
+    {
+        // Arrange : Bénévole pur, sans Équipe (issue #191).
+        SignIn(hasMembership: false);
+
+        // Act
+        Render<HomePage>();
+
+        // Assert
+        Assert.Equal("http://localhost/calendrier", Navigation.Uri);
+    }
 }
