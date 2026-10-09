@@ -28,7 +28,8 @@
     }
 
     @* Une carte annulée n'est jamais dépliable (pas de chevron ci-dessus) : _expanded reste
-       toujours false pour elle, donc le résumé replié s'affiche systématiquement. *@
+       toujours false pour elle. Elle n'affiche pas non plus le résumé replié (un Entraînement
+       annulé ne sollicite pas de Réponses) ; les données restent conservées. *@
     @if (_expanded)
     {
         <div class="breakdown">
@@ -61,7 +62,7 @@
             </div>
         </div>
     }
-    else
+    else if (!Occurrence.Cancelled)
     {
         <div class="summary-line">
             <span class="present-text">@Occurrence.PresentNames.Count présent@(Plural(Occurrence.PresentNames.Count))</span>,
