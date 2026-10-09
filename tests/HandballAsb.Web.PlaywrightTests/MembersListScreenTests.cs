@@ -4,8 +4,8 @@ namespace HandballAsb.Web.PlaywrightTests;
 
 /// <summary>
 /// UI écran Membres (issue #180, liste en lecture seule + recherche ; issue #181, parcours Inscrire
-/// et fiche Membre), contre le Supabase local — comptes fixtures `admin.local@yopmail.com` (Admin)
-/// et `entraineur.local@yopmail.com` (Entraîneur), issus de supabase/seed.sql. Remplace l'écran Équipe (`/equipes`,
+/// et fiche Membre), contre le Supabase local — compte fixture `admin.local@yopmail.com` (Admin),
+/// issu de supabase/seed.sql. Remplace l'écran Équipe (`/equipes`,
 /// retiré — issue #182). Chaque test qui crée un Utilisateur via Inscrire le supprime ensuite via
 /// `delete-user` (finally) — jamais de suppression physique dans l'app réelle (CONTEXT.md), mais un
 /// fixture de test n'a pas vocation à persister.
@@ -13,51 +13,7 @@ namespace HandballAsb.Web.PlaywrightTests;
 [Collection(BackendFixtureCollection.Name)]
 public sealed class MembersListScreenTests(TrainingScreenFixture fixture)
 {
-    private const string CoachEmail = "entraineur.local@yopmail.com";
     private const string AdminEmail = "admin.local@yopmail.com";
-
-    [Fact]
-    public async Task DirectUrlAccess_ByCoach_RedirectsAway()
-    {
-        // Arrange : l'Entraîneur a perdu gerer_utilisateurs (issue #179) — jamais d'accès à l'écran Membres.
-        var page = await fixture.LoginAsync(CoachEmail);
-        try
-        {
-            // Act
-            await page.GotoAsync($"{TrainingScreenFixture.BaseUrl}/membres");
-
-            // Assert : la garde redirige après un appel de permission asynchrone — `.app-shell` est
-            // déjà affiché avant, attendre la navigation elle-même évite une course.
-            await page.WaitForURLAsync(url => !url.Contains("/membres"));
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
-    }
-
-    [Fact]
-    public async Task SettingsGear_MembersItemVisibleForAdminHiddenForCoach()
-    {
-        // Arrange
-        var adminPage = await fixture.LoginAsync(AdminEmail);
-        var coachPage = await fixture.LoginAsync(CoachEmail);
-        try
-        {
-            // Act
-            await adminPage.Locator("button.gear-button").ClickAsync();
-            await coachPage.Locator("button.gear-button").ClickAsync();
-
-            // Assert
-            await Assertions.Expect(adminPage.Locator(".settings-menu button:has-text('Membres')")).ToBeVisibleAsync();
-            await Assertions.Expect(coachPage.Locator(".settings-menu button:has-text('Membres')")).Not.ToBeVisibleAsync();
-        }
-        finally
-        {
-            await adminPage.Context.CloseAsync();
-            await coachPage.Context.CloseAsync();
-        }
-    }
 
     [Fact]
     public async Task DirectUrlAccess_ByAdmin_ShowsMembersTable()
@@ -184,32 +140,6 @@ public sealed class MembersListScreenTests(TrainingScreenFixture fixture)
                 await fixture.DeleteUserAsync(page, id);
             }
 
-            await page.Context.CloseAsync();
-        }
-    }
-
-    [Fact]
-    public async Task Inscrire_SubmitWithoutAnyRole_ShowsGroupedErrorAndKeepsInput()
-    {
-        // Arrange : validation groupée à la soumission (résolution #175) — aucun Rôle coché.
-        var page = await fixture.LoginAsync(AdminEmail);
-        var displayName = $"Recrue {Guid.NewGuid():N}";
-        try
-        {
-            await OpenMembersListAsync(page);
-            await page.Locator(".members-inscrire-button").ClickAsync();
-            await page.Locator(".member-wizard-form input[type=email]").FillAsync("membre@example.test");
-            await page.Locator(".member-wizard-form input[type=text]").FillAsync(displayName);
-
-            // Act
-            await page.Locator(".member-wizard-form button:has-text(\"Créer l'Inscription\")").ClickAsync();
-
-            // Assert : bandeau d'erreurs, saisie conservée (pas de récapitulatif atteint).
-            await Assertions.Expect(page.Locator(".member-wizard-error-banner")).ToContainTextAsync("Coche au moins un Rôle.");
-            await Assertions.Expect(page.Locator(".member-wizard-form input[type=text]")).ToHaveValueAsync(displayName);
-        }
-        finally
-        {
             await page.Context.CloseAsync();
         }
     }

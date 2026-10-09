@@ -49,7 +49,7 @@ builder.Services.AddScoped(sp =>
 builder.Services.AddScoped<AppVersionService>();
 builder.Services.AddScoped<AppFeaturesService>();
 builder.Services.AddScoped<BrowserInterop>();
-builder.Services.AddScoped<AuthSession>();
+builder.Services.AddScoped<IAuthSession, AuthSession>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ReferenceDataCache>();
 builder.Services.AddScoped<ReferenceDataService>();

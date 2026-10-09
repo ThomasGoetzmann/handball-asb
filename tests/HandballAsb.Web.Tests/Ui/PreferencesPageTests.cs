@@ -1,0 +1,85 @@
+using AngleSharp.Dom;
+using Bunit;
+using HandballAsb.Web.Auth;
+using HandballAsb.Web.Pages;
+
+namespace HandballAsb.Web.Tests.Ui;
+
+/// <summary>
+/// Page Préférences : horizon des Matchs et page d'accueil par défaut.
+/// « Recharger » revient ici à afficher une nouvelle instance sur le même stockage de l'appareil.
+/// </summary>
+public sealed class PreferencesPageTests : ComponentTestContext
+{
+    public PreferencesPageTests()
+    {
+        SignIn(hasMembership: true, Permissions.RenseignerPresence);
+    }
+
+    [Fact]
+    public void HorizonParDefaut_EstUnMois()
+    {
+        // Act
+        var cut = Render<Preferences>();
+
+        // Assert
+        Assert.True(IsActive(OptionButton(cut, "1 mois")));
+    }
+
+    [Fact]
+    public void ChoisirUnHorizon_LeMarqueActifEtGardeLePanneauOuvert()
+    {
+        // Arrange : le panneau ne se ferme que via ← Retour (spec #57).
+        var cut = Render<Preferences>();
+
+        // Act
+        OptionButton(cut, "3 mois").Click();
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.NotNull(cut.Find(".preferences-panel")),
+            () => Assert.True(IsActive(OptionButton(cut, "3 mois"))));
+    }
+
+    [Fact]
+    public void HorizonChoisi_EstRetenuAuProchainAffichage()
+    {
+        // Arrange
+        OptionButton(Render<Preferences>(), "3 mois").Click();
+
+        // Act
+        var cut = Render<Preferences>();
+
+        // Assert
+        Assert.True(IsActive(OptionButton(cut, "3 mois")));
+    }
+
+    [Fact]
+    public void PageDAccueilParDefaut_EstEntrainement()
+    {
+        // Act
+        var cut = Render<Preferences>();
+
+        // Assert
+        Assert.True(IsActive(OptionButton(cut, "Entraînement")));
+    }
+
+    [Fact]
+    public void ChoisirMatchCommePageDAccueil_EstRetenuAuProchainAffichage()
+    {
+        // Arrange
+        OptionButton(Render<Preferences>(), "Match").Click();
+
+        // Act
+        var cut = Render<Preferences>();
+
+        // Assert
+        Assert.True(IsActive(OptionButton(cut, "Match")));
+    }
+
+    // Libellé exact, coche « ✓ » de l'option active retirée.
+    private static IElement OptionButton(IRenderedComponent<Preferences> cut, string label) =>
+        cut.FindAll(".preferences-options button").Single(button => button.TextContent.Trim().TrimStart('✓').Trim() == label);
+
+    private static bool IsActive(IElement button) => button.ClassList.Contains("active");
+}

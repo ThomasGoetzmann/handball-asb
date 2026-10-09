@@ -12,46 +12,7 @@ namespace HandballAsb.Web.PlaywrightTests;
 [Collection(BackendFixtureCollection.Name)]
 public sealed class AdministrationScreenTests(TrainingScreenFixture fixture)
 {
-    private const string CoachEmail = "entraineur.local@yopmail.com";
     private const string AdminEmail = "admin.local@yopmail.com";
-
-    [Fact]
-    public async Task SettingsGear_AdministrationItemVisibleForAdmin()
-    {
-        // Arrange
-        var page = await fixture.LoginAsync(AdminEmail);
-        try
-        {
-            // Act
-            await page.Locator("button.gear-button").ClickAsync();
-
-            // Assert
-            await Assertions.Expect(page.Locator(".settings-menu button:has-text('Administration')")).ToBeVisibleAsync();
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
-    }
-
-    [Fact]
-    public async Task SettingsGear_AdministrationItemHiddenForCoach()
-    {
-        // Arrange
-        var page = await fixture.LoginAsync(CoachEmail);
-        try
-        {
-            // Act
-            await page.Locator("button.gear-button").ClickAsync();
-
-            // Assert : réservée à l'Admin, contrairement à Équipe (Entraîneur+Admin).
-            await Assertions.Expect(page.Locator(".settings-menu button:has-text('Administration')")).Not.ToBeVisibleAsync();
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
-    }
 
     [Fact]
     public async Task AdministrationPage_ShowsTriggerButton()

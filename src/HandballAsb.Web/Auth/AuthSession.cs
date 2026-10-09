@@ -10,7 +10,7 @@ namespace HandballAsb.Web.Auth;
 /// Cache l'ordre imposé par le SDK Gotrue (voir <see cref="InitializeAsync"/>) et la lecture/le
 /// nettoyage de l'URL du lien magique.
 /// </summary>
-public sealed class AuthSession : IDisposable
+public sealed class AuthSession : IAuthSession, IDisposable
 {
     private readonly Supabase.Client _client;
     private readonly BrowserInterop _browserInterop;

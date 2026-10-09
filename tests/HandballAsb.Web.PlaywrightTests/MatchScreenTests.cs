@@ -4,8 +4,8 @@ using Microsoft.Playwright;
 namespace HandballAsb.Web.PlaywrightTests;
 
 /// <summary>
-/// Écran Match (issue #22), contre le Supabase local — comptes fixtures
-/// `joueur01.local@yopmail.com` et `entraineur.local@yopmail.com`, données de supabase/seed.sql
+/// Écran Match (issue #22), contre le Supabase local — compte fixture
+/// `joueur01.local@yopmail.com`, données de supabase/seed.sql
 /// (migration `seed_matches_paris_time`, pas encore le scraper #23) : 3 Matchs datés
 /// (indices 0-2) puis 1 Match sans date encore fixée (indice 3).
 /// Backend réel et partagé, sans reset entre les runs — même précaution que
@@ -16,7 +16,6 @@ namespace HandballAsb.Web.PlaywrightTests;
 public sealed class MatchScreenTests(TrainingScreenFixture fixture)
 {
     private const string PlayerEmail = "joueur01.local@yopmail.com";
-    private const string CoachEmail = "entraineur.local@yopmail.com";
 
     [Fact]
     public async Task RespondPresent_PersistsAfterFullReload()
@@ -98,49 +97,6 @@ public sealed class MatchScreenTests(TrainingScreenFixture fixture)
 
             // Assert
             await Assertions.Expect(GetCard(page, 2).Locator("button.btn-present")).ToBeVisibleAsync();
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
-    }
-
-    [Fact]
-    public async Task RespondButtons_HiddenForCoachOnly()
-    {
-        // Arrange : le Joueur sert de référence — boutons visibles pour lui,
-        // sur une carte sans réponse (EnsureUnansweredAsync le vérifie déjà).
-        var coachPage = await NavigateToMatchesAsync(await fixture.LoginAsync(CoachEmail));
-        var playerPage = await NavigateToMatchesAsync(await fixture.LoginAsync(PlayerEmail));
-        try
-        {
-            await EnsureUnansweredAsync(playerPage, cardIndex: 0);
-
-            // Assert : l'Entraîneur (sans Adhésion Joueur) ne les voit pas.
-            await Assertions.Expect(GetCard(coachPage, 0).Locator("button.btn-present")).Not.ToBeVisibleAsync();
-        }
-        finally
-        {
-            await CancelResponseIfAnyAsync(playerPage, cardIndex: 0);
-            await coachPage.Context.CloseAsync();
-            await playerPage.Context.CloseAsync();
-        }
-    }
-
-    [Fact]
-    public async Task UndatedMatch_HasNoDateAndNoRespondButtons()
-    {
-        // Arrange / Act
-        var page = await NavigateToMatchesAsync(await fixture.LoginAsync(PlayerEmail));
-        try
-        {
-            var card = GetCard(page, 3);
-
-            // Assert : pas encore un Rdv (CONTEXT.md) — pas de chevron, pas de Réponses sollicitées.
-            await Assertions.Expect(card.Locator(".when-date")).ToContainTextAsync("Date à confirmer");
-            await Assertions.Expect(card.Locator("button.chevron")).Not.ToBeVisibleAsync();
-            await Assertions.Expect(card.Locator("button.btn-present")).Not.ToBeVisibleAsync();
-            await Assertions.Expect(card.Locator(".summary-line")).Not.ToBeVisibleAsync();
         }
         finally
         {

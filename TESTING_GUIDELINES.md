@@ -7,6 +7,7 @@ Vient en complément de [CODING_GUIDELINES.md](./CODING_GUIDELINES.md), qui s'ap
 | Pile | Ce qu'elle teste | Emplacement | Commande | CI |
 |---|---|---|---|---|
 | xUnit v3 | Logique C# (services, mapping, parsing) | `tests/HandballAsb.Web.Tests`, `tests/HandballAsb.Scraper.Tests` | `dotnet test <csproj>` | oui |
+| bUnit (sur xUnit v3) | Rendu et interactions d'un composant Blazor, sans navigateur ni backend | `tests/HandballAsb.Web.Tests/Ui` | `dotnet test <csproj>` | oui |
 | Deno | Handlers des Edge Functions, avec dépendances injectées (`createHandler(deps)`) | `supabase/functions/*/*.test.ts` | `deno test` dans `supabase/functions` | oui |
 | pgTAP | Schéma, RPC, RLS/RBAC | `supabase/tests/*_test.sql` | `supabase test db` (stack locale démarrée) | oui |
 | Playwright | Parcours d'écran de bout en bout | `tests/HandballAsb.Web.PlaywrightTests` | `dotnet test <csproj>` | **non** |
@@ -14,6 +15,10 @@ Vient en complément de [CODING_GUIDELINES.md](./CODING_GUIDELINES.md), qui s'ap
 - Tester au niveau le plus bas qui couvre le comportement.
 - Une règle d'accès (RLS, permission) se teste en pgTAP, pas seulement dans l'UI.
 - Playwright ne tourne pas en CI : un comportement critique ne doit pas reposer uniquement sur un test Playwright.
+- Ce qui se voit dans un composant (visibilité selon le rôle, validation, préférences) se teste en bUnit.
+  Playwright reste pour ce qui traverse le backend : persistance, rechargement complet, Edge Functions, contraintes Postgres.
+- bUnit : hériter de `ComponentTestContext`, qui fournit des doubles pour la session (`IAuthSession`), les Permissions et le stockage de l'appareil.
+  Une page qui charge ses données via un service adossé à Supabase n'est pas testable ainsi tant que ce service n'a pas de seam.
 
 ## Nommage
 

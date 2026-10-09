@@ -49,41 +49,6 @@ public sealed class CalendrierAccessWithoutTeamTests(TrainingScreenFixture fixtu
         }
     }
 
-    [Fact]
-    public async Task WithoutAnyTeam_TabBarHidesTrainingAndMatch()
-    {
-        // Arrange
-        var adminPage = await fixture.LoginAsync(AdminEmail);
-        var displayName = $"Recrue Bénévole {Guid.NewGuid():N}";
-        var email = $"benevole-{Guid.NewGuid():N}@example.com";
-        Guid? userId = null;
-        try
-        {
-            userId = await CreateVolunteerViaInscrireAsync(adminPage, email, displayName);
-
-            // Act
-            var page = await fixture.LoginAsync(email);
-            try
-            {
-                // Assert
-                await AssertTrainingAndMatchTabsHiddenAsync(page);
-            }
-            finally
-            {
-                await page.Context.CloseAsync();
-            }
-        }
-        finally
-        {
-            if (userId is { } id)
-            {
-                await fixture.DeleteUserAsync(adminPage, id);
-            }
-
-            await adminPage.Context.CloseAsync();
-        }
-    }
-
     private static async Task AssertTrainingAndMatchTabsHiddenAsync(IPage page)
     {
         await Assertions.Expect(page.Locator(".tab-bar a:has-text('Entraînement')")).Not.ToBeVisibleAsync();

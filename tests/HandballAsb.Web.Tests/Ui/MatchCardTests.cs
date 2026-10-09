@@ -1,0 +1,73 @@
+using Bunit;
+using HandballAsb.Web.Components.Matches;
+using HandballAsb.Web.Matches;
+
+namespace HandballAsb.Web.Tests.Ui;
+
+/// <summary>Carte Match (issue #22) : boutons de Réponse, Match pas encore daté.</summary>
+public sealed class MatchCardTests : ComponentTestContext
+{
+    [Fact]
+    public void EntraineurSansAdhesionJoueur_NeVoitPasLesBoutonsDeReponse()
+    {
+        // Act
+        var cut = RenderCard(Match(), isPlayer: false, isCoachOrAdmin: true);
+
+        // Assert
+        Assert.Empty(cut.FindAll("button.btn-present"));
+    }
+
+    [Fact]
+    public void Joueur_SansReponse_VoitLesBoutonsDeReponse()
+    {
+        // Act
+        var cut = RenderCard(Match(), isPlayer: true, isCoachOrAdmin: false);
+
+        // Assert
+        Assert.NotEmpty(cut.FindAll("button.btn-present"));
+    }
+
+    [Fact]
+    public void NonDate_NAffichePasDeDateNiDeReponses()
+    {
+        // Arrange : pas encore un Rdv (CONTEXT.md), même pour un Joueur.
+        var match = Match() with { StartsAt = null };
+
+        // Act
+        var cut = RenderCard(match, isPlayer: true, isCoachOrAdmin: false);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Contains("Date à confirmer", cut.Find(".when-date").TextContent),
+            () => Assert.Empty(cut.FindAll("button.chevron")),
+            () => Assert.Empty(cut.FindAll("button.btn-present")),
+            () => Assert.Empty(cut.FindAll(".summary-line")));
+    }
+
+    private IRenderedComponent<MatchCard> RenderCard(MatchCardViewModel match, bool isPlayer, bool isCoachOrAdmin) =>
+        Render<MatchCard>(parameters => parameters
+            .Add(card => card.Match, match)
+            .Add(card => card.IsPlayer, isPlayer)
+            .Add(card => card.IsCoachOrAdmin, isCoachOrAdmin));
+
+    private static MatchCardViewModel Match() => new(
+        MatchId: Guid.NewGuid(),
+        StartsAt: DateTime.UtcNow.AddDays(5),
+        CompetitionId: Guid.NewGuid(),
+        CompetitionLabel: "SM1",
+        Opponent: "Haguenau",
+        IsHome: true,
+        Location: null,
+        LocationLat: null,
+        LocationLon: null,
+        EstimatedWindowStart: null,
+        EstimatedWindowEnd: null,
+        Source: "ffhb_scraping",
+        Cancelled: false,
+        Finished: false,
+        TeamId: Guid.NewGuid(),
+        PresentPlayers: [],
+        AbsentNames: [],
+        UnknownNames: [],
+        MyResponse: null);
+}

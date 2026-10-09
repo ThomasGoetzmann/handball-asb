@@ -13,7 +13,7 @@ namespace HandballAsb.Web.Auth;
 public abstract class AuthenticatedPageBase : ComponentBase, IDisposable
 {
     [Inject]
-    protected AuthSession AuthSession { get; set; } = default!;
+    protected IAuthSession AuthSession { get; set; } = default!;
 
     [Inject]
     protected NavigationManager NavigationManager { get; set; } = default!;
