@@ -1,7 +1,6 @@
 // Logique pure de l'Edge Function "login" (Connexion par email seul ou email + mot de passe facultatif,
 // voir docs/adr/0002), isolée de son câblage Supabase (`index.ts`) pour rester testable sans stack
-// Supabase réelle. Successeur de "generate-login-link" (issue #53), conservée telle quelle pour les
-// anciennes versions de l'application : elle ne connaît pas le mot de passe.
+// Supabase réelle. Reconnexion self-service (issue #53).
 //
 // ⚠️ Compromis de sécurité v1 assumé, à revoir en v2 (voir ticket de suivi #34) :
 // cette Function ne vérifie pas que l'appelant possède la boîte mail de `email`,
@@ -17,7 +16,7 @@ const CORS_HEADERS = {
 };
 
 export interface LoginLinkDeps {
-  // Alias de saisie (ex. « admin ») → email du compte, ou null si `identifier` n'est pas un alias.
+  // Alias de saisie (ex. « admin », « entr ») → email du compte, ou null si `identifier` n'est pas un alias.
   // Résolu côté serveur pour que l'email ne transite jamais par le navigateur.
   resolveAlias(identifier: string): string | null;
   // Vrai si le compte exige un mot de passe (marqueur explicite, pas la simple présence d'un hash :

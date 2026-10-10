@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 namespace HandballAsb.Web.Auth;
 
 /// <summary>
-/// Client de l'Edge Function <c>login</c> (supabase/functions/login, successeur de <c>generate-login-link</c> qui reste en place pour les anciennes versions de l'app) :
+/// Client de l'Edge Function <c>login</c> (supabase/functions/login) :
 /// génère un lien de connexion, sans envoi d'email — voir l'appelant (<c>Components/LoginForm.razor</c>)
 /// pour le compromis de sécurité v1 assumé.
 /// </summary>

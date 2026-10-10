@@ -6,7 +6,7 @@
     <h1>handball-asb</h1>
 
     <form @onsubmit="ConnectAsync" @onsubmit:preventDefault="true">
-        @* type="text" et non "email" : le champ accepte aussi l'alias « admin », que la validation navigateur refuserait. *@
+        @* type="text" et non "email" : le champ accepte aussi les alias « admin » et « entr », que la validation navigateur refuserait. *@
         <input type="text" inputmode="email" autocapitalize="none" autocomplete="username" spellcheck="false"
                @bind="Email" @bind:event="oninput" placeholder="Ton email" required />
         @if (ShowPassword)
@@ -26,9 +26,9 @@
     private const string UnknownEmailError = "Cet email n'est pas encore enregistré. Demande à ton entraîneur ou à l'admin de créer ton compte.";
     private const string GenericError = "Une erreur est survenue. Réessaie.";
 
-    // Alias de saisie du compte Admin principal : seul le mot est connu du navigateur, l'email
+    // Alias de saisie de comptes à mot de passe : seul le mot est connu du navigateur, l'email
     // qu'il désigne est résolu côté serveur (Edge Function) et ne transite jamais ici.
-    private const string AdminAlias = "admin";
+    private static readonly string[] LoginAliases = ["admin", "entr"];
 
     private string _email = string.Empty;
     private string _password = string.Empty;
@@ -36,10 +36,10 @@
     private bool _connecting;
     private string? _error;
 
-    private bool IsAdminAlias => _email.Trim().Equals(AdminAlias, StringComparison.OrdinalIgnoreCase);
+    private bool IsAlias => LoginAliases.Contains(_email.Trim(), StringComparer.OrdinalIgnoreCase);
 
     // Le champ mot de passe apparaît pour l'alias, ou dès que le serveur a répondu que ce compte en a un.
-    private bool ShowPassword => _passwordRequired || IsAdminAlias;
+    private bool ShowPassword => _passwordRequired || IsAlias;
 
     private string Email
     {
@@ -61,7 +61,7 @@
     // Aucun envoi d'email, aucun clic sur un lien : l'Edge Function login génère
     // un lien magique (service_role, jamais exposée au navigateur) et en extrait le hashed_token,
     // que le client échange lui-même (VerifyTokenHash) pour établir la session en place.
-    // Voir LoginLinkClient, AuthSession.SignInWithTokenHashAsync et supabase/functions/login-link,
+    // Voir LoginLinkClient, AuthSession.SignInWithTokenHashAsync et supabase/functions/login,
     // et le compromis de sécurité v1 assumé (à revoir en v2, voir #34).
     private async Task ConnectAsync()
     {

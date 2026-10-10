@@ -1,5 +1,4 @@
-// Edge Function "login" (successeur de "generate-login-link", conservée pour les anciennes versions
-// de l'application) : reconnexion self-service (issue #53), sans serveur
+// Edge Function "login" (ex-"generate-login-link", retirée) : reconnexion self-service (issue #53), sans serveur
 // d'email (ni mailer Supabase, limité en volume, ni SMTP externe type Resend/Brevo — décision #19).
 // Câblage Supabase réel — logique testée dans handler.ts.
 //
@@ -14,24 +13,26 @@
 // même hashed_token (colonne recovery_token) et se vérifient de la même façon côté client
 // (VerifyTokenHash(..., EmailOtpType.MagicLink)), donc aucun changement côté C#.
 //
-// Mot de passe facultatif par Utilisateur et alias « admin » : voir docs/adr/0002 et handler.ts.
+// Mot de passe facultatif par Utilisateur et alias de saisie (« admin », « entr ») : voir docs/adr/0002 et handler.ts.
 //
 // Utilise `service_role` (jamais exposée au navigateur) pour appeler `admin.generateLink`,
 // qui ne déclenche aucun envoi d'email (contrairement à `signInWithOtp`).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { createAliasResolver } from "./alias.ts";
+import { createAliasResolver, parseLoginAliases } from "./alias.ts";
 import { createHandler, type LoginLinkDeps } from "./handler.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
-// Email du compte derrière l'alias « admin » : secret serveur (`supabase secrets set`), jamais
-// envoyé au navigateur. Absent → l'alias ne résout rien.
+// Emails derrière les alias (« admin », « entr »...) : secrets serveur (`supabase secrets set`), jamais
+// envoyés au navigateur. `LOGIN_ALIASES` est un JSON `{"alias": "email"}` ; `ADMIN_LOGIN_EMAIL`
+// (ancien secret) reste lu pour « admin ». Absents → aucun alias ne résout.
+const LOGIN_ALIASES = Deno.env.get("LOGIN_ALIASES");
 const ADMIN_LOGIN_EMAIL = Deno.env.get("ADMIN_LOGIN_EMAIL");
 
 const deps: LoginLinkDeps = {
-  resolveAlias: createAliasResolver(ADMIN_LOGIN_EMAIL),
+  resolveAlias: createAliasResolver(parseLoginAliases(LOGIN_ALIASES, ADMIN_LOGIN_EMAIL)),
 
   // « A un mot de passe » = marqueur explicite `password_required` (jamais `encrypted_password`,
   // que GoTrue remplit pour tous les comptes). Échec fermé : une erreur RPC lève (→ 500) au lieu

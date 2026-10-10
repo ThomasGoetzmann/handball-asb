@@ -74,7 +74,7 @@ public sealed class AuthSession : IAuthSession, IDisposable
 
     /// <summary>
     /// Établit la session à partir du <c>hashed_token</c> renvoyé par l'Edge Function
-    /// <c>generate-login-link</c> (reconnexion self-service, issue #53) — contrairement à
+    /// <c>login</c> (reconnexion self-service, issue #53) — contrairement à
     /// l'Invitation, aucune redirection par URL n'est impliquée ici.
     /// </summary>
     public async Task SignInWithTokenHashAsync(string tokenHash)

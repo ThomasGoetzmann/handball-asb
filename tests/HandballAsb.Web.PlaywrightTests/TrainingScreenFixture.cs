@@ -94,7 +94,7 @@ public sealed class TrainingScreenFixture : IAsyncLifetime
     /// <summary>
     /// Connecte un nouvel onglet (contexte isolé, cookies/localStorage propres) en passant par le
     /// vrai flux self-service de `LoginForm` (issue #53) : saisit l'email, soumet, attend la
-    /// session établie. Fonctionne sans mailbox réelle car `generate-login-link` ne vérifie pas
+    /// session établie. Fonctionne sans mailbox réelle car `login` ne vérifie pas
     /// la boîte mail (compromis de sécurité v1 assumé). `.calendrier-list`/`.error` en plus de
     /// `.card-list`/`.empty` (issue #191) : un Utilisateur sans aucune Équipe atterrit sur
     /// Calendrier, pas Entraînement/Match.

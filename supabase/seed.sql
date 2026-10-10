@@ -2,7 +2,7 @@
 -- Chargé uniquement par `supabase db reset` (voir supabase/config.toml [db.seed]) : jamais
 -- appliqué au projet distant, comptes/emails fictifs, sûr à committer.
 --
--- Comptes créés (mot de passe jamais utilisé — flux passwordless, voir generate-login-link) :
+-- Comptes créés (mot de passe jamais utilisé — flux passwordless, voir login) :
 --   - admin.local@yopmail.com               (Admin, Rôle global — utilisé par les tests Playwright)
 --   - entraineur.local@yopmail.com          (Entraîneur, Équipe SM)
 --   - joueur01.local .. joueur25.local@yopmail.com (Joueur, Équipe SM)
