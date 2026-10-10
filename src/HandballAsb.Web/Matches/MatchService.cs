@@ -7,7 +7,7 @@ using HandballAsb.Web.Trainings;
 namespace HandballAsb.Web.Matches;
 
 /// <summary>
-/// Écran Match (spec §7.1, issue #22) : charge les Matchs déjà en base (seed manuel en v1, scraper
+/// Écran Match (issues #6 et #22) : charge les Matchs déjà en base (seed manuel en v1, scraper
 /// à venir #23) dans l'horizon choisi par l'Utilisateur (Préférences ⚙, #28), agrège les Réponses,
 /// et gère les Réponses elles-mêmes (self uniquement, comme #20). Contrairement à l'Entraînement,
 /// aucune occurrence virtuelle à calculer : un Match est toujours une ligne réelle,
@@ -235,7 +235,7 @@ public sealed class MatchService
     }
 
     /// <summary>
-    /// Compétitions de l'Équipe (spec §3.1), pour le sélecteur du formulaire de création manuelle
+    /// Compétitions de l'Équipe (issue #7), pour le sélecteur du formulaire de création manuelle
     /// de Match (issue #27).
     /// </summary>
     public Task<IReadOnlyList<CompetitionRow>> LoadCompetitionsAsync(Guid teamId) =>
@@ -388,7 +388,7 @@ public sealed class MatchService
         startsAt ?? estimatedWindowStart;
 
     /// <summary>
-    /// Ne garde que les Matchs dans l'horizon choisi (Préférences ⚙, spec §7.1), et exclut le Match
+    /// Ne garde que les Matchs dans l'horizon choisi (Préférences ⚙, issue #6), et exclut le Match
     /// passé selon la préférence « Cacher les rdv passés » (issue #137, ex-issue #116) via
     /// <see cref="RdvVisibility.IsHidden"/>, partagée avec l'Entraînement (issue #136) — borne basse
     /// continue, indépendante de l'horizon et de toute notion de Saison, et basée uniquement sur la

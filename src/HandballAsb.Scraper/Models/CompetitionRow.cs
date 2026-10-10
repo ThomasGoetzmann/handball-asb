@@ -4,7 +4,7 @@ using Supabase.Postgrest.Models;
 namespace HandballAsb.Scraper.Models;
 
 /// <summary>
-/// Table `public.competition` (spec §3.1) — pilote le scraper (spec §6.3) : une ligne = une page
+/// Table `public.competition` (issue #7) — pilote le scraper (issue #13) : une ligne = une page
 /// FFHB à scraper. Lecture seule ici, jamais écrite par le scraper.
 /// </summary>
 [Table("competition")]

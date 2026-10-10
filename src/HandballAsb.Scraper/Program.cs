@@ -10,7 +10,7 @@ var supabase = new Client(supabaseUrl, serviceRoleKey, new SupabaseOptions { Aut
 await supabase.InitializeAsync();
 
 using var http = new HttpClient();
-// User-Agent identifiant et joignable (spec §6.4/research §5.3) — jamais d'UA navigateur usurpé.
+// User-Agent identifiant et joignable (issue #5/research §5.3) — jamais d'UA navigateur usurpé.
 http.DefaultRequestHeaders.UserAgent.ParseAdd(
     "HandballAsbScraper/1.0 (+https://github.com/ThomasGoetzmann/handball-asb; club de Betschdorf)");
 

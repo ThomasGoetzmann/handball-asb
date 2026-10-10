@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace HandballAsb.Scraper.Ffhb;
 
 /// <summary>
-/// Construction des URLs FFHB à partir de <c>competition.ffhb_url</c> (spec §6.1, research
+/// Construction des URLs FFHB à partir de <c>competition.ffhb_url</c> (issue #4, research
 /// §2.3/§5.5). Pure — aucune de ces méthodes ne fait d'appel réseau.
 /// </summary>
 public static class FfhbUrls

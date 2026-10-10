@@ -5,7 +5,7 @@ using Supabase.Gotrue.Interfaces;
 namespace HandballAsb.Web.Auth;
 
 /// <summary>
-/// Session Supabase courante (spec §5.2), sous une seule interface :
+/// Session Supabase courante (issue #8), sous une seule interface :
 /// amorçage (session persistée + lien magique), écoute des changements, déconnexion.
 /// Cache l'ordre imposé par le SDK Gotrue (voir <see cref="InitializeAsync"/>) et la lecture/le
 /// nettoyage de l'URL du lien magique.
@@ -52,7 +52,7 @@ public sealed class AuthSession : IAuthSession, IDisposable
         _client.Auth.LoadSession();
         await _client.InitializeAsync();
 
-        // Réception du lien magique (spec §5.2) :
+        // Réception du lien magique (issue #8) :
         // les tokens arrivent dans le fragment d'URL (#access_token=...), jamais vus côté serveur.
         // Le SDK sait les extraire lui-même depuis l'URL courante.
         var currentUrl = await _browserInterop.GetCurrentUrlAsync();

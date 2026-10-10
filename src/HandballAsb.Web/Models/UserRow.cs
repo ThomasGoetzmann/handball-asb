@@ -4,7 +4,7 @@ using Supabase.Postgrest.Models;
 namespace HandballAsb.Web.Models;
 
 /// <summary>
-/// Table `public.user` (spec §3.1) — 1:1 avec auth.users, pas de table `profiles` séparée.
+/// Table `public.user` (issue #7) — 1:1 avec auth.users, pas de table `profiles` séparée.
 /// </summary>
 [Table("user")]
 public class UserRow : BaseModel

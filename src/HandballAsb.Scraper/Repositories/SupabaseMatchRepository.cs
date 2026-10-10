@@ -3,7 +3,7 @@ using Supabase.Postgrest;
 
 namespace HandballAsb.Scraper.Repositories;
 
-/// <summary>Upsert `match` par `ext_match_id` (clé stable FFHB, unique sur toute la plateforme — spec §6.3).</summary>
+/// <summary>Upsert `match` par `ext_match_id` (clé stable FFHB, unique sur toute la plateforme — issue #13).</summary>
 public sealed class SupabaseMatchRepository(Supabase.Client client) : IMatchRepository
 {
     public async Task<IReadOnlyDictionary<string, ExistingMatch>> GetExistingByExtMatchIdAsync(

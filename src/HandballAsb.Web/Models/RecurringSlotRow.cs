@@ -4,7 +4,7 @@ using Supabase.Postgrest.Models;
 namespace HandballAsb.Web.Models;
 
 /// <summary>
-/// Table `public.recurring_slot` (spec §3.1) — une ligne par créneau hebdomadaire
+/// Table `public.recurring_slot` (issue #7) — une ligne par créneau hebdomadaire
 /// (ex. mardi + jeudi 20h00-22h00).
 /// </summary>
 [Table("recurring_slot")]

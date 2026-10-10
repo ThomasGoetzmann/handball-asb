@@ -4,7 +4,7 @@ using HandballAsb.Web.Models;
 namespace HandballAsb.Web.Tests.Matches;
 
 /// <summary>
-/// Tests unitaires de <c>MatchService.OrderForDisplay</c> (spec §7.1) — pure, aucun accès Supabase,
+/// Tests unitaires de <c>MatchService.OrderForDisplay</c> (issue #6) — pure, aucun accès Supabase,
 /// donc testable directement.
 /// </summary>
 public class MatchServiceOrderForDisplayTests

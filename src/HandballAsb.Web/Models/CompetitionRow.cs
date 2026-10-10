@@ -4,7 +4,7 @@ using Supabase.Postgrest.Models;
 namespace HandballAsb.Web.Models;
 
 /// <summary>
-/// Table `public.competition` (spec §3.1) — une Compétition FFHB (ex. SM1, SM2) dans laquelle
+/// Table `public.competition` (issue #7) — une Compétition FFHB (ex. SM1, SM2) dans laquelle
 /// l'Équipe est engagée. Écriture strictement manuelle, jamais via l'app.
 /// </summary>
 [Table("competition")]

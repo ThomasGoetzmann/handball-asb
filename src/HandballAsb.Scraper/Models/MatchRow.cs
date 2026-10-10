@@ -4,9 +4,9 @@ using Supabase.Postgrest.Models;
 namespace HandballAsb.Scraper.Models;
 
 /// <summary>
-/// Table `public.match` (spec §3.1) — écrite ici en upsert (clé `ext_match_id`, spec §6.3).
+/// Table `public.match` (issue #7) — écrite ici en upsert (clé `ext_match_id`, issue #13).
 /// Voir aussi HandballAsb.Web.Models.MatchRow (lecture côté app) : mêmes colonnes, dupliqué
-/// volontairement pour garder le scraper indépendant du projet web (déploiements distincts, spec §2).
+/// volontairement pour garder le scraper indépendant du projet web (déploiements distincts, issue #3).
 /// </summary>
 [Table("match")]
 public class MatchRow : BaseModel

@@ -1,10 +1,8 @@
 # Mot de passe facultatif par Utilisateur, vérifié côté serveur
 
-Status: accepted (à implémenter)
-
 ## Contexte
 
-La Connexion se fait par email seul (Edge Function `generate-login-link`, compromis v1 assumé, voir #34). Quiconque connaît l'email d'un Admin obtient donc ses droits. Le compte Admin principal doit être protégé, sans envoyer d'email (pas de SMTP, décision #19) et sans que son adresse apparaisse dans l'application.
+La Connexion se faisait par email seul (Edge Function `generate-login-link`, compromis v1 assumé, voir #34). Quiconque connaît l'email d'un Admin obtient donc ses droits. Le compte Admin principal doit être protégé, sans envoyer d'email (pas de SMTP, décision #19) et sans que son adresse apparaisse dans l'application.
 
 ## Décision
 
@@ -21,8 +19,7 @@ La Connexion se fait par email seul (Edge Function `generate-login-link`, compro
 
 ## Conséquences
 
-- **Tant que `generate-login-link` est déployée en prod, le mot de passe ne protège rien** : elle ignore le mot de passe et connecte par email seul n'importe quel compte, y compris protégé. Son code est retiré du repo, mais la protection n'est effective qu'après `supabase functions delete generate-login-link`, à faire une fois l'application à jour partout. Un premier déploiement qui remplaçait `generate-login-link` a cassé les anciens clients, d'où ce découpage.
+- `generate-login-link` ignorait le mot de passe : la protection n'est devenue effective qu'une fois cette Function supprimée de la prod (fait : retirée du repo après 24 h sans appel dans les logs, puis supprimée des Functions déployées). Un premier déploiement qui la remplaçait directement avait cassé les anciens clients, d'où ce découpage en deux temps.
 - Pas de verrouillage de compte : on s'appuie sur les limites de débit par IP de GoTrue (acceptable pour ~30 personnes).
 - `password_required` révèle qu'un compte a un mot de passe (fuite négligeable, `unknown_email` révèle déjà l'existence d'un compte).
-- Les tests Playwright qui se connectent en `admin@yopmail.com` par email seul ne passeront plus (déjà instables, voir mémoire du projet) : aucun second compte Admin sans mot de passe n'est créé en prod pour les contourner.
-- Le secret `LOGIN_ALIASES`, la migration et le redéploiement sont des actions prod à confirmer une à une.
+- Le secret `LOGIN_ALIASES` et la pose d'un mot de passe sont des actions prod à confirmer une à une (procédure : [runbook premier Admin](../runbooks/premier-admin.md)).

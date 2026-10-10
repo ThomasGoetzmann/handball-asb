@@ -5,7 +5,7 @@ namespace HandballAsb.Scraper.Matching;
 /// <summary>
 /// Fusionne le scraping HTML (source de l'existence et de l'adversaire de chaque Match,
 /// y compris pas encore datés) avec le flux iCal (source principale de la date,
-/// plus riche : salle complète — spec §6.1).
+/// plus riche : salle complète — issue #4).
 /// Pure — aucun accès réseau ni base de données.
 /// </summary>
 public static class MatchMapper

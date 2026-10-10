@@ -4,7 +4,7 @@ using HandballAsb.Web.Models;
 namespace HandballAsb.Web.Tests.Matches;
 
 /// <summary>
-/// Tests unitaires de <c>MatchService.FilterByHorizon</c> (Préférences ⚙, spec §7.1) — pure,
+/// Tests unitaires de <c>MatchService.FilterByHorizon</c> (Préférences ⚙, issue #6) — pure,
 /// aucun accès Supabase, donc testable directement.
 /// </summary>
 public class MatchServiceFilterByHorizonTests

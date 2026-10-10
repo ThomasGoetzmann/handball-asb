@@ -4,7 +4,7 @@ using Supabase.Postgrest.Models;
 namespace HandballAsb.Web.Models;
 
 /// <summary>
-/// Table `public.membership` (spec §3.1) — le lien Utilisateur ↔ Équipe, avec Rôle.
+/// Table `public.membership` (issue #7) — le lien Utilisateur ↔ Équipe, avec Rôle.
 /// </summary>
 [Table("membership")]
 public class MembershipRow : BaseModel
@@ -21,7 +21,7 @@ public class MembershipRow : BaseModel
     [Column("role_id")]
     public Guid RoleId { get; set; }
 
-    // null = Adhésion active (spec §3.1).
+    // null = Adhésion active (issue #7).
     [Column("end_date")]
     public DateTime? EndDate { get; set; }
 }

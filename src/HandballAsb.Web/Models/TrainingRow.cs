@@ -4,7 +4,7 @@ using Supabase.Postgrest.Models;
 namespace HandballAsb.Web.Models;
 
 /// <summary>
-/// Table `public.training` (spec §3.1) — Entraînement daté ; les occurrences pas encore
+/// Table `public.training` (issue #7) — Entraînement daté ; les occurrences pas encore
 /// matérialisées (aucune Réponse) n'ont pas de ligne ici, voir <c>TrainingService</c>.
 /// </summary>
 [Table("training")]

@@ -26,7 +26,7 @@ public sealed class DevicePreferences
         _storage = storage;
     }
 
-    /// <summary>1 mois par défaut (spec §7.1).</summary>
+    /// <summary>1 mois par défaut (issue #6).</summary>
     public MatchDisplayHorizon MatchHorizon
     {
         get => GetEnum(MatchHorizonKey, MatchDisplayHorizon.OneMonth);

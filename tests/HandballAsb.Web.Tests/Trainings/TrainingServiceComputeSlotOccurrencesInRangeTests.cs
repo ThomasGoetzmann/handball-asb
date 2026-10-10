@@ -5,7 +5,7 @@ namespace HandballAsb.Web.Tests.Trainings;
 
 /// <summary>
 /// Tests unitaires de <c>TrainingService.ComputeSlotOccurrencesInRange</c> (matérialisation d'une
-/// annulation, spec §4 étape 3) — pure, aucun accès Supabase, donc testable directement.
+/// annulation, issue #11) — pure, aucun accès Supabase, donc testable directement.
 ///
 /// Dates fixées début novembre (heure d'hiver, Paris = UTC+1 sans ambiguïté DST)
 /// pour garder les conversions UTC prévisibles.

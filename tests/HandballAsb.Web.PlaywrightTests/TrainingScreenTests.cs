@@ -123,7 +123,7 @@ public sealed class TrainingScreenTests(TrainingScreenFixture fixture)
         finally
         {
             // Nettoyage : chaque annulation crée une ligne training_cancellation, jamais supprimée par
-            // le rétablissement (il ne touche que training.cancelled, spec §4 — voir RestoreTrainingAsync).
+            // le rétablissement (il ne touche que training.cancelled, issue #11 — voir RestoreTrainingAsync).
             foreach (var id in cancellationIds)
             {
                 await fixture.DeleteTrainingCancellationAsync(page, id);

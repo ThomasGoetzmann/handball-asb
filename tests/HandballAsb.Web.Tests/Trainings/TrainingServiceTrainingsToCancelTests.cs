@@ -4,7 +4,7 @@ using HandballAsb.Web.Trainings;
 namespace HandballAsb.Web.Tests.Trainings;
 
 /// <summary>
-/// Tests unitaires de <c>TrainingService.TrainingsToCancel</c> (spec §4 étape 3) —
+/// Tests unitaires de <c>TrainingService.TrainingsToCancel</c> (issue #11) —
 /// pure, aucun accès Supabase, donc testable directement.
 ///
 /// Dates fixées début novembre (heure d'hiver, Paris = UTC+1 sans ambiguïté DST)

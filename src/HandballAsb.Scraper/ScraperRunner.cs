@@ -6,13 +6,13 @@ using HandballAsb.Scraper.Repositories;
 namespace HandballAsb.Scraper;
 
 /// <summary>
-/// Orchestre un run complet (spec §6.3) : pour chaque `competition`, iCal en primaire (spec §6.1)
+/// Orchestre un run complet (issue #13) : pour chaque `competition`, iCal en primaire (issue #4)
 /// pour les Matchs déjà datés (date, salle complète), repli HTML pour découvrir la liste complète,
 /// y compris les Matchs pas encore datés, puis upsert par `ext_match_id`.
 ///
 /// Par simplicité, ce run rejoue le scraping HTML complet (22 journées) à chaque exécution plutôt
 /// que de suivre la cadence différenciée suggérée par research §5.2 (iCal quotidien, HTML mensuel) :
-/// le volume reste faible pour un run par jour (spec §6.2), et ça garantit qu'un Match nouvellement
+/// le volume reste faible pour un run par jour (issue #4), et ça garantit qu'un Match nouvellement
 /// daté ou un changement de journée est toujours vu au run suivant, sans état à faire persister
 /// entre deux runs.
 /// </summary>
@@ -67,7 +67,7 @@ public sealed class ScraperRunner(
         // IsClubTeam ne filtre que par nom de club (research §5.5), pas par Compétition : suffisant
         // en v1, où chaque poule (SM1, SM2) n'oppose jamais deux équipes du même club l'une à
         // l'autre. Une Coupe qui y exposerait un tel derby n'est pas couverte — à corriger à la
-        // main via un Rdv manuel (spec §3.2) le cas échéant.
+        // main via un Rdv manuel (issue #7) le cas échéant.
         var scrapedMatches = MatchMapper.Map(options.ClubName, rencontres, icsEventsByExtRencontreId, journees);
         if (scrapedMatches.Count == 0)
         {
@@ -105,7 +105,7 @@ public sealed class ScraperRunner(
             })
             .ToList();
 
-        // Spec §3.2 : un Rdv manuel (ici, un Match scrapé dont l'Entraîneur/Admin a corrigé la
+        // Issue #7 : un Rdv manuel (ici, un Match scrapé dont l'Entraîneur/Admin a corrigé la
         // date à la main, ex. report tardif pas encore propagé côté FFHB) n'est jamais écrasé par
         // une resynchronisation auto/scraping — repéré par `source = 'manual'` en base.
         var lockedExtMatchIds = existingByExtMatchId
@@ -131,7 +131,7 @@ public sealed class ScraperRunner(
     /// Un Match qui n'existe que dans le flux iCal (ex. un match à rejouer via `rematchDispo`,
     /// research §2.5, pas encore répercuté côté HTML) n'est pas découvert ici : la liste des
     /// adversaires/journées vient du HTML (<see cref="FetchAllRencontresAsync"/>), l'iCal ne fait
-    /// qu'enrichir. Cas rare, couvert par le Rdv manuel (spec §3.2) le temps que le HTML rattrape.
+    /// qu'enrichir. Cas rare, couvert par le Rdv manuel (issue #7) le temps que le HTML rattrape.
     /// </summary>
     private async Task<Dictionary<string, FfhbIcsEvent>> FetchIcsEventsAsync(CompetitionRow competition, CancellationToken cancellationToken)
     {
@@ -144,7 +144,7 @@ public sealed class ScraperRunner(
         }
         catch (Exception ex)
         {
-            // Le flux iCal n'est qu'un enrichissement (salle complète, spec §6.1) : son
+            // Le flux iCal n'est qu'un enrichissement (salle complète, issue #4) : son
             // indisponibilité ne doit pas empêcher la découverte des Matchs par le HTML.
             Console.Error.WriteLine($"Flux iCal indisponible pour « {competition.Label} », poursuite sans enrichissement : {ex.Message}");
             return new Dictionary<string, FfhbIcsEvent>();

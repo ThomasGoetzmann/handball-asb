@@ -1,29 +1,30 @@
 # Provisionner le premier compte Admin
 
-Contexte : le flux d'Invitation (voir [CONTEXT.md](../../CONTEXT.md), entrée Invitation) suppose qu'un
-Entraîneur ou un Admin existe déjà pour inviter quelqu'un — la policy RLS sur la table `invitation`
-l'exige. Ce runbook couvre le cas où **aucun Admin n'existe encore** : il faut créer ce tout premier
-compte à la main.
+Contexte : la création d'un Utilisateur dans l'app (parcours Inscrire, Edge Function `create-user`)
+exige la Permission `creer_utilisateur`, détenue seulement par un Admin ou un Responsable. Ce
+runbook couvre le cas où **aucun Admin n'existe encore** : il faut créer ce tout premier compte à
+la main.
 
 Cette même procédure sert aussi de **filet de secours** en cas de perte d'accès Admin, et reste la
-**seule façon d'accorder le Rôle Admin** (table `user_role`, issue #155/RBAC — remplace l'ex-colonne
-`user.is_admin`) à qui que ce soit — même après le lancement. Aucun écran de l'app ne permet
-d'assigner ce Rôle : c'est une décision volontairement manuelle.
+**seule façon d'accorder le Rôle Admin** (table `user_role`, issue #155/RBAC) à qui que ce soit —
+même après le lancement. Aucun écran de l'app ne permet d'assigner ce Rôle (garde-fou
+`prevent_admin_role_change`) : c'est une décision volontairement manuelle.
 
-Prérequis : accès au dashboard Supabase du projet (rôle Owner/Admin sur le projet), et la clé
-`service_role` (*Project Settings → API*).
+Le compte Admin est protégé par un **mot de passe** (voir
+[ADR 0002](../adr/0002-mot-de-passe-facultatif-par-utilisateur.md)) : sans lui, quiconque connaît
+son email obtiendrait ses droits, la Connexion se faisant sinon par email seul.
 
-## Étape 1 — Créer l'utilisateur Auth
+Prérequis : accès au dashboard Supabase du projet (rôle Owner/Admin sur le projet).
 
-1. Dashboard Supabase → **Authentication → Users → Add user**.
-2. Renseigner l'email de la personne qui sera Admin.
-3. Cocher **Auto Confirm User** (l'app n'a pas de SMTP configuré — voir la résolution de
-   [Concevoir le flux technique des Invitations](https://github.com/ThomasGoetzmann/handball-asb/issues/8) —
-   on ne veut pas dépendre de l'envoi d'email natif de Supabase).
-4. Ne pas définir de mot de passe (laisser vide) — l'app n'utilise jamais de mot de passe.
-5. Valider, puis noter l'`id` (UUID) généré (colonne `UID` dans la liste des utilisateurs).
+## Étape 1 — Créer l'utilisateur Auth avec son mot de passe
 
-## Étape 2 — Créer la ligne `public.user` et le Rôle Admin
+1. Dashboard Supabase → **Authentication → Users → Add user → Create new user**.
+2. Renseigner l'email de la personne qui sera Admin, et son **mot de passe**.
+3. Cocher **Auto Confirm User** (l'app n'envoie jamais d'email d'authentification — voir la
+   résolution de [#19](https://github.com/ThomasGoetzmann/handball-asb/issues/19)).
+4. Valider, puis noter l'`id` (UUID) généré (colonne `UID` dans la liste des utilisateurs).
+
+## Étape 2 — Créer la ligne `public.user`, le Rôle Admin et le marqueur de mot de passe
 
 Dans le **SQL Editor** du dashboard Supabase (`user` est un mot réservé Postgres, d'où les guillemets doubles) :
 
@@ -33,45 +34,49 @@ values ('<uuid-étape-1>', '<prénom ou surnom choisi>');
 
 insert into public.user_role (user_id, role_id)
 select '<uuid-étape-1>', id from public.role where name = 'admin';
+
+update auth.users
+set raw_app_meta_data = raw_app_meta_data || '{"password_required": true}'
+where id = '<uuid-étape-1>';
 ```
 
-`display_name` est soumis à une contrainte d'unicité (voir la résolution de
-[Concevoir le modèle de données technique](https://github.com/ThomasGoetzmann/handball-asb/issues/7)) —
-choisir un nom qui n'est pas déjà pris.
+`display_name` est soumis à une contrainte d'unicité — choisir un nom qui n'est pas déjà pris.
 
-## Étape 3 — Générer un lien de connexion à usage unique
+Le marqueur `password_required` est ce qui fait refuser la connexion par email seul : sans lui, le
+mot de passe ne protège rien (GoTrue pose un hash sur tous les comptes, voir ADR 0002). À
+l'inverse, ne jamais poser le marqueur sur un compte dont personne ne connaît le mot de passe : il
+ne pourrait plus se connecter.
 
-Depuis un poste avec `curl`, appeler l'API Admin Supabase avec la clé `service_role` :
+## Étape 3 — (Facultatif) Alias de connexion
+
+Pour se connecter en saisissant un pseudo (ex. `admin`) au lieu de l'email, ajouter l'alias au
+secret `LOGIN_ALIASES` des Edge Functions (JSON `{"alias": "email"}`, à fusionner avec les alias
+existants) :
 
 ```bash
-curl -X POST 'https://<project-ref>.supabase.co/auth/v1/admin/generate_link' \
-  -H "apikey: <service_role_key>" \
-  -H "Authorization: Bearer <service_role_key>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "type": "magiclink",
-    "email": "<email-utilisé-étape-1>"
-  }'
+supabase secrets set LOGIN_ALIASES='{"admin": "<email-utilisé-étape-1>", "entr": "<email-existant>"}'
 ```
 
-La réponse JSON contient `action_link` (le lien à usage unique).
+Action prod : la confirmer explicitement avant de la lancer. Un alias exige toujours un mot de
+passe.
 
-⚠️ Ne jamais committer la clé `service_role`. La copier depuis *Project Settings → API* juste pour
-cette commande, ne la sauvegarder dans aucun fichier versionné.
+## Étape 4 — Se connecter
 
-## Étape 4 — Transmettre le lien
-
-Ouvrir ce lien dans le navigateur (ou le transmettre à la personne concernée) pour finaliser la
-connexion. Le lien expire selon le réglage "Email OTP expiration" du projet Supabase (1h par défaut).
+Ouvrir l'app, saisir l'email (ou l'alias) puis le mot de passe. La Connexion passe par l'Edge
+Function `login`, qui vérifie le mot de passe côté serveur.
 
 ## Cas d'un admin supplémentaire ou d'une récupération d'accès
 
 Même procédure, en sautant les étapes déjà faites :
 
-- Si le compte Auth existe déjà (Étape 1 déjà faite) : passer directement à l'Étape 2 ou 3.
-- Si la ligne `public.user` existe déjà mais sans le Rôle Admin : remplacer l'Étape 2 par :
+- Si le compte Auth existe déjà sans mot de passe connu (ou pour le changer) : le poser en SQL —
+  le « Reset password » du dashboard passe par un email, que l'app n'envoie jamais :
 
   ```sql
-  insert into public.user_role (user_id, role_id)
-  select '<uuid>', id from public.role where name = 'admin';
+  update auth.users
+  set encrypted_password = extensions.crypt('<mot-de-passe>', extensions.gen_salt('bf'))
+  where id = '<uuid>';
   ```
+
+- Si la ligne `public.user` existe déjà mais sans le Rôle Admin : ne garder de l'Étape 2 que
+  l'insertion dans `user_role` et la pose du marqueur.

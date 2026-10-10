@@ -2,7 +2,7 @@
 // isolée de son câblage Supabase (`index.ts`) pour rester testable sans stack Supabase réelle.
 //
 // Relance le scraper FFHB (workflow GitHub Actions scraper-ffhb.yml) depuis la page Administration,
-// réservée à l'Admin (spec technique v1 §7.1).
+// réservée à l'Admin (issue #6).
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 

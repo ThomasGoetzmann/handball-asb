@@ -4,7 +4,7 @@ using Supabase.Postgrest.Models;
 namespace HandballAsb.Web.Models;
 
 /// <summary>
-/// Table `public.team` (spec §3.1) — écriture strictement manuelle, jamais via l'app.
+/// Table `public.team` (issue #7) — écriture strictement manuelle, jamais via l'app.
 /// </summary>
 [Table("team")]
 public class TeamRow : BaseModel

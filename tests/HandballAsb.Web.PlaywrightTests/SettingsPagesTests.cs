@@ -6,7 +6,7 @@ namespace HandballAsb.Web.PlaywrightTests;
 /// <summary>
 /// Pages du menu ⚙ qui chargent des données du backend, contre le Supabase local — comptes fixtures
 /// `admin.local@yopmail.com` et `entraineur.local@yopmail.com`, issus de supabase/seed.sql.
-/// - Administration (spec §7.1, issue #120) : visible uniquement pour l'Admin. Ne clique jamais sur
+/// - Administration (issues #6 et #120) : visible uniquement pour l'Admin. Ne clique jamais sur
 ///   "Relancer l'import FFHB" : ce bouton déclenche un vrai workflow GitHub Actions.
 /// - Statistiques (issue #121, Taux de présence) : Entraîneur/Admin, via la RPC `get_attendance_stats`.
 /// Qui voit quelle entrée du menu est testé en bUnit (AppLayoutTests).

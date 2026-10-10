@@ -92,8 +92,8 @@ body {
 }
 
 /*
- * Écran Entraînement (#20) — disposition retenue en spec §7.1, reprise du prototype (issue #6,
- * variante A : prototypes/issue-6-ui-par-role/index.html), sans le cadre "téléphone" du
+ * Écran Entraînement (#20) — disposition retenue dans l'issue #6, reprise de son prototype
+ * (variante A : prototypes/issue-6-ui-par-role/index.html), sans le cadre "téléphone" du
  * prototype (artifice de démo, pas une disposition à conserver).
  */
 .app-shell {
@@ -558,7 +558,7 @@ body {
     text-shadow: 0.5px 0 currentColor, -0.5px 0 currentColor;
 }
 
-/* Icône ⚙ (spec §7.1) et son menu déroulant — voir prototype issue #6, .settings-menu. */
+/* Icône ⚙ (issue #6) et son menu déroulant — voir prototype issue #6, .settings-menu. */
 .topline-right {
     display: flex;
     align-items: center;
@@ -641,7 +641,7 @@ body {
     color: var(--muted);
 }
 
-/* Horizon des Matchs (Préférences ⚙, spec §7.1) — premier item, en tête du menu. */
+/* Horizon des Matchs (Préférences ⚙, issue #6) — premier item, en tête du menu. */
 .settings-section-title {
     display: block;
     padding: 9px 12px 2px;

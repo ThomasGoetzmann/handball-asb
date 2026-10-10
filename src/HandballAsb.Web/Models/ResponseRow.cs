@@ -4,7 +4,7 @@ using Supabase.Postgrest.Models;
 namespace HandballAsb.Web.Models;
 
 /// <summary>
-/// Table `public.response` (spec §3.1) — l'état d'un participant vis-à-vis d'un Rdv.
+/// Table `public.response` (issue #7) — l'état d'un participant vis-à-vis d'un Rdv.
 /// "Sans réponse" = absence de ligne, jamais une valeur stockée (voir CONTEXT.md).
 /// </summary>
 [Table("response")]

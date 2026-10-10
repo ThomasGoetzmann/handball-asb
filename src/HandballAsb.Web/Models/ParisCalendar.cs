@@ -3,7 +3,7 @@ using System.Globalization;
 namespace HandballAsb.Web.Models;
 
 /// <summary>
-/// Calendrier du Club, à l'heure de Paris (spec §3.2) : les dates sont stockées en UTC mais
+/// Calendrier du Club, à l'heure de Paris (issue #11) : les dates sont stockées en UTC mais
 /// affichées, saisies et regroupées en jours/weekends parisiens, indépendamment du fuseau du
 /// navigateur. Point de calcul unique pour la conversion de fuseau, le format français des dates et
 /// la notion de weekend (CONTEXT.md § Double sélection).

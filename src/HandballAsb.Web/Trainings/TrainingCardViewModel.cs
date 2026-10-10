@@ -2,7 +2,7 @@ namespace HandballAsb.Web.Trainings;
 
 /// <summary>
 /// Une carte Entraînement affichée à l'écran — occurrence virtuelle (<see cref="TrainingId"/> nul)
-/// ou déjà matérialisée, avec les Réponses agrégées (spec §4, §7.1). Pas un modèle Postgrest :
+/// ou déjà matérialisée, avec les Réponses agrégées (issues #11 et #6). Pas un modèle Postgrest :
 /// construit par <see cref="TrainingService"/> à partir de plusieurs tables.
 /// </summary>
 // Source nul pour une occurrence encore virtuelle (jamais manuelle, voir TrainingService.MaterializeAsync) ;

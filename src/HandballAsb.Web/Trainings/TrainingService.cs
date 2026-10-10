@@ -6,7 +6,7 @@ using HandballAsb.Web.Rdv;
 namespace HandballAsb.Web.Trainings;
 
 /// <summary>
-/// Écran Entraînement (spec §4, §7.1) : calcule les occurrences virtuelles depuis
+/// Écran Entraînement (issues #11 et #6) : calcule les occurrences virtuelles depuis
 /// `recurring_slot`, les fusionne avec les Entraînements déjà matérialisés, agrège les Réponses,
 /// matérialise à la première Réponse et gère les Réponses elles-mêmes (self uniquement, #20).
 /// </summary>
@@ -131,7 +131,7 @@ public sealed class TrainingService
     /// Répond Présent/Absent pour l'Utilisateur courant (self uniquement, #20).
     /// Réservé au Rôle Joueur (voir <see cref="NotAPlayerException"/>) ; refusé une fois
     /// l'Entraînement « Terminé » (voir <see cref="RdvFinishedException"/>, issue #138) ;
-    /// matérialise l'Entraînement d'abord si l'occurrence est encore virtuelle (spec §4 étape 2).
+    /// matérialise l'Entraînement d'abord si l'occurrence est encore virtuelle (issue #11).
     /// </summary>
     public async Task RespondAsync(Guid teamId, TrainingCardViewModel occurrence, Guid currentUserId, string value)
     {
@@ -223,7 +223,7 @@ public sealed class TrainingService
     }
 
     /// <summary>
-    /// Annulation ponctuelle ou de période (spec §4 étape 3) : insère la plage, marque
+    /// Annulation ponctuelle ou de période (issue #11) : insère la plage, marque
     /// cancelled=true tout Entraînement déjà matérialisé qui y tombe (jamais supprimé — préserve
     /// les Réponses déjà données), et matérialise directement (déjà cancelled=true) toute
     /// occurrence encore virtuelle dans la plage — sinon elle disparaîtrait purement et simplement
@@ -308,7 +308,7 @@ public sealed class TrainingService
     /// Modifie les horaires d'un Entraînement déjà créé (Entraîneur/Admin) — disponible pour tout
     /// Entraînement, manuel ou auto-généré (issue #85 : "Modifier" toujours visible), en le faisant
     /// basculer en source=manual : une fois corrigée, la ligne n'est plus jamais écrasée par une
-    /// régénération automatique (spec §3.2). Pure — testée directement en unitaire.
+    /// régénération automatique (issue #7). Pure — testée directement en unitaire.
     /// </summary>
     internal static TrainingRow ApplyManualUpdate(TrainingRow training, DateTime startsAt, DateTime endsAt)
     {
@@ -363,7 +363,7 @@ public sealed class TrainingService
     /// <summary>
     /// Calcule les occurrences virtuelles depuis les Créneaux récurrents, en excluant les plages
     /// annulées sans ligne déjà matérialisée, et les fusionne avec les Entraînements matérialisés
-    /// de la fenêtre (spec §4 étapes 1 et 3). Pure — testée directement en unitaire.
+    /// de la fenêtre (issue #11). Pure — testée directement en unitaire.
     /// </summary>
     internal static List<(DateTime StartsAt, DateTime EndsAt, TrainingRow? Materialized)> ComputeOccurrences(
         IReadOnlyList<RecurringSlotRow> slots,
@@ -485,7 +485,7 @@ public sealed class TrainingService
 
     /// <summary>
     /// Sélectionne, parmi les Entraînements déjà matérialisés, ceux qui tombent dans une plage
-    /// d'annulation et ne sont pas déjà cancelled=true (spec §4 étape 3). Pure — testée directement en unitaire.
+    /// d'annulation et ne sont pas déjà cancelled=true (issue #11). Pure — testée directement en unitaire.
     /// </summary>
     internal static List<TrainingRow> TrainingsToCancel(
         IReadOnlyList<TrainingRow> trainings, DateTime startDate, DateTime endDate)

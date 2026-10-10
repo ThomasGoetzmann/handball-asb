@@ -3,7 +3,7 @@ using HandballAsb.Web.Rdv;
 namespace HandballAsb.Web.Matches;
 
 /// <summary>
-/// Une carte Match affichée à l'écran, avec les Réponses agrégées (spec §7.1, issue #22).
+/// Une carte Match affichée à l'écran, avec les Réponses agrégées (issues #6 et #22).
 /// Contrairement à l'Entraînement, un Match est toujours une ligne réelle (seed ou scraper,
 /// jamais généré côté client) : pas d'équivalent occurrence virtuelle, donc pas de MatchId nul.
 /// StartsAt nul = pas encore fixé, pas encore un Rdv (CONTEXT.md) — trié à sa place naturelle avec

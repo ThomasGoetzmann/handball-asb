@@ -81,7 +81,7 @@ public class MatchMapperTests
     [Fact]
     public void Map_prefers_ics_start_and_location_when_a_matching_event_exists()
     {
-        // Arrange — iCal source principale (spec §6.1) : la date HTML est ignorée au profit de la
+        // Arrange — iCal source principale (issue #4) : la date HTML est ignorée au profit de la
         // date/salle iCal quand les deux sont disponibles pour le même ext_rencontreId.
         var htmlDate = new DateTimeOffset(2026, 9, 12, 20, 0, 0, TimeSpan.FromHours(2));
         var icsStart = new DateTimeOffset(2026, 9, 12, 18, 0, 0, TimeSpan.Zero);

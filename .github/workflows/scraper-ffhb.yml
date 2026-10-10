@@ -1,7 +1,7 @@
 name: Scraper FFHB
 
 # Cadence hebdomadaire (jeudi matin), volontairement plus simple que le rythme
-# quotidien/resserré envisagé au spec §6.2 — voir README du scraper pour la
+# quotidien/resserré envisagé dans l'issue #4 — voir README du scraper pour la
 # justification. Complétée par workflow_dispatch pour un lancement manuel au
 # besoin (ex. juste avant un Match, en cas de report tardif).
 on:

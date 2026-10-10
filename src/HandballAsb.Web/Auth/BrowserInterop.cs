@@ -4,7 +4,7 @@ namespace HandballAsb.Web.Auth;
 
 /// <summary>
 /// Wrapper C# autour de <c>wwwroot/js/browser-interop.js</c> :
-/// lit et nettoie l'URL à la réception du lien magique (spec §5.2).
+/// lit et nettoie l'URL à la réception du lien magique (issue #8).
 /// La persistance de session est gérée à part, en synchrone, par <see cref="BrowserSessionPersistence"/>.
 /// </summary>
 public sealed class BrowserInterop : IAsyncDisposable

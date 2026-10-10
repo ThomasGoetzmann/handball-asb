@@ -25,7 +25,7 @@ public class ScraperRunnerTests
     [Fact]
     public async Task RunAsync_never_overwrites_a_match_manually_locked_in_the_database()
     {
-        // Arrange — spec §3.2 : un Rdv manuel n'est jamais écrasé par une resynchronisation
+        // Arrange — issue #7 : un Rdv manuel n'est jamais écrasé par une resynchronisation
         // scraping, ex. une date corrigée par l'Entraîneur avant que le report soit propagé côté
         // FFHB.
         var (competition, htmlClient) = SingleCompetitionWithTwoJournees(

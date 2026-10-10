@@ -271,7 +271,7 @@
         }
     }
 
-    // Affichage toujours en heure de Paris (spec §3.2), indépendamment du fuseau du navigateur.
+    // Affichage toujours en heure de Paris (issue #11), indépendamment du fuseau du navigateur.
     private string FormatDate() => ParisCalendar.FormatDay(ParisCalendar.FromUtc(Occurrence.StartsAt));
 
     private string FormatTime() =>

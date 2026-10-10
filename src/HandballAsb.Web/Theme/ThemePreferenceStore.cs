@@ -27,7 +27,7 @@ public sealed class ThemePreferenceStore
     }
 
     /// <summary>
-    /// Pose data-theme sur &lt;html&gt; (theme.css bascule dessus, spec §7.2) — à appeler aussi au
+    /// Pose data-theme sur &lt;html&gt; (theme.css bascule dessus, issue #6) — à appeler aussi au
     /// chargement pour un thème déjà enregistré, pas seulement lors d'un changement. Auto retire
     /// l'attribut plutôt que d'en poser un : theme.css suit alors prefers-color-scheme (#109),
     /// sans JS pour réagir à un changement en cours de session, la media query CSS s'en charge.

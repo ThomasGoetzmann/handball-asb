@@ -4,8 +4,8 @@ using Supabase.Postgrest.Models;
 namespace HandballAsb.Web.Models;
 
 /// <summary>
-/// Table `public.training_cancellation` (spec §3.1) — une ligne par plage annulée pour une
-/// Équipe ; bloque la génération d'occurrences virtuelles dans la plage (spec §4).
+/// Table `public.training_cancellation` (issue #7) — une ligne par plage annulée pour une
+/// Équipe ; bloque la génération d'occurrences virtuelles dans la plage (issue #11).
 /// </summary>
 [Table("training_cancellation")]
 public class TrainingCancellationRow : BaseModel

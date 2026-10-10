@@ -4,9 +4,9 @@ using Supabase.Postgrest.Models;
 namespace HandballAsb.Web.Models;
 
 /// <summary>
-/// Table `public.match` (spec §3.1) — une rencontre à venir de l'Équipe, dont l'existence et les
+/// Table `public.match` (issue #7) — une rencontre à venir de l'Équipe, dont l'existence et les
 /// informations proviennent du calendrier FFHB de sa Compétition (ou saisies à la main en v1,
-/// spec §22 : pas encore de scraper). StartsAt null = pas encore fixée, donc pas encore un Rdv
+/// issue #22 : pas encore de scraper). StartsAt null = pas encore fixée, donc pas encore un Rdv
 /// (CONTEXT.md, cas majoritaire en début de saison, pas l'exception).
 /// </summary>
 [Table("match")]
