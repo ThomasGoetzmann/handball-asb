@@ -2,8 +2,9 @@
 Affichage des **prochains matchs et entraînements**.
 Renseigne ta **présence** pour les matchs et entraînements.
 Rappel automatique par **notification** si tu n'as pas encore répondu à une convocation. (activable depuis les préférences)
-Choix de la **page d'accueil** par défaut (Entraînement ou Match).
-Affichage des **joueurs sélectionnés** pour un match
+Choix de la **page d'accueil** par défaut (Entraînement, Match ou Calendrier).
+Affichage des **joueurs sélectionnés** pour un match.
+**Itinéraire** vers le lieu d'un match via un lien Maps.
 **Calendrier** de tous les matchs du club, regroupés par weekend et par jour (accessible même sans équipe).
 Matchs **sans date fixée** : affichés avec une date estimée (ex. « vers le 18-20 sept. ») en attendant la date officielle.
 **Sélecteur d'équipe et de compétition** pour les joueurs présents dans plusieurs équipes ou compétitions.
@@ -13,6 +14,7 @@ Matchs **sans date fixée** : affichés avec une date estimée (ex. « vers le 1
 # Entraîneurs
 Rendez-vous **manuels** (ajouter un entraînement ou un match ponctuel, hors calendrier FFHB).
 **Sélection des joueurs** pour un match.
+**Notification de sélection** : un bouton permet de prévenir par notification les joueurs sélectionnés pour un match.
 **Annulation d'entraînements** (un jour ou une période), avec un motif affiché aux joueurs.
 **Statistiques** détaillées : taux de présence des joueurs et sélections par compétition.
 **Double sélection** signalée à titre informatif quand un joueur est retenu sur deux matchs le même weekend.
@@ -25,6 +27,6 @@ Admin uniquement : **relance manuelle** de l'import FFHB.
 Admin uniquement : **Anonymisation RGPD** des réponses à la fin d'une saison.
 
 # Autres
-**Synchronisation** des matchs avec **FFHB** chaque semaine
+**Synchronisation** des matchs avec **FFHB** chaque semaine.
 Thème automatique : l'application peut suivre le réglage clair/sombre de ton téléphone.
-Page "à propos" avec version de l'app, liste des dernières fonctionnalités.
+Page « à propos » avec version de l'app, liste des dernières fonctionnalités.
