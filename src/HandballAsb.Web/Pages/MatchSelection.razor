@@ -11,7 +11,7 @@
 @inject TimeProvider Time
 @inject MatchService MatchService
 @inject SelectionService SelectionService
-@inject MatchSelectionClipboard MatchSelectionClipboard
+@inject NotifySelectionClient NotifySelectionClient
 
 @if (Authenticated is null || _loading)
 {
@@ -28,6 +28,11 @@ else if (_match is not null)
     @if (_actionError is not null)
     {
         <p class="error">@_actionError</p>
+    }
+
+    @if (_notifyResult is not null)
+    {
+        <p class="selection-notify-result">@_notifyResult</p>
     }
 
     @if (_readOnly)
@@ -55,10 +60,10 @@ else if (_match is not null)
             <button type="button" disabled="@(_readOnly || _players.All(p => !p.Selected))" @onclick="DeselectAllAsync">
                 <i class="bi bi-x-circle"></i> Aucun
             </button>
-            @if (_players.Any(p => p.Selected))
+            @if (!_readOnly)
             {
-                <button type="button" @onclick="CopySelectionAsync">
-                    <i class="bi bi-clipboard"></i> @(_copied ? "Sélection copiée ✓" : "Copier la Sélection")
+                <button type="button" disabled="@_notifying" @onclick="NotifyPlayersAsync">
+                    <i class="bi bi-bell"></i> Notifier les joueurs
                 </button>
             }
         </div>
@@ -112,7 +117,8 @@ else if (_match is not null)
     private Guid _currentUserId;
     private string? _actionError;
     private List<PresentPlayer> _players = [];
-    private bool _copied;
+    private bool _notifying;
+    private string? _notifyResult;
     private IReadOnlyDictionary<Guid, IReadOnlyList<SelectionService.DoubleSelectionConflict>> _conflictsByUserId =
         new Dictionary<Guid, IReadOnlyList<SelectionService.DoubleSelectionConflict>>();
     private Guid? _openConflictsForUserId;
@@ -211,16 +217,29 @@ else if (_match is not null)
         }
     }
 
-    // Même MatchSelectionClipboard que le menu ⋯ de MatchCard.razor — un seul point d'entrée pour
-    // le gabarit de texte et l'appel presse-papier (#90/#119).
-    private async Task CopySelectionAsync()
+    // Envoie la Notification de Sélection (issue #203) : la Function ne prévient que les Joueurs dont
+    // la situation a changé depuis le dernier envoi.
+    private async Task NotifyPlayersAsync()
     {
-        var selectedNames = _players.Where(p => p.Selected).Select(p => p.Name).ToList();
-        await MatchSelectionClipboard.CopyAsync(_match!.Opponent, _match.StartsAt!.Value, _match.Location, selectedNames);
-        _copied = true;
-        StateHasChanged();
-        await Task.Delay(2000);
-        _copied = false;
+        _actionError = null;
+        _notifyResult = null;
+        _notifying = true;
+        try
+        {
+            var response = await NotifySelectionClient.NotifyAsync(MatchId);
+            if (response.Error is not null)
+            {
+                _actionError = response.Error;
+            }
+            else
+            {
+                _notifyResult = response.Message;
+            }
+        }
+        finally
+        {
+            _notifying = false;
+        }
     }
 
     // Opposé de SelectAllAsync : retire d'un coup tous les Présents actuellement sélectionnés.

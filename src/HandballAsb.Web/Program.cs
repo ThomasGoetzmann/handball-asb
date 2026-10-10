@@ -71,6 +71,7 @@ builder.Services.AddScoped<MembersService>();
 builder.Services.AddScoped<CreateUserClient>();
 builder.Services.AddScoped<SetUserBlockedClient>();
 builder.Services.AddScoped<SeasonAnonymizationClient>();
+builder.Services.AddScoped<NotifySelectionClient>();
 builder.Services.AddScoped<TriggerScraperClient>();
 builder.Services.AddScoped<ScraperRunService>();
 builder.Services.AddScoped<IProfileStore, SupabaseProfileStore>();
