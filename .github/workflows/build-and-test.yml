@@ -119,7 +119,9 @@ jobs:
       - name: Garde du socle
         run: dotnet run scripts/FloorGuard.cs -- --base origin/main
 
+      # Les secrets sont vérifiés même si le garde du socle échoue : un seul passage signale les deux.
       - name: Installer gitleaks
+        if: ${{ !cancelled() }}
         env:
           GITLEAKS_VERSION: 8.30.1
         run: |
@@ -133,6 +135,7 @@ jobs:
 
       # Historique complet, configuration de .gitleaks.toml (exemptions par valeur exacte).
       - name: Secrets (gitleaks)
+        if: ${{ !cancelled() }}
         run: gitleaks detect --redact --no-banner
 
   database_and_functions_tests:
