@@ -1,5 +1,7 @@
 // Hook Stop : vérifie chaque zone du code modifiée depuis sa dernière vérification réussie.
 // En cas d'échec, exit 2 renvoie les erreurs à Claude pour qu'il les corrige.
+// Les avertissements ne bloquent pas : ils sont affichés à l'utilisateur.
+// Seuils, modes (bloque ou avertit) et échéances : voir CONSTRAINTS.md.
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
@@ -15,6 +17,19 @@ if (input?["stop_hook_active"]?.GetValue<bool>() == true)
 }
 
 var failures = new List<string>();
+var warnings = new List<string>();
+
+// Les tests d'architecture avertissent jusqu'à cette date, puis bloquent (CONSTRAINTS.md).
+var architectureBlocksFrom = new DateOnly(2026, 10, 25);
+var architectureBlocks = DateOnly.FromDateTime(DateTime.Today) >= architectureBlocksFrom;
+
+// Le socle et les secrets dépendent de l'état git, pas d'une zone de fichiers : ils tournent à chaque Stop.
+var floor = Run("dotnet", ["run", "scripts/FloorGuard.cs"]);
+if (floor.ExitCode != 0)
+{
+    failures.Add(floor.ExitCode == 2 ? "Garde du socle impossible à exécuter :\n" + Tail(floor.Output) : Tail(floor.Output));
+}
+failures.AddRange(SecretFindings());
 
 Check("dotnet", ["*.cs", "*.razor", "*.csproj", "*.props", "*.targets", "*.slnx", ".editorconfig"], () =>
 {
@@ -26,16 +41,41 @@ Check("dotnet", ["*.cs", "*.razor", "*.csproj", "*.props", "*.targets", "*.slnx"
     }
 
     // Pas les tests Playwright, qui nécessitent un navigateur.
-    string[] projects = ["tests/HandballAsb.Web.Tests/HandballAsb.Web.Tests.csproj", "tests/HandballAsb.Scraper.Tests/HandballAsb.Scraper.Tests.csproj"];
+    const string webTests = "tests/HandballAsb.Web.Tests/HandballAsb.Web.Tests.csproj";
+    string[] projects = [webTests, "tests/HandballAsb.Scraper.Tests/HandballAsb.Scraper.Tests.csproj"];
+    var reports = new List<string>();
     foreach (var project in projects)
     {
-        var test = Run("dotnet", ["test", project, "--no-build", "-p:TestingPlatformShowTestsFailure=true"]);
+        var report = Path.GetFullPath($".tmp/cov/{Path.GetFileNameWithoutExtension(project)}.cobertura.xml");
+        File.Delete(report);
+        string[] platformArgs = ["--coverage", "--coverage-output-format", "cobertura", "--coverage-output", report];
+        // Avant l'échéance, les tests d'architecture sont lancés à part, en avertissement.
+        if (project == webTests && !architectureBlocks)
+        {
+            platformArgs = [.. platformArgs, "--filter-not-trait", "Category=Architecture"];
+        }
+        var test = Run("dotnet", ["test", project, "--no-build", "-p:TestingPlatformShowTestsFailure=true", "--", .. platformArgs]);
         if (test.ExitCode != 0)
         {
-            // Garde le nom, le message et la ligne de chaque test en échec, sans les frames du framework.
-            var failed = test.Output.Split('\n').Where(l => l.Contains("error test failed") && !l.Contains(" at System.")).Take(30);
-            return $"dotnet test {project} a échoué :\n" + string.Join('\n', failed);
+            return $"dotnet test {project} a échoué :\n" + FailedTests(test.Output);
         }
+        reports.Add(report);
+    }
+
+    if (!architectureBlocks)
+    {
+        var architecture = Run("dotnet", ["test", webTests, "--no-build", "-p:TestingPlatformShowTestsFailure=true", "--", "--filter-trait", "Category=Architecture"]);
+        if (architecture.ExitCode != 0)
+        {
+            warnings.Add($"Architecture (bloquante à partir du {architectureBlocksFrom:yyyy-MM-dd}) :\n" + FailedTests(architecture.Output));
+        }
+    }
+
+    // La couverture n'est jamais bloquante.
+    var coverage = Run("dotnet", ["run", "scripts/CoverageCheck.cs", "--", .. reports]);
+    if (coverage.ExitCode != 0)
+    {
+        warnings.Add("Couverture (avertit seulement) :\n" + Tail(coverage.Output));
     }
     return null;
 });
@@ -69,6 +109,10 @@ Check("pgtap", ["supabase/migrations", "supabase/tests"], () =>
 
 if (failures.Count == 0)
 {
+    if (warnings.Count > 0)
+    {
+        Console.WriteLine(new JsonObject { ["systemMessage"] = "Avertissements (CONSTRAINTS.md) :\n\n" + string.Join("\n\n", warnings) }.ToJsonString());
+    }
     return 0;
 }
 
@@ -77,12 +121,18 @@ return 2;
 
 // Lance la vérification si les fichiers de la zone ont changé,
 // et mémorise leur empreinte en cas de succès.
+// Les avertissements sont mémorisés aussi, pour rester affichés tant que la zone ne change pas.
 void Check(string name, string[] paths, Func<string?> verify, Func<bool>? precondition = null)
 {
     var stamp = $".tmp/last-check-{name}.sha";
+    var warningsFile = $".tmp/last-warnings-{name}.txt";
     var current = Fingerprint(paths);
     if (File.Exists(stamp) && File.ReadAllText(stamp).Trim() == current)
     {
+        if (File.Exists(warningsFile))
+        {
+            warnings.Add(File.ReadAllText(warningsFile));
+        }
         return;
     }
     if (precondition?.Invoke() == false)
@@ -90,6 +140,7 @@ void Check(string name, string[] paths, Func<string?> verify, Func<bool>? precon
         return;
     }
 
+    var warningsBefore = warnings.Count;
     var error = verify();
     if (error is not null)
     {
@@ -98,6 +149,68 @@ void Check(string name, string[] paths, Func<string?> verify, Func<bool>? precon
     }
     Directory.CreateDirectory(".tmp");
     File.WriteAllText(stamp, current);
+    if (warnings.Count > warningsBefore)
+    {
+        File.WriteAllText(warningsFile, string.Join("\n\n", warnings.Skip(warningsBefore)));
+    }
+    else
+    {
+        File.Delete(warningsFile);
+    }
+}
+
+// Secrets : l'historique git, puis les fichiers modifiés ou non suivis que l'historique ne contient pas encore.
+List<string> SecretFindings()
+{
+    var findings = new List<string>();
+    if (!Available("gitleaks"))
+    {
+        findings.Add("gitleaks est introuvable : l'installer (voir CONSTRAINTS.md).");
+        return findings;
+    }
+
+    var history = Run("gitleaks", ["detect", "--redact", "--no-banner"]);
+    if (history.ExitCode != 0)
+    {
+        findings.Add("gitleaks a trouvé des secrets dans l'historique git :\n" + Tail(history.Output));
+    }
+
+    // Copie dans un dossier ignoré par git, qui garde les chemins relatifs pour que .gitleaks.toml s'applique.
+    const string scanDirectory = ".tmp/gitleaks-scan";
+    if (Directory.Exists(scanDirectory))
+    {
+        Directory.Delete(scanDirectory, true);
+    }
+    var changed = Run("git", ["ls-files", "-m", "-o", "--exclude-standard"])
+        .Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Distinct()
+        .Where(f => File.Exists(f) && new FileInfo(f).Length < 2_000_000);
+    foreach (var path in changed)
+    {
+        var target = Path.Combine(scanDirectory, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        File.Copy(path, target);
+    }
+    if (Directory.Exists(scanDirectory))
+    {
+        var scan = Run("gitleaks", ["dir", scanDirectory, "--redact", "--no-banner", "--config", ".gitleaks.toml"]);
+        if (scan.ExitCode != 0)
+        {
+            findings.Add("gitleaks a trouvé des secrets dans les fichiers modifiés :\n" + Tail(scan.Output));
+        }
+    }
+    return findings;
+}
+
+bool Available(string tool)
+{
+    try
+    {
+        return Run(tool, ["version"]).ExitCode == 0;
+    }
+    catch (System.ComponentModel.Win32Exception)
+    {
+        return false;
+    }
 }
 
 string Fingerprint(string[] paths)
@@ -112,6 +225,12 @@ string Fingerprint(string[] paths)
     }
     return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
 }
+
+// Garde le nom, le message et la ligne de chaque test en échec, sans les frames du framework.
+static string FailedTests(string output) =>
+    string.Join('\n', output.Split('\n')
+        .Where(l => l.Contains("error test failed") && !l.Contains(" at System.") && !l.Contains("Stack Trace:") && !l.Contains("--- End of stack trace"))
+        .Take(30));
 
 static string Tail(string output, int lines = 40) =>
     string.Join('\n', output.Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(lines));

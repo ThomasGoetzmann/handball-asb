@@ -1,0 +1,33 @@
+title = "handball-asb"
+
+[extend]
+useDefault = true
+
+# Clés publiques par conception : l'app est un Blazor WebAssembly, la clé anon/publishable
+# Supabase est livrée au navigateur. La sécurité repose sur la RLS, pas sur le secret de la clé.
+# Exception tracée dans CONSTRAINTS.md (E1).
+#
+# Chaque entrée exempte UNE valeur exacte dans UN fichier (condition AND) : une autre valeur dans le même
+# fichier reste détectée. Si une de ces clés change, la nouvelle valeur est signalée : ne la rajouter ici
+# qu'après avoir vérifié qu'elle est publique (rôle anon, jamais service_role).
+
+[[allowlists]]
+description = "JWT anon factice des tests bUnit"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''tests/HandballAsb\.Web\.Tests/Ui/ComponentTestContext\.cs''']
+regexes = ['''^eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJyb2xlIjoiYW5vbiJ9\.signature$''']
+
+[[allowlists]]
+description = "Clé anon de démo du Supabase CLI local"
+condition = "AND"
+targetRules = ["jwt"]
+paths = ['''src/HandballAsb\.Web/wwwroot/appsettings\.Development\.json''']
+regexes = ['''^eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9\.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0$''']
+
+[[allowlists]]
+description = "Clé publishable Supabase de la config WASM"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''src/HandballAsb\.Web/wwwroot/appsettings\.json''']
+regexes = ['''^sb_publishable_rLCH4m4pIMwuEDt1w0tUJg_u5_7zZhQ$''']

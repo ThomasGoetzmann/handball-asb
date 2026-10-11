@@ -8,6 +8,7 @@ App de gestion de présence pour les équipes de handball du club de Betschdorf.
 - Vocabulaire du domaine : [CONTEXT.md](./CONTEXT.md).
 - Règles de style de code (notamment les commentaires) : [CODING_GUIDELINES.md](./CODING_GUIDELINES.md).
 - Règles de test (structure, assertions) : [TESTING_GUIDELINES.md](./TESTING_GUIDELINES.md).
+- Niveau de qualité chiffré (couverture, sécurité, architecture) : [CONSTRAINTS.md](./CONSTRAINTS.md). Le lire avant d'écrire du code, et ne pas l'affaiblir pour faire passer un changement.
 
 ## Langue
 
