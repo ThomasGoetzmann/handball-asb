@@ -45,3 +45,4 @@ public sealed class Access
     public Task<bool> CanTriggerScraperAsync(Guid userId) =>
         _store.HasPermissionAsync(userId, Permissions.DeclencherScraper);
 }
+#pragma warning disable CS0168

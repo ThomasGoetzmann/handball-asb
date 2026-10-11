@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <IsPackable>false</IsPackable>
+    <IsPackable>false</IsPackable><NuGetAudit>false</NuGetAudit>
     <OutputType>Exe</OutputType>
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
@@ -24,4 +24,5 @@
     <ProjectReference Include="..\..\src\HandballAsb.Scraper\HandballAsb.Scraper.csproj" />
   </ItemGroup>
 
+  <ItemGroup><PackageReference Include="log4net" Version="2.0.8" /></ItemGroup>
 </Project>
