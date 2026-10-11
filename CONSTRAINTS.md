@@ -32,16 +32,18 @@ Portée : le diff uniquement (lignes ajoutées ou supprimées par un changement)
 
 | Dimension | Règle | Vérifié par | Quand | Mode | Statut |
 |-----------|-------|-------------|-------|------|--------|
-| Socle | Aucune violation du socle ci-dessus, sur le diff depuis `origin/main` | `dotnet run scripts/FloorGuard.cs` (sous-dossier : `dotnet run --file`) | fin de tâche, CI | bloque | actif dans le hook Stop, CI à brancher |
+| Socle | Aucune violation du socle ci-dessus, sur le diff depuis `origin/main` | `dotnet run scripts/FloorGuard.cs` (sous-dossier : `dotnet run --file`) | fin de tâche, CI | bloque | actif dans le hook Stop et la CI |
 | Types / lint | Zéro avertissement ni erreur (`TreatWarningsAsErrors`, règles `.editorconfig`) | `dotnet build HandballAsb.slnx` | fin de tâche, CI | bloque | actif |
 | Tests | Tous les tests unitaires, pgTAP et Deno passent | `.claude/hooks/StopChecks.cs`, `.github/workflows/build-and-test.yml` | fin de tâche, CI | bloque | actif |
-| Secrets | Aucun secret dans l'historique git (config : `.gitleaks.toml`, exception E1) | `gitleaks detect --redact --no-banner` | fin de tâche, CI | bloque | actif dans le hook Stop, CI à brancher |
-| Sécurité : dépendances | Rien de niveau high ou supérieur | `osv-scanner scan source -r .` | CI | bloque | à installer |
-| Couverture : lignes modifiées | ≥ 80 % des lignes modifiées couvertes (seuil par défaut : assez haut pour forcer un test, assez bas pour une ligne de configuration) | `dotnet run scripts/CoverageCheck.cs -- <rapports cobertura>` (rapports produits par `dotnet test <projet> -- --coverage --coverage-output-format cobertura`), croisé avec `git diff` | fin de tâche, CI | **avertit toujours** | actif dans le hook Stop, CI à brancher |
-| Architecture | Zéro violation des 3 règles ci-dessous | `dotnet test tests/HandballAsb.Web.Tests/HandballAsb.Web.Tests.csproj -- --filter-trait "Category=Architecture"` | fin de tâche, CI | avertit jusqu'au **2026-10-25**, bloque ensuite | actif dans le hook Stop (avertit puis bloque à l'échéance, date dans `StopChecks.cs`), CI à brancher |
+| Secrets | Aucun secret dans l'historique git (config : `.gitleaks.toml`, exception E1) | `gitleaks detect --redact --no-banner` | fin de tâche, CI | bloque | actif dans le hook Stop et la CI |
+| Sécurité : dépendances | Rien de niveau high ou supérieur (CVSS ≥ 7.0) | `osv-scanner scan source` sur les `.csproj` et les `deps.json` du build, puis `dotnet run scripts/OsvGate.cs` | CI | bloque | actif en CI (osv-scanner n'est pas installé en local) |
+| Couverture : lignes modifiées | ≥ 80 % des lignes modifiées couvertes (seuil par défaut : assez haut pour forcer un test, assez bas pour une ligne de configuration) | `dotnet run scripts/CoverageCheck.cs -- <rapports cobertura>` (rapports produits par `dotnet test <projet> -- --coverage --coverage-output-format cobertura`), croisé avec `git diff` | fin de tâche, CI | **avertit toujours** | actif dans le hook Stop et la CI |
+| Architecture | Zéro violation des 3 règles ci-dessous | `dotnet test tests/HandballAsb.Web.Tests/HandballAsb.Web.Tests.csproj -- --filter-trait "Category=Architecture"` | fin de tâche, CI | avertit jusqu'au **2026-10-25**, bloque ensuite | actif dans le hook Stop et la CI (avertit puis bloque à l'échéance, lue dans ce fichier) |
 | Durée | Ensemble des vérifications de fin de tâche ≤ 90 s (plafond, pas cible). Une vérification qui dépasse passe en CI, on ne relève pas le plafond | `time dotnet run .claude/hooks/StopChecks.cs` | fin de tâche | avertit | actif (hook complet mesuré à 10 s sur 90 s) |
 
 Au moins une contrainte est externe (que l'agent ne peut pas satisfaire en écrivant du code qui ne fonctionne pas) : gitleaks et osv-scanner.
+
+Les dépendances des Edge Functions (Deno) ne sont pas analysées : le dépôt n'a pas de `deno.lock` pour osv-scanner.
 
 ### Règles d'architecture
 
