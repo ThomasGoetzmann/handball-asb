@@ -5,6 +5,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
 
 Directory.SetCurrentDirectory(Environment.GetEnvironmentVariable("CLAUDE_PROJECT_DIR")!);
@@ -19,8 +20,10 @@ if (input?["stop_hook_active"]?.GetValue<bool>() == true)
 var failures = new List<string>();
 var warnings = new List<string>();
 
-// Les tests d'architecture avertissent jusqu'à cette date, puis bloquent (CONSTRAINTS.md).
-var architectureBlocksFrom = new DateOnly(2026, 10, 25);
+// Les tests d'architecture avertissent jusqu'à l'échéance de CONSTRAINTS.md, seule source, puis bloquent.
+// Sans échéance lisible, ils bloquent.
+var deadline = Regex.Match(File.ReadAllText("CONSTRAINTS.md"), @"avertit jusqu'au \*\*(\d{4}-\d{2}-\d{2})\*\*");
+var architectureBlocksFrom = deadline.Success ? DateOnly.Parse(deadline.Groups[1].Value) : DateOnly.MinValue;
 var architectureBlocks = DateOnly.FromDateTime(DateTime.Today) >= architectureBlocksFrom;
 
 // Le socle et les secrets dépendent de l'état git, pas d'une zone de fichiers : ils tournent à chaque Stop.
@@ -44,6 +47,7 @@ Check("dotnet", ["*.cs", "*.razor", "*.csproj", "*.props", "*.targets", "*.slnx"
     const string webTests = "tests/HandballAsb.Web.Tests/HandballAsb.Web.Tests.csproj";
     string[] projects = [webTests, "tests/HandballAsb.Scraper.Tests/HandballAsb.Scraper.Tests.csproj"];
     var reports = new List<string>();
+    Directory.CreateDirectory(".tmp/cov");
     foreach (var project in projects)
     {
         var report = Path.GetFullPath($".tmp/cov/{Path.GetFileNameWithoutExtension(project)}.cobertura.xml");
