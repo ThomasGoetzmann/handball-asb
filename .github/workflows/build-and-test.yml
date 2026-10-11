@@ -4,6 +4,10 @@ name: Build & Test
 # Deno (Edge Functions) — pas les tests Playwright, qui nécessitent un navigateur, pas encore
 # câblés en CI. Le déploiement (previews de PR, prod sur merge) reste entièrement porté par le
 # workflow Azure Static Web Apps CI/CD.
+#
+# Applique aussi CONSTRAINTS.md : socle, secrets et dépendances bloquent, la couverture avertit,
+# l'architecture avertit jusqu'à l'échéance de CONSTRAINTS.md puis bloque. Mêmes scripts que le hook
+# Stop local (.claude/hooks/StopChecks.cs).
 on:
   pull_request:
     branches:
@@ -14,17 +18,125 @@ jobs:
     runs-on: ubuntu-latest
     name: Build and unit tests
     steps:
+      # L'historique complet est nécessaire à la couverture des lignes modifiées (merge-base avec origin/main).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
 
+      # L'échéance vient de CONSTRAINTS.md, seule source. Sans échéance lisible, l'architecture bloque.
+      - name: Mode des tests d'architecture
+        id: architecture
+        run: |
+          deadline=$(grep -oP "avertit jusqu'au \*\*\K[0-9]{4}-[0-9]{2}-[0-9]{2}" CONSTRAINTS.md || true)
+          if [ -n "$deadline" ] && [[ "$(date -u +%F)" < "$deadline" ]]; then
+            echo "blocks=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "blocks=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "deadline=$deadline" >> "$GITHUB_OUTPUT"
+
+      # Configuration Debug, comme le hook Stop et les planchers de CONSTRAINTS.md : en Release,
+      # l'optimiseur réduit le nombre de lignes mesurables et les taux de couverture ne sont plus comparables.
       - name: Tests unitaires — HandballAsb.Web
-        run: dotnet test tests/HandballAsb.Web.Tests/HandballAsb.Web.Tests.csproj --configuration Release
+        run: |
+          mkdir -p .tmp/cov
+          filter=()
+          if [ "${{ steps.architecture.outputs.blocks }}" = "false" ]; then
+            filter=(--filter-not-trait "Category=Architecture")
+          fi
+          dotnet test tests/HandballAsb.Web.Tests/HandballAsb.Web.Tests.csproj --configuration Debug -- \
+            --coverage --coverage-output-format cobertura --coverage-output "$PWD/.tmp/cov/HandballAsb.Web.Tests.cobertura.xml" \
+            "${filter[@]}"
 
       - name: Tests unitaires — HandballAsb.Scraper
-        run: dotnet test tests/HandballAsb.Scraper.Tests/HandballAsb.Scraper.Tests.csproj --configuration Release
+        run: |
+          dotnet test tests/HandballAsb.Scraper.Tests/HandballAsb.Scraper.Tests.csproj --configuration Debug -- \
+            --coverage --coverage-output-format cobertura --coverage-output "$PWD/.tmp/cov/HandballAsb.Scraper.Tests.cobertura.xml"
+
+      # Avant l'échéance, l'architecture n'est qu'un avertissement : le job reste vert.
+      - name: Tests d'architecture (avertit jusqu'à l'échéance)
+        if: steps.architecture.outputs.blocks == 'false'
+        run: |
+          dotnet test tests/HandballAsb.Web.Tests/HandballAsb.Web.Tests.csproj --configuration Debug --no-build -- \
+            --filter-trait "Category=Architecture" \
+            || echo "::warning title=Architecture::Violations des règles d'architecture, bloquantes à partir du ${{ steps.architecture.outputs.deadline }}. Voir le journal de cette étape."
+
+      # La couverture n'est jamais bloquante.
+      - name: Couverture (avertit seulement)
+        run: |
+          dotnet run scripts/CoverageCheck.cs -- --base origin/main .tmp/cov/*.cobertura.xml \
+            || echo "::warning title=Couverture::Sous un seuil de CONSTRAINTS.md (avertit seulement). Voir le journal de cette étape."
+
+      # osv-scanner lit les .csproj (versions déclarées) et les deps.json du build (versions résolues,
+      # transitives comprises). Il sort en erreur pour toute vulnérabilité : OsvGate ne retient que high ou plus.
+      - name: Installer osv-scanner
+        env:
+          OSV_VERSION: v2.6.0
+        run: |
+          base="https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}"
+          curl -sSfL -o osv-scanner_linux_amd64 "$base/osv-scanner_linux_amd64"
+          curl -sSfL -o osv-scanner_SHA256SUMS "$base/osv-scanner_SHA256SUMS"
+          sha256sum -c osv-scanner_SHA256SUMS --ignore-missing
+          chmod +x osv-scanner_linux_amd64
+          sudo mv osv-scanner_linux_amd64 /usr/local/bin/osv-scanner
+
+      - name: Dépendances (osv-scanner)
+        run: |
+          # Passe 1 : les .csproj, y compris ceux que la CI ne compile pas (Playwright).
+          # Passe 2 : les deps.json du build. Les deux modes ne se combinent pas dans une même commande.
+          # Code 1 = vulnérabilités trouvées, le tri par gravité se fait dans OsvGate. Tout autre code est une vraie erreur.
+          lockfiles=()
+          while IFS= read -r deps; do
+            lockfiles+=(-L "deps.json:$deps")
+          done < <(find src tests -path '*/bin/Debug/*' -name '*.deps.json')
+
+          code=0
+          osv-scanner scan source -r . --format json --output-file "$RUNNER_TEMP/osv-declared.json" || code=$?
+          if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then exit "$code"; fi
+
+          code=0
+          osv-scanner scan source "${lockfiles[@]}" --format json --output-file "$RUNNER_TEMP/osv-resolved.json" || code=$?
+          if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then exit "$code"; fi
+
+          dotnet run scripts/OsvGate.cs -- "$RUNNER_TEMP/osv-declared.json" "$RUNNER_TEMP/osv-resolved.json"
+
+  constraints:
+    runs-on: ubuntu-latest
+    name: Constraints (floor guard and secrets)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Garde du socle
+        run: dotnet run scripts/FloorGuard.cs -- --base origin/main
+
+      # Les secrets sont vérifiés même si le garde du socle échoue : un seul passage signale les deux.
+      - name: Installer gitleaks
+        if: ${{ !cancelled() }}
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$archive" "$base/$archive"
+          curl -sSfL -o checksums.txt "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          sha256sum -c checksums.txt --ignore-missing
+          tar -xzf "$archive" gitleaks
+          sudo mv gitleaks /usr/local/bin/
+
+      # Historique complet, configuration de .gitleaks.toml (exemptions par valeur exacte).
+      - name: Secrets (gitleaks)
+        if: ${{ !cancelled() }}
+        run: gitleaks detect --redact --no-banner
 
   database_and_functions_tests:
     runs-on: ubuntu-latest
