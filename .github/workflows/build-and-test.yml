@@ -39,6 +39,8 @@ jobs:
           fi
           echo "deadline=$deadline" >> "$GITHUB_OUTPUT"
 
+      # Configuration Debug, comme le hook Stop et les planchers de CONSTRAINTS.md : en Release,
+      # l'optimiseur réduit le nombre de lignes mesurables et les taux de couverture ne sont plus comparables.
       - name: Tests unitaires — HandballAsb.Web
         run: |
           mkdir -p .tmp/cov
@@ -46,20 +48,20 @@ jobs:
           if [ "${{ steps.architecture.outputs.blocks }}" = "false" ]; then
             filter=(--filter-not-trait "Category=Architecture")
           fi
-          dotnet test tests/HandballAsb.Web.Tests/HandballAsb.Web.Tests.csproj --configuration Release -- \
+          dotnet test tests/HandballAsb.Web.Tests/HandballAsb.Web.Tests.csproj --configuration Debug -- \
             --coverage --coverage-output-format cobertura --coverage-output "$PWD/.tmp/cov/HandballAsb.Web.Tests.cobertura.xml" \
             "${filter[@]}"
 
       - name: Tests unitaires — HandballAsb.Scraper
         run: |
-          dotnet test tests/HandballAsb.Scraper.Tests/HandballAsb.Scraper.Tests.csproj --configuration Release -- \
+          dotnet test tests/HandballAsb.Scraper.Tests/HandballAsb.Scraper.Tests.csproj --configuration Debug -- \
             --coverage --coverage-output-format cobertura --coverage-output "$PWD/.tmp/cov/HandballAsb.Scraper.Tests.cobertura.xml"
 
       # Avant l'échéance, l'architecture n'est qu'un avertissement : le job reste vert.
       - name: Tests d'architecture (avertit jusqu'à l'échéance)
         if: steps.architecture.outputs.blocks == 'false'
         run: |
-          dotnet test tests/HandballAsb.Web.Tests/HandballAsb.Web.Tests.csproj --configuration Release --no-build -- \
+          dotnet test tests/HandballAsb.Web.Tests/HandballAsb.Web.Tests.csproj --configuration Debug --no-build -- \
             --filter-trait "Category=Architecture" \
             || echo "::warning title=Architecture::Violations des règles d'architecture, bloquantes à partir du ${{ steps.architecture.outputs.deadline }}. Voir le journal de cette étape."
 
@@ -90,7 +92,7 @@ jobs:
           lockfiles=()
           while IFS= read -r deps; do
             lockfiles+=(-L "deps.json:$deps")
-          done < <(find src tests -path '*/bin/Release/*' -name '*.deps.json')
+          done < <(find src tests -path '*/bin/Debug/*' -name '*.deps.json')
 
           code=0
           osv-scanner scan source -r . --format json --output-file "$RUNNER_TEMP/osv-declared.json" || code=$?

@@ -59,7 +59,7 @@ Constaté le 2026-10-11, hors règles : deux cycles de dépendances entre dossie
 
 On enregistre l'état actuel et on interdit de le dégrader, avec une tolérance de 0.5 point. Quand une valeur s'améliore, on met la ligne à jour ; quand elle baisse, c'est un constat à traiter.
 
-Mesuré le 2026-10-11, rapport cobertura, lignes :
+Mesuré le 2026-10-11, rapport cobertura, lignes, **en configuration Debug** (celle du hook et de la CI : en Release, l'optimiseur réduit les lignes mesurables et donne d'autres taux, 35.9 % pour Web et 70.7 % pour Scraper) :
 
 | Métrique | Aujourd'hui | Plancher | Direction |
 |----------|-------------|----------|-----------|
