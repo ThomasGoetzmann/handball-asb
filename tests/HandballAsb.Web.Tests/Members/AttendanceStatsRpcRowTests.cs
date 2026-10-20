@@ -41,4 +41,37 @@ public class AttendanceStatsRpcRowTests
             () => Assert.Equal(("SM1", 1, 3), (selection.Label, selection.SelectionCount, selection.KnownMatchCount)),
             () => Assert.Equal(Guid.Parse("22222222-2222-2222-2222-222222222222"), selection.CompetitionId));
     }
+
+    [Fact]
+    public void ConvertitLesSelectionsAutre()
+    {
+        // Arrange
+        const string payload = """
+            [{"user_id": "11111111-1111-1111-1111-111111111111", "display_name": "Alice", "selections": [],
+              "other_selections": {"selection_count": 1, "known_match_count": 2}}]
+            """;
+        var rpcRows = JsonConvert.DeserializeObject<List<AttendanceStatsRpcRow>>(payload)!;
+
+        // Act
+        var row = rpcRows.Single().ToAttendanceStatsRow();
+
+        // Assert
+        Assert.Equal(new OtherSelectionStat(1, 2), row.OtherSelections);
+    }
+
+    [Fact]
+    public void SansMatchCreeALaMain_SelectionsAutreNulles()
+    {
+        // Arrange : la RPC renvoie null quand l'Équipe n'a aucun Match créé à la main sur la Saison.
+        const string payload = """
+            [{"user_id": "11111111-1111-1111-1111-111111111111", "display_name": "Alice", "selections": [], "other_selections": null}]
+            """;
+        var rpcRows = JsonConvert.DeserializeObject<List<AttendanceStatsRpcRow>>(payload)!;
+
+        // Act
+        var row = rpcRows.Single().ToAttendanceStatsRow();
+
+        // Assert
+        Assert.Null(row.OtherSelections);
+    }
 }

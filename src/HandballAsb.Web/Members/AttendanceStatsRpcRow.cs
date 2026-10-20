@@ -29,6 +29,9 @@ public sealed class AttendanceStatsRpcRow
     [JsonProperty("selections")]
     public List<AttendanceStatsRpcSelection> Selections { get; set; } = [];
 
+    [JsonProperty("other_selections")]
+    public AttendanceStatsRpcOtherSelection? OtherSelections { get; set; }
+
     public AttendanceStatsRow ToAttendanceStatsRow() => new(
         UserId,
         DisplayName,
@@ -38,7 +41,8 @@ public sealed class AttendanceStatsRpcRow
             .Select(s => new CompetitionSelectionStat(s.CompetitionId, s.Label, s.SelectionCount, s.KnownMatchCount))
             .ToList(),
         RespondedRdvCount,
-        TotalRdvCount);
+        TotalRdvCount,
+        OtherSelections is null ? null : new OtherSelectionStat(OtherSelections.SelectionCount, OtherSelections.KnownMatchCount));
 }
 
 public sealed class AttendanceStatsRpcSelection
@@ -49,6 +53,15 @@ public sealed class AttendanceStatsRpcSelection
     [JsonProperty("label")]
     public string Label { get; set; } = string.Empty;
 
+    [JsonProperty("selection_count")]
+    public int SelectionCount { get; set; }
+
+    [JsonProperty("known_match_count")]
+    public int KnownMatchCount { get; set; }
+}
+
+public sealed class AttendanceStatsRpcOtherSelection
+{
     [JsonProperty("selection_count")]
     public int SelectionCount { get; set; }
 

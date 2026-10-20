@@ -15,7 +15,9 @@ public sealed record AttendanceStatsRow(
     // (Présent OU Absent), sur les Entraînements ET Matchs passés de la Saison — indépendant de la
     // valeur de la Réponse, contrairement à PresentTrainingCount.
     int RespondedRdvCount,
-    int TotalRdvCount);
+    int TotalRdvCount,
+    // Colonne « Autre » : null si l'Équipe n'a aucun Match créé à la main sur la Saison.
+    OtherSelectionStat? OtherSelections = null);
 
 /// <summary>
 /// Cellule « Sélections / Matchs connus » d'une Compétition pour un Joueur (écran Statistiques) :
@@ -24,3 +26,9 @@ public sealed record AttendanceStatsRow(
 /// au moins un Match connu y figurent.
 /// </summary>
 public sealed record CompetitionSelectionStat(Guid CompetitionId, string Label, int SelectionCount, int KnownMatchCount);
+
+/// <summary>
+/// Cellule « Sélections / Matchs connus » de la colonne « Autre » : les Matchs créés à la main
+/// (amical, coupe, Tournoi…), quelle que soit leur Compétition, mêmes règles que <see cref="CompetitionSelectionStat"/>.
+/// </summary>
+public sealed record OtherSelectionStat(int SelectionCount, int KnownMatchCount);
