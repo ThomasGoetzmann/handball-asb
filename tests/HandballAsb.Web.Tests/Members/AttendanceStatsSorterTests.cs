@@ -111,4 +111,39 @@ public class AttendanceStatsSorterTests
         // Assert
         Assert.Equal(["Alex", "Zoé"], sorted.Select(r => r.DisplayName));
     }
+
+    [Fact]
+    public void Autre_Descendant_TrieSurLesSelectionsAutre()
+    {
+        // Arrange : Alex mène en SM1, Zoé en Autre — le tri Autre ne doit regarder que la colonne Autre.
+        var rows = new[]
+        {
+            Row("Alex", 0, 0, selections: 5) with { OtherSelections = new OtherSelectionStat(1, 3) },
+            Row("Zoé", 0, 0, selections: 0) with { OtherSelections = new OtherSelectionStat(2, 3) },
+        };
+
+        // Act
+        var sorted = AttendanceStatsSorter.Sort(rows, AttendanceStatsSortColumn.OtherSelections, descending: true);
+
+        // Assert
+        Assert.Equal(["Zoé", "Alex"], sorted.Select(r => r.DisplayName));
+    }
+
+    [Fact]
+    public void Autre_SansMatchCreeALaMain_TraiteCommeZeroSelection()
+    {
+        // Arrange : OtherSelections null (aucun Match créé à la main) se classe comme 0 Sélection, départagé par le nom.
+        var rows = new[]
+        {
+            Row("Zoé", 0, 0, 0) with { OtherSelections = new OtherSelectionStat(1, 1) },
+            Row("Bea", 0, 0, 0),
+            Row("Alex", 0, 0, 0) with { OtherSelections = new OtherSelectionStat(0, 1) },
+        };
+
+        // Act
+        var sorted = AttendanceStatsSorter.Sort(rows, AttendanceStatsSortColumn.OtherSelections, descending: false);
+
+        // Assert
+        Assert.Equal(["Alex", "Bea", "Zoé"], sorted.Select(r => r.DisplayName));
+    }
 }

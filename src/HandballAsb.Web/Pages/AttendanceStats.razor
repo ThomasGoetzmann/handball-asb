@@ -76,15 +76,15 @@ else
                                 Fiabilité@(SortIndicator(team.Id, AttendanceStatsSortColumn.ReliabilityRate))
                             </button>
                         </th>
-                        @if (CompetitionsFor(team.Id).Count > 0)
+                        @if (SelectionColumnCount(team.Id) > 0)
                         {
-                            <th colspan="@CompetitionsFor(team.Id).Count">
-                                @InfoButton($"{team.Id}:selections", "Sélections / Matchs connus de la Compétition, sur la Saison entière (non filtré par le Mois de départ)")
+                            <th colspan="@SelectionColumnCount(team.Id)">
+                                @InfoButton($"{team.Id}:selections", "Sélections / Matchs connus de la Compétition, sur la Saison entière (non filtré par le Mois de départ). Les Matchs créés à la main sont comptés dans Autre")
                                 Sélections
                             </th>
                         }
                     </tr>
-                    @if (CompetitionsFor(team.Id).Count > 0)
+                    @if (SelectionColumnCount(team.Id) > 0)
                     {
                         <tr>
                             @foreach (var competition in CompetitionsFor(team.Id))
@@ -93,6 +93,16 @@ else
                                     <button type="button" class="sort-button"
                                             @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.CompetitionSelections, competition.CompetitionId)">
                                         @competition.Label@(SortIndicator(team.Id, AttendanceStatsSortColumn.CompetitionSelections, competition.CompetitionId))
+                                    </button>
+                                </th>
+                            }
+                            @if (HasOtherSelections(team.Id))
+                            {
+                                <th>
+                                    @InfoButton($"{team.Id}:other", "Matchs créés à la main (amical, coupe, Tournoi…), quelle que soit leur Compétition")
+                                    <button type="button" class="sort-button"
+                                            @onclick="() => ToggleSort(team.Id, AttendanceStatsSortColumn.OtherSelections)">
+                                        Autre@(SortIndicator(team.Id, AttendanceStatsSortColumn.OtherSelections))
                                     </button>
                                 </th>
                             }
@@ -114,6 +124,12 @@ else
                             {
                                 <td title="@($"{selection.SelectionCount} Sélection(s) sur {selection.KnownMatchCount} Match(s) connu(s) en {selection.Label} cette Saison")">
                                     @selection.SelectionCount/@selection.KnownMatchCount
+                                </td>
+                            }
+                            @if (stats.OtherSelections is { } other)
+                            {
+                                <td title="@($"{other.SelectionCount} Sélection(s) sur {other.KnownMatchCount} Match(s) créé(s) à la main cette Saison")">
+                                    @other.SelectionCount/@other.KnownMatchCount
                                 </td>
                             }
                         </tr>
@@ -201,7 +217,13 @@ else
     private IReadOnlyList<CompetitionSelectionStat> CompetitionsFor(Guid teamId) =>
         _statsByTeamId.GetValueOrDefault(teamId, []).FirstOrDefault()?.SelectionsByCompetition ?? [];
 
-    private int HeaderRowSpan(Guid teamId) => CompetitionsFor(teamId).Count > 0 ? 2 : 1;
+    // Même logique pour la colonne Autre : présente pour tous les Joueurs, ou pour aucun.
+    private bool HasOtherSelections(Guid teamId) =>
+        _statsByTeamId.GetValueOrDefault(teamId, []).FirstOrDefault()?.OtherSelections is not null;
+
+    private int SelectionColumnCount(Guid teamId) => CompetitionsFor(teamId).Count + (HasOtherSelections(teamId) ? 1 : 0);
+
+    private int HeaderRowSpan(Guid teamId) => SelectionColumnCount(teamId) > 0 ? 2 : 1;
 
     private (AttendanceStatsSortColumn Column, bool Descending, Guid? CompetitionId) SortFor(Guid teamId) =>
         _sortByTeamId.GetValueOrDefault(teamId, (AttendanceStatsSortColumn.DisplayName, false, null));
