@@ -41,21 +41,58 @@ public class MatchServiceApplyManualUpdateTests
             () => Assert.Equal("Salle des sports", updated.Location));
     }
 
-    [Fact]
-    public void MatchScrapeBasculeEnSourceManuelleApresModification()
+    [Theory]
+    [InlineData("ffhb_scraping", "ffhb_modified_manually")]
+    [InlineData("ffhb_modified_manually", "ffhb_modified_manually")]
+    [InlineData("manual", "manual")]
+    public void UnMatchFfhbModifieNeSeConfondPasAvecUnMatchCreeALaMain(string source, string expected)
     {
-        // Arrange : "Modifier" est désormais disponible pour tout Match, pas seulement les manuels
-        // (issue #85) — la correction protège la ligne d'un futur re-scrape en la faisant basculer
-        // en source=manual.
+        // Arrange : un Match FFHB modifié échappe au re-scrape sans devenir supprimable (issue #207).
         var match = Manual();
-        match.Source = "ffhb_scraping";
+        match.Source = source;
 
         // Act
         var updated = MatchService.ApplyManualUpdate(
             match, match.CompetitionId, match.Opponent!, match.IsHome, match.StartsAt, match.Location);
 
         // Assert
-        Assert.Equal("manual", updated.Source);
+        Assert.Equal(expected, updated.Source);
+    }
+
+    [Fact]
+    public void ChangerLeLieuEffaceLesCoordonneesGpsDuScraper()
+    {
+        // Arrange
+        var match = Manual();
+        match.LocationLat = 48.9;
+        match.LocationLon = 7.9;
+
+        // Act
+        var updated = MatchService.ApplyManualUpdate(
+            match, match.CompetitionId, match.Opponent!, match.IsHome, match.StartsAt, "Salle des sports");
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Null(updated.LocationLat),
+            () => Assert.Null(updated.LocationLon));
+    }
+
+    [Fact]
+    public void GarderLeLieuConserveLesCoordonneesGps()
+    {
+        // Arrange
+        var match = Manual();
+        match.LocationLat = 48.9;
+        match.LocationLon = 7.9;
+
+        // Act
+        var updated = MatchService.ApplyManualUpdate(
+            match, match.CompetitionId, "ASL Schweighouse", match.IsHome, match.StartsAt, match.Location);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(48.9, updated.LocationLat),
+            () => Assert.Equal(7.9, updated.LocationLon));
     }
 
     [Fact]

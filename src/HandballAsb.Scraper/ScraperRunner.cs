@@ -105,11 +105,10 @@ public sealed class ScraperRunner(
             })
             .ToList();
 
-        // Issue #7 : un Rdv manuel (ici, un Match scrapé dont l'Entraîneur/Admin a corrigé la
-        // date à la main, ex. report tardif pas encore propagé côté FFHB) n'est jamais écrasé par
-        // une resynchronisation auto/scraping — repéré par `source = 'manual'` en base.
+        // Issues #7 et #207 : un Match FFHB modifié à la main (ex. report tardif pas encore propagé
+        // côté FFHB) ou créé à la main n'est jamais écrasé par une resynchronisation.
         var lockedExtMatchIds = existingByExtMatchId
-            .Where(kv => kv.Value.Source == "manual")
+            .Where(kv => kv.Value.Source is "ffhb_modified_manually" or "manual")
             .Select(kv => kv.Key)
             .ToHashSet();
         var rowsToUpsert = rows.Where(r => !lockedExtMatchIds.Contains(r.ExtMatchId!)).ToList();

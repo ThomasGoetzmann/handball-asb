@@ -59,6 +59,23 @@ public sealed class MatchCardTests : ComponentTestContext
             () => Assert.StartsWith("https://www.google.com/maps/search", cut.Find(".where a").GetAttribute("href")));
     }
 
+    [Theory]
+    [InlineData("manual", true)]
+    [InlineData("ffhb_modified_manually", false)]
+    [InlineData("ffhb_scraping", false)]
+    public void SeulUnMatchCreeALaMainEstSupprimable(string source, bool deletable)
+    {
+        // Arrange : un Match FFHB supprimé serait recréé par la synchro (issue #207).
+        var match = Match() with { Source = source };
+
+        // Act
+        var cut = RenderCard(match, isPlayer: false, isCoachOrAdmin: true);
+        cut.Find("button.menu-trigger").Click();
+
+        // Assert
+        Assert.Equal(deletable, cut.FindAll("button.menu-item.danger").Count > 0);
+    }
+
     private IRenderedComponent<MatchCard> RenderCard(MatchCardViewModel match, bool isPlayer, bool isCoachOrAdmin) =>
         Render<MatchCard>(parameters => parameters
             .Add(card => card.Match, match)

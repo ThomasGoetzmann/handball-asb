@@ -42,6 +42,23 @@ public class ScraperRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_never_overwrites_an_ffhb_match_modified_manually()
+    {
+        // Arrange — issue #207 : un Match FFHB modifié n'est plus jamais mis à jour par la synchro.
+        var (competition, htmlClient) = SingleCompetitionWithTwoJournees(
+            "SM1", Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1"), Rencontre("A2", "BETSCHDORF SM1", "HBC RHENAN SM2"));
+        var matchRepository = new FakeMatchRepository(
+            existing: new Dictionary<string, ExistingMatch> { ["A1"] = new(Guid.NewGuid(), "ffhb_modified_manually") });
+        var runner = CreateRunner(competition, htmlClient, new FakeIcsClient([]), matchRepository);
+
+        // Act
+        await runner.RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal("A2", Assert.Single(matchRepository.Upserted).ExtMatchId);
+    }
+
+    [Fact]
     public async Task RunAsync_reuses_the_existing_id_of_an_already_known_match_instead_of_a_new_one()
     {
         // Arrange — Postgrest sérialise toujours la PK `id` sur un Upsert : un Match déjà connu doit
