@@ -21,6 +21,9 @@
 --   - 5 Joueurs Présents uniquement sur SM2, aucun Sélectionné — la Sélection de SM2 reste "en
 --     cours" (aucun Joueur Sélectionné sur SM2 lui-même), pour pouvoir tester la Sélection et
 --     l'apparition/disparition de l'icône en direct.
+-- Les deux Matchs SM sont des Matchs FFHB (source ffhb_scraping), comme en prod. Un Match amical
+-- créé à la main le mercredi suivant (9 Joueurs shared_selected Sélectionnés) alimente la colonne
+-- « Autre » de l'écran Statistiques.
 
 create temporary table seed_double_selection_players (
   id uuid not null default gen_random_uuid(),
@@ -72,6 +75,7 @@ declare
   v_next_saturday date;
   v_match_sm1_id uuid;
   v_match_sm2_id uuid;
+  v_match_friendly_id uuid;
 begin
   -- Weekend cible : le samedi de la semaine qui commence ~30 jours après aujourd'hui — toujours
   -- dans le futur, indépendamment du moment où ce seed est chargé.
@@ -132,13 +136,19 @@ begin
   -- Deux Matchs SM, Compétitions différentes, même weekend (samedi/dimanche).
   insert into public.match (team_id, competition_id, starts_at, opponent, is_home, location, ext_match_id, source)
   values (v_team_id, v_sm1_id, (v_next_saturday + time '20:30') at time zone 'Europe/Paris', 'Adversaire Test SM1', true,
-          'Complexe sportif, Rue des Sports, 67660 Betschdorf', 'seed-double-selection-sm1', 'manual')
+          'Complexe sportif, Rue des Sports, 67660 Betschdorf', 'seed-double-selection-sm1', 'ffhb_scraping')
   returning id into v_match_sm1_id;
 
   insert into public.match (team_id, competition_id, starts_at, opponent, is_home, location, ext_match_id, source)
   values (v_team_id, v_sm2_id, (v_next_saturday + 1 + time '15:00') at time zone 'Europe/Paris', 'Adversaire Test SM2', false,
-          'Salle des sports, 3 Rue du Stade, 67590 Schweighouse-sur-Moder', 'seed-double-selection-sm2', 'manual')
+          'Salle des sports, 3 Rue du Stade, 67590 Schweighouse-sur-Moder', 'seed-double-selection-sm2', 'ffhb_scraping')
   returning id into v_match_sm2_id;
+
+  -- Match amical créé à la main (mercredi suivant), hors Sélections SM1 sur l'écran Statistiques.
+  insert into public.match (team_id, competition_id, starts_at, opponent, is_home, location, source)
+  values (v_team_id, v_sm1_id, (v_next_saturday + 4 + time '20:00') at time zone 'Europe/Paris', 'Amical Test', true,
+          'Complexe sportif, Rue des Sports, 67660 Betschdorf', 'manual')
+  returning id into v_match_friendly_id;
 
   -- Présences : le noyau commun (shared_*) répond Présent aux deux Matchs, chaque groupe
   -- "unique_*" répond Présent à un seul des deux.
@@ -155,4 +165,12 @@ begin
   from public.response r
   join seed_double_selection_players p on p.id = r.user_id
   where r.match_id = v_match_sm1_id and p.group_name in ('shared_selected', 'unique_sm1');
+
+  insert into public.response (user_id, match_id, value)
+  select id, v_match_friendly_id, 'present' from seed_double_selection_players where group_name = 'shared_selected';
+
+  insert into public.match_selection (response_id, selected_by)
+  select r.id, v_entraineur_id
+  from public.response r
+  where r.match_id = v_match_friendly_id;
 end $$;
