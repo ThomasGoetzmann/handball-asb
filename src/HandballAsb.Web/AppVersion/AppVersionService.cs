@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using Microsoft.JSInterop;
 
 namespace HandballAsb.Web.AppVersion;
 
@@ -9,10 +10,12 @@ namespace HandballAsb.Web.AppVersion;
 public sealed class AppVersionService
 {
     private readonly HttpClient _httpClient;
+    private readonly AppUpdateInterop _appUpdateInterop;
 
-    public AppVersionService(HttpClient httpClient)
+    public AppVersionService(HttpClient httpClient, AppUpdateInterop appUpdateInterop)
     {
         _httpClient = httpClient;
+        _appUpdateInterop = appUpdateInterop;
     }
 
     /// <summary>
@@ -21,12 +24,47 @@ public sealed class AppVersionService
     /// locale (pas de déploiement) — fallback "dev" plutôt qu'une erreur, ce n'est pas un cas
     /// exceptionnel.
     /// </summary>
-    public async Task<string> LoadLabelAsync()
+    public Task<string> LoadLabelAsync() => LoadLabelAsync("build-info.json");
+
+    /// <summary>Demande au service worker s'il existe une nouvelle version de l'app (issue #210).</summary>
+    public async Task<UpdateCheckResult> CheckForUpdateAsync()
+    {
+        bool? hasWaitingWorker;
+        try
+        {
+            hasWaitingWorker = await _appUpdateInterop.CheckForUpdateAsync();
+        }
+        catch (JSException)
+        {
+            // Hors ligne : registration.update() échoue, ce n'est pas un cas exceptionnel.
+            hasWaitingWorker = null;
+        }
+
+        if (hasWaitingWorker is null)
+        {
+            return new UpdateCheckResult.Unavailable();
+        }
+
+        if (hasWaitingWorker == false)
+        {
+            return new UpdateCheckResult.UpToDate();
+        }
+
+        // Le paramètre t ne correspond à aucune entrée du cache du service worker :
+        // la requête part sur le réseau et lit la version déployée.
+        var availableLabel = await LoadLabelAsync($"build-info.json?t={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
+        return new UpdateCheckResult.Available(availableLabel);
+    }
+
+    /// <summary>Active la nouvelle version détectée par <see cref="CheckForUpdateAsync"/> et recharge l'app.</summary>
+    public Task ApplyUpdateAsync() => _appUpdateInterop.ApplyUpdateAsync();
+
+    private async Task<string> LoadLabelAsync(string buildInfoUrl)
     {
         BuildInfo? buildInfo;
         try
         {
-            buildInfo = await _httpClient.GetFromJsonAsync<BuildInfo>("build-info.json");
+            buildInfo = await _httpClient.GetFromJsonAsync<BuildInfo>(buildInfoUrl);
         }
         catch (HttpRequestException)
         {

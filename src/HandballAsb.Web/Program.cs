@@ -46,6 +46,7 @@ builder.Services.AddScoped(sp =>
     return new Client(supabaseUrl, supabaseAnonKey, options);
 });
 
+builder.Services.AddScoped<AppUpdateInterop>();
 builder.Services.AddScoped<AppVersionService>();
 builder.Services.AddScoped<AppFeaturesService>();
 builder.Services.AddScoped<BrowserInterop>();

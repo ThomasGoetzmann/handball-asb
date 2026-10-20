@@ -43,6 +43,9 @@ public abstract class ComponentTestContext : BunitContext
     internal InMemoryDeviceStorage DeviceStorage { get; } = new();
     internal InMemoryProfileStore ProfileStore { get; } = new();
 
+    /// <summary>Module JS de mise à jour de l'app (issue #210), à configurer par test.</summary>
+    internal BunitJSModuleInterop AppUpdateModule { get; }
+
     protected ComponentTestContext()
     {
         // Thème, presse-papier… : appels JS sans valeur de retour utile pour ces tests.
@@ -51,6 +54,7 @@ public abstract class ComponentTestContext : BunitContext
         JSInterop.SetupModule("./js/push-interop.js")
             .Setup<PushCapabilities>("getCapabilities")
             .SetResult(new PushCapabilities(HasServiceWorker: false, HasPushManager: false, NotificationPermission: "default"));
+        AppUpdateModule = JSInterop.SetupModule("./js/app-update-interop.js");
 
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -80,6 +84,7 @@ public abstract class ComponentTestContext : BunitContext
         Services.AddScoped<ThemePreferenceStore>();
         Services.AddScoped<PushInterop>();
         Services.AddScoped(sp => new PushSubscriptionService(sp.GetRequiredService<Supabase.Client>(), sp.GetRequiredService<PushInterop>(), "vapid-public-key"));
+        Services.AddScoped<AppUpdateInterop>();
         Services.AddScoped<AppVersionService>();
         Services.AddScoped<AppFeaturesService>();
         Services.AddScoped<RdvResponses>();

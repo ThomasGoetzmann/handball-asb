@@ -22,6 +22,22 @@ else
         <span class="settings-section-title">Version</span>
         <div class="preferences-options">
             <div class="version-info">@_versionLabel</div>
+            <button type="button" class="check-update" disabled="@_checkingUpdate" @onclick="CheckForUpdateAsync">
+                @(_checkingUpdate ? "Vérification…" : "Vérifier les mises à jour")
+            </button>
+            @if (_updateCheckResult is UpdateCheckResult.UpToDate)
+            {
+                <p class="update-status">Vous avez la dernière version.</p>
+            }
+            else if (_updateCheckResult is UpdateCheckResult.Available available)
+            {
+                <p class="update-status">Nouvelle version disponible : @available.VersionLabel</p>
+                <button type="button" class="apply-update" @onclick="AppVersionService.ApplyUpdateAsync">Mettre à jour</button>
+            }
+            else if (_updateCheckResult is UpdateCheckResult.Unavailable)
+            {
+                <p class="update-status">Vérification impossible pour le moment.</p>
+            }
         </div>
 
         <span class="settings-section-title">Source des données Matchs</span>
@@ -88,10 +104,20 @@ else
 
     private string _versionLabel = "";
     private IReadOnlyList<FeatureSection> _featureSections = [];
+    private bool _checkingUpdate;
+    private UpdateCheckResult? _updateCheckResult;
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
         _versionLabel = await AppVersionService.LoadLabelAsync();
         _featureSections = await AppFeaturesService.LoadFeaturesAsync();
+    }
+
+    private async Task CheckForUpdateAsync()
+    {
+        _checkingUpdate = true;
+        _updateCheckResult = null;
+        _updateCheckResult = await AppVersionService.CheckForUpdateAsync();
+        _checkingUpdate = false;
     }
 }

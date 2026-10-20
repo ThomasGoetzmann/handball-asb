@@ -29,4 +29,4 @@ Admin uniquement : **Anonymisation RGPD** des réponses à la fin d'une saison.
 # Autres
 **Synchronisation** des matchs avec **FFHB** chaque semaine.
 Thème automatique : l'application peut suivre le réglage clair/sombre de ton téléphone.
-Page « à propos » avec version de l'app, liste des dernières fonctionnalités.
+Page « à propos » avec version de l'app, liste des dernières fonctionnalités et bouton pour **installer la dernière version**.
