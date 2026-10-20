@@ -1,6 +1,7 @@
 using Bunit;
 using HandballAsb.Web.Components.Matches;
 using HandballAsb.Web.Matches;
+using HandballAsb.Web.Models;
 
 namespace HandballAsb.Web.Tests.Ui;
 
@@ -60,9 +61,9 @@ public sealed class MatchCardTests : ComponentTestContext
     }
 
     [Theory]
-    [InlineData("manual", true)]
-    [InlineData("ffhb_modified_manually", false)]
-    [InlineData("ffhb_scraping", false)]
+    [InlineData(MatchSource.Manual, true)]
+    [InlineData(MatchSource.FfhbModifiedManually, false)]
+    [InlineData(MatchSource.FfhbScraping, false)]
     public void SeulUnMatchCreeALaMainEstSupprimable(string source, bool deletable)
     {
         // Arrange : un Match FFHB supprimé serait recréé par la synchro (issue #207).
@@ -94,7 +95,7 @@ public sealed class MatchCardTests : ComponentTestContext
         LocationLon: null,
         EstimatedWindowStart: null,
         EstimatedWindowEnd: null,
-        Source: "ffhb_scraping",
+        Source: MatchSource.FfhbScraping,
         Cancelled: false,
         Finished: false,
         TeamId: Guid.NewGuid(),

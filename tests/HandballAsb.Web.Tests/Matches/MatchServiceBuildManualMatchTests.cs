@@ -1,4 +1,5 @@
 using HandballAsb.Web.Matches;
+using HandballAsb.Web.Models;
 
 namespace HandballAsb.Web.Tests.Matches;
 
@@ -27,7 +28,7 @@ public class MatchServiceBuildManualMatchTests
             () => Assert.True(match.IsHome),
             () => Assert.Equal(startsAt, match.StartsAt),
             () => Assert.Equal("Gymnase de Betschdorf", match.Location),
-            () => Assert.Equal("manual", match.Source));
+            () => Assert.Equal(MatchSource.Manual, match.Source));
     }
 
     [Fact]

@@ -21,7 +21,7 @@ public class TrainingServiceTrainingsToCancelTests
         TeamId = Guid.NewGuid(),
         StartsAt = startsAtUtc,
         EndsAt = startsAtUtc.AddHours(2),
-        Source = "auto_slot",
+        Source = TrainingSource.AutoSlot,
         Cancelled = cancelled,
     };
 

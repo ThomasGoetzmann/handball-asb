@@ -88,7 +88,7 @@
                             <button type="button" class="menu-item icon-x" disabled="@_sending" @onclick="CancelViaMenuAsync">
                                 <i class="bi bi-x-lg"></i> Annuler ce Match
                             </button>
-                            @if (Match.Source == "manual")
+                            @if (MatchSource.IsCreatedManually(Match.Source))
                             {
                                 <button type="button" class="menu-item danger" @onclick="() => _confirmingDelete = true">
                                     <i class="bi bi-trash"></i> Supprimer ce Match

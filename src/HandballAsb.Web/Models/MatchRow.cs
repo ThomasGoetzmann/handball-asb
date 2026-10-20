@@ -63,7 +63,7 @@ public class MatchRow : BaseModel
     [Column("estimated_window_end")]
     public DateTime? EstimatedWindowEnd { get; set; }
 
-    // "ffhb_scraping", "ffhb_modified_manually" (Match FFHB modifié, #207) ou "manual" (seed ou Rdv manuel, #27).
+    // Voir MatchSource.
     [Column("source")]
     public string Source { get; set; } = string.Empty;
 

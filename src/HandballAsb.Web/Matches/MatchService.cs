@@ -164,7 +164,7 @@ public sealed class MatchService
             IsHome = isHome,
             StartsAt = startsAt,
             Location = NormalizeLocation(location),
-            Source = "manual",
+            Source = MatchSource.Manual,
         };
     }
 
@@ -191,11 +191,7 @@ public sealed class MatchService
         }
 
         match.Location = newLocation;
-        if (match.Source == "ffhb_scraping")
-        {
-            match.Source = "ffhb_modified_manually";
-        }
-
+        match.Source = MatchSource.AfterManualUpdate(match.Source);
         return match;
     }
 
@@ -346,7 +342,7 @@ public sealed class MatchService
         var match = await _client.From<MatchRow>().Where(m => m.Id == matchId).Single()
             ?? throw new InvalidOperationException($"Match {matchId} introuvable.");
 
-        if (match.Source != "manual")
+        if (!MatchSource.IsCreatedManually(match.Source))
         {
             throw new InvalidOperationException("Seul un Match manuel peut être supprimé.");
         }

@@ -18,7 +18,7 @@ public class MatchServiceApplyManualUpdateTests
         IsHome = true,
         StartsAt = new DateTime(2026, 11, 8, 19, 0, 0, DateTimeKind.Utc),
         Location = "Gymnase de Betschdorf",
-        Source = "manual",
+        Source = MatchSource.Manual,
     };
 
     [Fact]
@@ -42,9 +42,9 @@ public class MatchServiceApplyManualUpdateTests
     }
 
     [Theory]
-    [InlineData("ffhb_scraping", "ffhb_modified_manually")]
-    [InlineData("ffhb_modified_manually", "ffhb_modified_manually")]
-    [InlineData("manual", "manual")]
+    [InlineData(MatchSource.FfhbScraping, MatchSource.FfhbModifiedManually)]
+    [InlineData(MatchSource.FfhbModifiedManually, MatchSource.FfhbModifiedManually)]
+    [InlineData(MatchSource.Manual, MatchSource.Manual)]
     public void UnMatchFfhbModifieNeSeConfondPasAvecUnMatchCreeALaMain(string source, string expected)
     {
         // Arrange : un Match FFHB modifié échappe au re-scrape sans devenir supprimable (issue #207).

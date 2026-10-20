@@ -54,8 +54,8 @@ public class MatchRow : BaseModel
     [Column("estimated_window_end")]
     public DateTime? EstimatedWindowEnd { get; set; }
 
-    // Toujours "ffhb_scraping" à l'écriture. Les lignes lues en base peuvent aussi valoir
-    // "ffhb_modified_manually" ou "manual" (voir ScraperRunner).
+    // Toujours MatchSource.FfhbScraping à l'écriture, mais une ligne lue en base peut porter
+    // une autre valeur de MatchSource (voir ScraperRunner).
     [Column("source")]
     public string Source { get; set; } = string.Empty;
 }

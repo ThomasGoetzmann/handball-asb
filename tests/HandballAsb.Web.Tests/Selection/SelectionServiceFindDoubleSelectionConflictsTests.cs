@@ -1,5 +1,5 @@
-using HandballAsb.Web.Selection;
 using HandballAsb.Web.Models;
+using HandballAsb.Web.Selection;
 
 namespace HandballAsb.Web.Tests.Selection;
 
@@ -18,7 +18,7 @@ public class SelectionServiceFindDoubleSelectionConflictsTests
         CompetitionId = competitionId,
         StartsAt = startsAt,
         Opponent = "Adversaire",
-        Source = "manual",
+        Source = MatchSource.Manual,
         Cancelled = cancelled,
     };
 

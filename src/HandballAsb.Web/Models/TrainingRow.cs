@@ -34,7 +34,7 @@ public class TrainingRow : BaseModel
 
     private DateTime _endsAt;
 
-    // "auto_slot" (matérialisé depuis recurring_slot) ou "manual" (Rdv manuel, #27).
+    // Voir TrainingSource.
     [Column("source")]
     public string Source { get; set; } = string.Empty;
 

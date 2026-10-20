@@ -31,7 +31,7 @@ public class ScraperRunnerTests
         var (competition, htmlClient) = SingleCompetitionWithTwoJournees(
             "SM1", Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1"), Rencontre("A2", "BETSCHDORF SM1", "HBC RHENAN SM2"));
         var matchRepository = new FakeMatchRepository(
-            existing: new Dictionary<string, ExistingMatch> { ["A1"] = new(Guid.NewGuid(), "manual") });
+            existing: new Dictionary<string, ExistingMatch> { ["A1"] = new(Guid.NewGuid(), MatchSource.Manual) });
         var runner = CreateRunner(competition, htmlClient, new FakeIcsClient([]), matchRepository);
 
         // Act
@@ -48,7 +48,7 @@ public class ScraperRunnerTests
         var (competition, htmlClient) = SingleCompetitionWithTwoJournees(
             "SM1", Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1"), Rencontre("A2", "BETSCHDORF SM1", "HBC RHENAN SM2"));
         var matchRepository = new FakeMatchRepository(
-            existing: new Dictionary<string, ExistingMatch> { ["A1"] = new(Guid.NewGuid(), "ffhb_modified_manually") });
+            existing: new Dictionary<string, ExistingMatch> { ["A1"] = new(Guid.NewGuid(), MatchSource.FfhbModifiedManually) });
         var runner = CreateRunner(competition, htmlClient, new FakeIcsClient([]), matchRepository);
 
         // Act
@@ -67,7 +67,7 @@ public class ScraperRunnerTests
         var (competition, htmlClient) = SingleCompetitionWithOneJournee("SM1", Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1"));
         var existingId = Guid.NewGuid();
         var matchRepository = new FakeMatchRepository(
-            existing: new Dictionary<string, ExistingMatch> { ["A1"] = new(existingId, "ffhb_scraping") });
+            existing: new Dictionary<string, ExistingMatch> { ["A1"] = new(existingId, MatchSource.FfhbScraping) });
         var runner = CreateRunner(competition, htmlClient, new FakeIcsClient([]), matchRepository);
 
         // Act
@@ -145,7 +145,7 @@ public class ScraperRunnerTests
         await runner.RunAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.Equal("ffhb_scraping", Assert.Single(matchRepository.Upserted).Source);
+        Assert.Equal(MatchSource.FfhbScraping, Assert.Single(matchRepository.Upserted).Source);
     }
 
     [Fact]
