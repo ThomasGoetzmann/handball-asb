@@ -1,3 +1,4 @@
+using HandballAsb.Web.Models;
 using HandballAsb.Web.Trainings;
 
 namespace HandballAsb.Web.Tests.Trainings;
@@ -24,7 +25,7 @@ public class TrainingServiceBuildManualTrainingTests
             () => Assert.Equal(teamId, training.TeamId),
             () => Assert.Equal(startsAt, training.StartsAt),
             () => Assert.Equal(endsAt, training.EndsAt),
-            () => Assert.Equal("manual", training.Source),
+            () => Assert.Equal(TrainingSource.Manual, training.Source),
             () => Assert.False(training.Cancelled));
     }
 

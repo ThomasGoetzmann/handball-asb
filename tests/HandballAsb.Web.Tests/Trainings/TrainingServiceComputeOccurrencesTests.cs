@@ -74,7 +74,7 @@ public class TrainingServiceComputeOccurrencesTests
             TeamId = slot.TeamId,
             StartsAt = new DateTime(2026, 11, 3, 19, 0, 0),
             EndsAt = new DateTime(2026, 11, 3, 21, 0, 0),
-            Source = "auto_slot",
+            Source = TrainingSource.AutoSlot,
             Cancelled = false,
         };
 
@@ -124,7 +124,7 @@ public class TrainingServiceComputeOccurrencesTests
             TeamId = slot.TeamId,
             StartsAt = new DateTime(2026, 11, 5, 18, 0, 0),
             EndsAt = new DateTime(2026, 11, 5, 20, 0, 0),
-            Source = "manual",
+            Source = TrainingSource.Manual,
             Cancelled = false,
         };
 
@@ -151,7 +151,7 @@ public class TrainingServiceComputeOccurrencesTests
             TeamId = slot.TeamId,
             StartsAt = new DateTime(2026, 11, 1, 18, 0, 0),
             EndsAt = new DateTime(2026, 11, 1, 20, 0, 0),
-            Source = "manual",
+            Source = TrainingSource.Manual,
             Cancelled = false,
         };
 
@@ -176,7 +176,7 @@ public class TrainingServiceComputeOccurrencesTests
             TeamId = slot.TeamId,
             StartsAt = new DateTime(2026, 11, 2, 18, 0, 0),
             EndsAt = new DateTime(2026, 11, 2, 20, 0, 0),
-            Source = "manual",
+            Source = TrainingSource.Manual,
             Cancelled = false,
         };
 
@@ -201,7 +201,7 @@ public class TrainingServiceComputeOccurrencesTests
             TeamId = slot.TeamId,
             StartsAt = new DateTime(2026, 11, 3, 19, 0, 0),
             EndsAt = new DateTime(2026, 11, 3, 21, 0, 0),
-            Source = "auto_slot",
+            Source = TrainingSource.AutoSlot,
             Cancelled = true,
         };
         var cancellation = new TrainingCancellationRow

@@ -19,7 +19,7 @@ public class MatchServiceFilterByHorizonTests
         StartsAt = startsAt,
         EstimatedWindowStart = estimatedWindowStart,
         Opponent = opponent,
-        Source = startsAt is not null || estimatedWindowStart is null ? "manual" : "ffhb_scraping",
+        Source = startsAt is not null || estimatedWindowStart is null ? MatchSource.Manual : MatchSource.FfhbScraping,
     };
 
     [Fact]

@@ -42,8 +42,9 @@ Le scraper est un upsert par `ext_match_id` (clé FFHB) : relancer souvent ne du
 Match, ça se contente de rafraîchir ceux qui ont changé côté FFHB (date, salle, adversaire) et
 d'ajouter les nouveaux. Deux exceptions à ce resynchronisage :
 
-- Un Match verrouillé manuellement (`source = 'manual'`, issue #7) n'est jamais écrasé, même si
-  FFHB republie une version différente entretemps.
+- Un Match modifié à la main (`source = 'ffhb_modified_manually'`, issue #207) ou créé à la main
+  (`source = 'manual'`, issue #7) n'est jamais écrasé, même si FFHB republie une version différente
+  entretemps.
 - Un Match déjà scrapé garde son `id` (donc les Rdv de présence qui le référencent restent valides)
   même quand ses autres colonnes sont mises à jour.
 

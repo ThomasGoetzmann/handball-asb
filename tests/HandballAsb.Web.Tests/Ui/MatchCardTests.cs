@@ -1,6 +1,7 @@
 using Bunit;
 using HandballAsb.Web.Components.Matches;
 using HandballAsb.Web.Matches;
+using HandballAsb.Web.Models;
 
 namespace HandballAsb.Web.Tests.Ui;
 
@@ -59,6 +60,23 @@ public sealed class MatchCardTests : ComponentTestContext
             () => Assert.StartsWith("https://www.google.com/maps/search", cut.Find(".where a").GetAttribute("href")));
     }
 
+    [Theory]
+    [InlineData(MatchSource.Manual, true)]
+    [InlineData(MatchSource.FfhbModifiedManually, false)]
+    [InlineData(MatchSource.FfhbScraping, false)]
+    public void SeulUnMatchCreeALaMainEstSupprimable(string source, bool deletable)
+    {
+        // Arrange : un Match FFHB supprimé serait recréé par la synchro (issue #207).
+        var match = Match() with { Source = source };
+
+        // Act
+        var cut = RenderCard(match, isPlayer: false, isCoachOrAdmin: true);
+        cut.Find("button.menu-trigger").Click();
+
+        // Assert
+        Assert.Equal(deletable, cut.FindAll("button.menu-item.danger").Count > 0);
+    }
+
     private IRenderedComponent<MatchCard> RenderCard(MatchCardViewModel match, bool isPlayer, bool isCoachOrAdmin) =>
         Render<MatchCard>(parameters => parameters
             .Add(card => card.Match, match)
@@ -77,7 +95,7 @@ public sealed class MatchCardTests : ComponentTestContext
         LocationLon: null,
         EstimatedWindowStart: null,
         EstimatedWindowEnd: null,
-        Source: "ffhb_scraping",
+        Source: MatchSource.FfhbScraping,
         Cancelled: false,
         Finished: false,
         TeamId: Guid.NewGuid(),

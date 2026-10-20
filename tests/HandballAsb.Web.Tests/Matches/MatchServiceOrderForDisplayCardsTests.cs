@@ -1,4 +1,5 @@
 using HandballAsb.Web.Matches;
+using HandballAsb.Web.Models;
 
 namespace HandballAsb.Web.Tests.Matches;
 
@@ -23,7 +24,7 @@ public class MatchServiceOrderForDisplayCardsTests
         LocationLon: null,
         EstimatedWindowStart: estimatedWindowStart,
         EstimatedWindowEnd: null,
-        Source: "manual",
+        Source: MatchSource.Manual,
         Cancelled: false,
         Finished: false,
         TeamId: Guid.NewGuid(),

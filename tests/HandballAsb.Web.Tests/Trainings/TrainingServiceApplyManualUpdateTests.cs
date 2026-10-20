@@ -15,7 +15,7 @@ public class TrainingServiceApplyManualUpdateTests
         TeamId = Guid.NewGuid(),
         StartsAt = startsAt,
         EndsAt = startsAt.AddHours(2),
-        Source = "manual",
+        Source = TrainingSource.Manual,
         Cancelled = false,
     };
 
@@ -43,13 +43,13 @@ public class TrainingServiceApplyManualUpdateTests
         // manuels (issue #85) — la correction protège la ligne d'une future régénération/re-scrape
         // en la faisant basculer en source=manual.
         var training = Manual(new DateTime(2026, 11, 3, 19, 0, 0, DateTimeKind.Utc));
-        training.Source = "auto_slot";
+        training.Source = TrainingSource.AutoSlot;
 
         // Act
         var updated = TrainingService.ApplyManualUpdate(training, training.StartsAt, training.EndsAt.AddHours(1));
 
         // Assert
-        Assert.Equal("manual", updated.Source);
+        Assert.Equal(TrainingSource.Manual, updated.Source);
     }
 
     [Fact]

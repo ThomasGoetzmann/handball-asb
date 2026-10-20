@@ -54,8 +54,8 @@ public class MatchRow : BaseModel
     [Column("estimated_window_end")]
     public DateTime? EstimatedWindowEnd { get; set; }
 
-    // "ffhb_scraping" ou "manual" — voir GetManuallyLockedExtMatchIdsAsync : cette classe sert
-    // aussi à LIRE des lignes existantes, où Source peut valoir "manual".
+    // Toujours MatchSource.FfhbScraping à l'écriture, mais une ligne lue en base peut porter
+    // une autre valeur de MatchSource (voir ScraperRunner).
     [Column("source")]
     public string Source { get; set; } = string.Empty;
 }

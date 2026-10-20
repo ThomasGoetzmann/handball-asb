@@ -185,7 +185,7 @@ public sealed class TrainingService
         var training = await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Single()
             ?? throw new InvalidOperationException($"Entraînement {trainingId} introuvable.");
 
-        if (training.Source != "manual")
+        if (!TrainingSource.IsCreatedManually(training.Source))
         {
             throw new InvalidOperationException("Seul un Entraînement manuel peut être supprimé.");
         }
@@ -299,7 +299,7 @@ public sealed class TrainingService
             TeamId = teamId,
             StartsAt = startsAt,
             EndsAt = endsAt,
-            Source = "manual",
+            Source = TrainingSource.Manual,
             Cancelled = false,
         };
     }
@@ -316,7 +316,7 @@ public sealed class TrainingService
 
         training.StartsAt = startsAt;
         training.EndsAt = endsAt;
-        training.Source = "manual";
+        training.Source = TrainingSource.Manual;
         return training;
     }
 
@@ -337,7 +337,7 @@ public sealed class TrainingService
                 TeamId = teamId,
                 StartsAt = startsAt,
                 EndsAt = endsAt,
-                Source = "auto_slot",
+                Source = TrainingSource.AutoSlot,
                 Cancelled = cancelled,
             });
             return inserted.Models.Single();

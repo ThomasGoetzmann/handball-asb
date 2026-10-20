@@ -164,15 +164,15 @@ public sealed class MatchService
             IsHome = isHome,
             StartsAt = startsAt,
             Location = NormalizeLocation(location),
-            Source = "manual",
+            Source = MatchSource.Manual,
         };
     }
 
     /// <summary>
     /// Modifie les informations d'un Match déjà créé (Entraîneur/Admin) — disponible pour tout
-    /// Match, manuel ou scrapé (issue #85 : "Modifier" toujours visible), en le faisant basculer en
-    /// source=manual : une fois corrigée, la ligne n'est plus jamais écrasée par un re-scrape (spec
-    /// §3.2). Pure — testée directement en unitaire.
+    /// Match, manuel ou scrapé (issue #85 : "Modifier" toujours visible). Un Match scrapé devient un
+    /// Match FFHB modifié (source=ffhb_modified_manually, issue #207) : plus jamais écrasé par un
+    /// re-scrape, sans pour autant devenir supprimable. Pure — testée directement en unitaire.
     /// </summary>
     internal static MatchRow ApplyManualUpdate(
         MatchRow match, Guid competitionId, string opponent, bool? isHome, DateTime? startsAt, string? location)
@@ -181,8 +181,17 @@ public sealed class MatchService
         match.Opponent = ValidateOpponent(opponent);
         match.IsHome = isHome;
         match.StartsAt = startsAt;
-        match.Location = NormalizeLocation(location);
-        match.Source = "manual";
+
+        // Les coordonnées GPS du scraper ne correspondent plus à un lieu modifié.
+        var newLocation = NormalizeLocation(location);
+        if (newLocation != match.Location)
+        {
+            match.LocationLat = null;
+            match.LocationLon = null;
+        }
+
+        match.Location = newLocation;
+        match.Source = MatchSource.AfterManualUpdate(match.Source);
         return match;
     }
 
@@ -333,7 +342,7 @@ public sealed class MatchService
         var match = await _client.From<MatchRow>().Where(m => m.Id == matchId).Single()
             ?? throw new InvalidOperationException($"Match {matchId} introuvable.");
 
-        if (match.Source != "manual")
+        if (!MatchSource.IsCreatedManually(match.Source))
         {
             throw new InvalidOperationException("Seul un Match manuel peut être supprimé.");
         }
