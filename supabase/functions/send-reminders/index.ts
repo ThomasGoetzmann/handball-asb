@@ -12,6 +12,7 @@ import {
   type MatchDue,
   type PushSubscriptionRecord,
   type SendRemindersDeps,
+  type TrainingDue,
 } from "./handler.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -71,7 +72,7 @@ const deps: SendRemindersDeps = {
   async findTrainingsDueForCheck(now) {
     const { data, error } = await adminClient
       .from("training")
-      .select("id, team_id, starts_at")
+      .select("id, team_id, starts_at, label")
       .eq("cancelled", false)
       .eq("notified", false)
       .gte("starts_at", now.toISOString())
@@ -81,10 +82,10 @@ const deps: SendRemindersDeps = {
     }
 
     // Un seul Entraînement par Équipe : le premier (données déjà triées par starts_at).
-    const firstPerTeam = new Map<string, { id: string; startsAt: Date }>();
+    const firstPerTeam = new Map<string, TrainingDue>();
     for (const row of data ?? []) {
       if (!firstPerTeam.has(row.team_id)) {
-        firstPerTeam.set(row.team_id, { id: row.id, startsAt: new Date(row.starts_at) });
+        firstPerTeam.set(row.team_id, { id: row.id, startsAt: new Date(row.starts_at), label: row.label });
       }
     }
     return [...firstPerTeam.values()];

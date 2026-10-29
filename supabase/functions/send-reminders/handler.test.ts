@@ -234,10 +234,21 @@ Deno.test("isReminderWindowReached refuse plus de 2h avant le Rdv", () => {
   assertEquals(isReminderWindowReached(tooEarly, startsAt), false);
 });
 
-Deno.test("buildReminderMessage : titre statique, jour/heure dans le corps", () => {
+Deno.test("buildReminderMessage : titre statique sans Libellé, jour/heure dans le corps", () => {
   const startsAt = new Date("2026-09-04T18:00:00.000Z"); // vendredi 20h Europe/Paris
-  const message = buildReminderMessage(startsAt);
+  const message = buildReminderMessage(startsAt, null);
   assertEquals(message, { title: "Entraînement", body: "Présent vendredi 20h00 ?", url: "/entrainements" });
+});
+
+Deno.test("buildReminderMessage : le Libellé remplace « Entraînement » dans le titre, corps inchangé", () => {
+  // Arrange
+  const startsAt = new Date("2026-09-04T18:00:00.000Z"); // vendredi 20h Europe/Paris
+
+  // Act
+  const message = buildReminderMessage(startsAt, "Match amical interne");
+
+  // Assert
+  assertEquals(message, { title: "Match amical interne", body: "Présent vendredi 20h00 ?", url: "/entrainements" });
 });
 
 Deno.test("createHandler retourne 200 avec notifiedCount:0 en dehors des heures d'envoi", async () => {
@@ -255,7 +266,11 @@ Deno.test("createHandler retourne 200 avec notifiedCount:0 en dehors des heures 
 
 Deno.test("un Training dû déclenche bien l'envoi et le marquage (non-régression #102)", async () => {
   // Arrange
-  const training: TrainingDue = { id: "training-1", startsAt: new Date(FRIDAY_MORNING_PARIS.getTime() + 30 * 60 * 1000) };
+  const training: TrainingDue = {
+    id: "training-1",
+    startsAt: new Date(FRIDAY_MORNING_PARIS.getTime() + 30 * 60 * 1000),
+    label: null,
+  };
   const subscription: PushSubscriptionRecord = { endpoint: "https://push.test/ep", p256dh: "p", auth: "a" };
   let notifiedId = "";
 

@@ -33,6 +33,10 @@
                 Heure de fin
                 <input type="time" class="end-time" lang="fr-FR" @bind="_endTime" />
             </label>
+            <label>
+                Libellé (facultatif)
+                <input type="text" class="label" maxlength="@TrainingService.MaxLabelLength" @bind="_label" />
+            </label>
 
             <button type="button" class="submit" disabled="@_sending" @onclick="SubmitAsync">
                 @(EditingOccurrence is null ? "Créer l'Entraînement" : "Enregistrer les modifications")
@@ -64,6 +68,7 @@
     private DateTime _date = DateTime.Today;
     private TimeOnly _startTime = new(19, 0);
     private TimeOnly _endTime = new(21, 0);
+    private string? _label;
 
     protected override async Task OnInitializedAsync()
     {
@@ -86,6 +91,7 @@
             _targetTrainingId = trainingId;
             startsAtUtc = training.StartsAt;
             endsAtUtc = training.EndsAt;
+            _label = training.Label;
         }
         else
         {
@@ -93,6 +99,7 @@
             // l'occurrence affichée — SubmitAsync matérialisera l'Entraînement manuel correspondant.
             startsAtUtc = EditingOccurrence.StartsAt;
             endsAtUtc = EditingOccurrence.EndsAt;
+            _label = EditingOccurrence.Label;
         }
 
         var startsAtParis = ParisCalendar.FromUtc(startsAtUtc);
@@ -116,11 +123,11 @@
             var endsAt = ParisCalendar.ToUtc(_date + _endTime.ToTimeSpan());
             if (_targetTrainingId is { } trainingId)
             {
-                await TrainingService.UpdateManualAsync(trainingId, startsAt, endsAt);
+                await TrainingService.UpdateManualAsync(trainingId, startsAt, endsAt, _label);
             }
             else
             {
-                await TrainingService.CreateManualAsync(TeamId, startsAt, endsAt);
+                await TrainingService.CreateManualAsync(TeamId, startsAt, endsAt, _label);
             }
 
             await OnSaved.InvokeAsync();

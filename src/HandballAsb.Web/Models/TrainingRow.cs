@@ -40,4 +40,8 @@ public class TrainingRow : BaseModel
 
     [Column("cancelled")]
     public bool Cancelled { get; set; }
+
+    // Libellé facultatif, nul quand absent (voir TrainingService.NormalizeLabel).
+    [Column("label")]
+    public string? Label { get; set; }
 }

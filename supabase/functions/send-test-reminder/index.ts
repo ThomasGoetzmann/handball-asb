@@ -151,7 +151,7 @@ Deno.serve(async (req: Request) => {
     message = buildMatchReminderMessage(new Date(match.starts_at as string), competitionLabel, match.opponent as string | null);
     resolvedRdvId = match.id;
   } else {
-    const query = adminClient.from("training").select("id, starts_at");
+    const query = adminClient.from("training").select("id, starts_at, label");
     const { data: training, error: trainingError } = rdvId
       ? await query.eq("id", rdvId).single()
       : await query
@@ -177,7 +177,7 @@ Deno.serve(async (req: Request) => {
         { status: 404, headers: JSON_HEADERS },
       );
     }
-    message = buildReminderMessage(new Date(training.starts_at as string));
+    message = buildReminderMessage(new Date(training.starts_at as string), training.label as string | null);
     resolvedRdvId = training.id;
   }
 

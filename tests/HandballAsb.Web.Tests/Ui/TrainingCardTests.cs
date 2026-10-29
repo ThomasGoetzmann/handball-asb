@@ -63,6 +63,32 @@ public sealed class TrainingCardTests : ComponentTestContext
             () => Assert.NotEmpty(cut.FindAll("button.restore")));
     }
 
+    [Fact]
+    public void SansLibelle_LaDateNAfficheQueLeJour()
+    {
+        // Act
+        var cut = RenderCard(Occurrence(), isPlayer: true, isCoachOrAdmin: false);
+
+        // Assert
+        Assert.DoesNotContain(" - ", cut.Find(".when-date").TextContent);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void AvecLibelle_LaDateEstSuivieDuLibelle_MemeAnnuleOuTermine(bool cancelled, bool finished)
+    {
+        // Arrange
+        var occurrence = Occurrence() with { TrainingId = Guid.NewGuid(), Label = "Match interne", Cancelled = cancelled, Finished = finished };
+
+        // Act
+        var cut = RenderCard(occurrence, isPlayer: true, isCoachOrAdmin: false);
+
+        // Assert
+        Assert.EndsWith(" - Match interne", cut.Find(".when-date").TextContent);
+    }
+
     private IRenderedComponent<TrainingCard> RenderCard(TrainingCardViewModel occurrence, bool isPlayer, bool isCoachOrAdmin) =>
         Render<TrainingCard>(parameters => parameters
             .Add(card => card.Occurrence, occurrence)
@@ -84,7 +110,8 @@ public sealed class TrainingCardTests : ComponentTestContext
             AbsentNames: [],
             UnknownNames: [],
             MyResponse: null,
-            CancellationReason: null);
+            CancellationReason: null,
+            Label: null);
     }
 
     private static string Normalize(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Replace(" ,", ",");

@@ -121,7 +121,8 @@ public sealed class TrainingService
                 roster.Absent,
                 roster.Unknown,
                 responsesByUserId.TryGetValue(currentUserId, out var myResponse) ? myResponse.Value : null,
-                cancellationReason));
+                cancellationReason,
+                occurrence.Materialized?.Label));
         }
 
         return cards;
@@ -146,9 +147,9 @@ public sealed class TrainingService
     /// Crée un Rdv manuel (Entraîneur/Admin, issue #27, source=manual) — RLS
     /// (<c>training_insert_member_or_coach</c>) revalide déjà le Rôle côté serveur.
     /// </summary>
-    public async Task CreateManualAsync(Guid teamId, DateTime startsAt, DateTime endsAt)
+    public async Task CreateManualAsync(Guid teamId, DateTime startsAt, DateTime endsAt, string? label)
     {
-        await _client.From<TrainingRow>().Insert(BuildManualTraining(teamId, startsAt, endsAt));
+        await _client.From<TrainingRow>().Insert(BuildManualTraining(teamId, startsAt, endsAt, label));
         _listCache.Clear();
     }
 
@@ -164,12 +165,12 @@ public sealed class TrainingService
     /// #27/#85) — RLS (<c>training_update_coach</c>) revalide déjà le Rôle côté serveur, sans
     /// distinction de source.
     /// </summary>
-    public async Task UpdateManualAsync(Guid trainingId, DateTime startsAt, DateTime endsAt)
+    public async Task UpdateManualAsync(Guid trainingId, DateTime startsAt, DateTime endsAt, string? label)
     {
         var training = await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Single()
             ?? throw new InvalidOperationException($"Entraînement {trainingId} introuvable.");
 
-        var updated = ApplyManualUpdate(training, startsAt, endsAt);
+        var updated = ApplyManualUpdate(training, startsAt, endsAt, label);
         await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Update(updated);
         _listCache.Clear();
     }
@@ -290,7 +291,7 @@ public sealed class TrainingService
     /// Construit la ligne `training` d'un Rdv manuel (Entraîneur/Admin, issue #27, source=manual).
     /// Pure — testée directement en unitaire.
     /// </summary>
-    internal static TrainingRow BuildManualTraining(Guid teamId, DateTime startsAt, DateTime endsAt)
+    internal static TrainingRow BuildManualTraining(Guid teamId, DateTime startsAt, DateTime endsAt, string? label)
     {
         ValidateManualTimes(startsAt, endsAt);
 
@@ -301,6 +302,7 @@ public sealed class TrainingService
             EndsAt = endsAt,
             Source = TrainingSource.Manual,
             Cancelled = false,
+            Label = NormalizeLabel(label),
         };
     }
 
@@ -310,14 +312,34 @@ public sealed class TrainingService
     /// basculer en source=manual : une fois corrigée, la ligne n'est plus jamais écrasée par une
     /// régénération automatique (issue #7). Pure — testée directement en unitaire.
     /// </summary>
-    internal static TrainingRow ApplyManualUpdate(TrainingRow training, DateTime startsAt, DateTime endsAt)
+    internal static TrainingRow ApplyManualUpdate(TrainingRow training, DateTime startsAt, DateTime endsAt, string? label)
     {
         ValidateManualTimes(startsAt, endsAt);
 
         training.StartsAt = startsAt;
         training.EndsAt = endsAt;
         training.Source = TrainingSource.Manual;
+        training.Label = NormalizeLabel(label);
         return training;
+    }
+
+    internal const int MaxLabelLength = 60;
+
+    // Espaces retirés, vide ou blanc = pas de Libellé.
+    internal static string? NormalizeLabel(string? label)
+    {
+        var trimmed = label?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+
+        if (trimmed.Length > MaxLabelLength)
+        {
+            throw new ArgumentException($"Le libellé ne doit pas dépasser {MaxLabelLength} caractères.", nameof(label));
+        }
+
+        return trimmed;
     }
 
     private static void ValidateManualTimes(DateTime startsAt, DateTime endsAt)

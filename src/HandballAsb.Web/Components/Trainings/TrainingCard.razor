@@ -272,7 +272,11 @@
     }
 
     // Affichage toujours en heure de Paris (issue #11), indépendamment du fuseau du navigateur.
-    private string FormatDate() => ParisCalendar.FormatDay(ParisCalendar.FromUtc(Occurrence.StartsAt));
+    private string FormatDate()
+    {
+        var day = ParisCalendar.FormatDay(ParisCalendar.FromUtc(Occurrence.StartsAt));
+        return Occurrence.Label is { } label ? $"{day} - {label}" : day;
+    }
 
     private string FormatTime() =>
         $"{ParisCalendar.FormatTime(ParisCalendar.FromUtc(Occurrence.StartsAt))} – {ParisCalendar.FormatTime(ParisCalendar.FromUtc(Occurrence.EndsAt))}";

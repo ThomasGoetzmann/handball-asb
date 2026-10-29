@@ -28,7 +28,7 @@ public class TrainingServiceApplyManualUpdateTests
         var newEndsAt = new DateTime(2026, 11, 4, 22, 0, 0, DateTimeKind.Utc);
 
         // Act
-        var updated = TrainingService.ApplyManualUpdate(training, newStartsAt, newEndsAt);
+        var updated = TrainingService.ApplyManualUpdate(training, newStartsAt, newEndsAt, null);
 
         // Assert
         Assert.Multiple(
@@ -46,10 +46,40 @@ public class TrainingServiceApplyManualUpdateTests
         training.Source = TrainingSource.AutoSlot;
 
         // Act
-        var updated = TrainingService.ApplyManualUpdate(training, training.StartsAt, training.EndsAt.AddHours(1));
+        var updated = TrainingService.ApplyManualUpdate(training, training.StartsAt, training.EndsAt.AddHours(1), null);
 
         // Assert
         Assert.Equal(TrainingSource.Manual, updated.Source);
+    }
+
+    [Fact]
+    public void AjouterUnLibelleSeulSurUnAutoSlotLeFigeEnSourceManuelle()
+    {
+        // Arrange
+        var training = Manual(new DateTime(2026, 11, 3, 19, 0, 0, DateTimeKind.Utc));
+        training.Source = TrainingSource.AutoSlot;
+
+        // Act
+        var updated = TrainingService.ApplyManualUpdate(training, training.StartsAt, training.EndsAt, "Séance vidéo");
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal("Séance vidéo", updated.Label),
+            () => Assert.Equal(TrainingSource.Manual, updated.Source));
+    }
+
+    [Fact]
+    public void LibelleVideEnModificationSupprimeLeLibelle()
+    {
+        // Arrange
+        var training = Manual(new DateTime(2026, 11, 3, 19, 0, 0, DateTimeKind.Utc));
+        training.Label = "Ancien libellé";
+
+        // Act
+        var updated = TrainingService.ApplyManualUpdate(training, training.StartsAt, training.EndsAt, "  ");
+
+        // Assert
+        Assert.Null(updated.Label);
     }
 
     [Fact]
@@ -59,6 +89,6 @@ public class TrainingServiceApplyManualUpdateTests
         var training = Manual(new DateTime(2026, 11, 3, 19, 0, 0, DateTimeKind.Utc));
 
         // Act / Assert
-        Assert.Throws<ArgumentException>(() => TrainingService.ApplyManualUpdate(training, training.StartsAt, training.StartsAt));
+        Assert.Throws<ArgumentException>(() => TrainingService.ApplyManualUpdate(training, training.StartsAt, training.StartsAt, null));
     }
 }
