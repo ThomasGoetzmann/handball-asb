@@ -12,6 +12,7 @@ const JSON_HEADERS = { "Content-Type": "application/json" };
 export interface TrainingDue {
   id: string;
   startsAt: Date;
+  label: string | null;
 }
 
 // Une ligne par Match non notifié à venir (pas seulement le premier par Équipe, contrairement à
@@ -114,14 +115,14 @@ const TIME_FORMATTER = new Intl.DateTimeFormat("fr-FR", {
   minute: "2-digit",
 });
 
-// Contenu du message (spec issue #102, affiné ensuite) : titre statique, jour/heure dans le
-// corps. Heure au format "20h00" (même convention que le Match, cf. buildMatchReminderMessage).
+// Contenu du message (spec issue #102, affiné ensuite) : titre "Entraînement" ou, s'il existe,
+// le Libellé de l'Entraînement ; jour/heure dans le corps. Heure au format "20h00" (même convention que le Match, cf. buildMatchReminderMessage).
 // Le lien pointe sur l'écran des Entraînements (/entrainements) — pas de route par id (cf.
 // Trainings.razor).
-export function buildReminderMessage(startsAt: Date): ReminderMessage {
+export function buildReminderMessage(startsAt: Date, label: string | null): ReminderMessage {
   const time = TIME_FORMATTER.format(startsAt).replace(":", "h");
   return {
-    title: "Entraînement",
+    title: label ?? "Entraînement",
     body: `Présent ${WEEKDAY_FORMATTER.format(startsAt)} ${time} ?`,
     url: "/entrainements",
   };
@@ -176,7 +177,7 @@ export function createHandler(deps: SendRemindersDeps) {
         continue;
       }
 
-      const message = buildReminderMessage(training.startsAt);
+      const message = buildReminderMessage(training.startsAt, training.label);
       const subscriptions = await deps.findRecipientSubscriptions(training.id);
       for (const subscription of subscriptions) {
         await deps.sendPush(subscription, message);
