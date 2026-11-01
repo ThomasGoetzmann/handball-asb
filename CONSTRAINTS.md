@@ -63,7 +63,7 @@ Mesuré le 2026-11-02, rapport cobertura, lignes, **en configuration Debug** (ce
 
 | Métrique | Aujourd'hui | Plancher | Direction |
 |----------|-------------|----------|-----------|
-| Couverture `HandballAsb.Web` | 36.3 % | ≥ 35.8 % | ne doit pas baisser |
+| Couverture `HandballAsb.Web` | 38.6 % | ≥ 38.1 % | ne doit pas baisser |
 | Couverture `HandballAsb.Scraper` | 72.8 % (367 / 504) | ≥ 72.3 % | ne doit pas baisser |
 
 Le chiffre Web est bas parce que `Pages/` (14.9 %) et `Components/` (15.4 %) sont surtout exercés par les tests Playwright, que ni la CI ni cette mesure ne comptent. C'est un repère de non-régression, pas une évaluation de la protection réelle.
