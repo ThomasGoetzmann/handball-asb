@@ -4,13 +4,13 @@ using HandballAsb.Web.Trainings;
 namespace HandballAsb.Web.Tests.Trainings;
 
 /// <summary>
-/// Tests unitaires de <c>TrainingService.ComputeOccurrences</c> (issue #11) —
+/// Tests unitaires de <c>TrainingSchedule.Occurrences</c> (issue #11) —
 /// pure, aucun accès Supabase, donc testable directement.
 ///
 /// Dates fixées début novembre (heure d'hiver, Paris = UTC+1 sans ambiguïté DST)
 /// pour garder les conversions UTC prévisibles.
 /// </summary>
-public class TrainingServiceComputeOccurrencesTests
+public class TrainingScheduleOccurrencesTests
 {
     // Mardi 3 novembre 2026.
     private static readonly DateTime AMardi = new(2026, 11, 3);
@@ -33,7 +33,7 @@ public class TrainingServiceComputeOccurrencesTests
         var slot = MardiSoir();
 
         // Act
-        var occurrences = TrainingService.ComputeOccurrences(
+        var occurrences = TrainingSchedule.Occurrences(
             [slot], [], [], nowParis, nowParis.Date.AddDays(21), NextDay);
 
         // Assert
@@ -55,7 +55,7 @@ public class TrainingServiceComputeOccurrencesTests
         var slot = MardiSoir();
 
         // Act
-        var occurrences = TrainingService.ComputeOccurrences(
+        var occurrences = TrainingSchedule.Occurrences(
             [slot], [], [], nowParis, nowParis.Date.AddDays(21), NextDay);
 
         // Assert
@@ -79,7 +79,7 @@ public class TrainingServiceComputeOccurrencesTests
         };
 
         // Act
-        var occurrences = TrainingService.ComputeOccurrences(
+        var occurrences = TrainingSchedule.Occurrences(
             [slot], [], [materialized], nowParis, nowParis.Date.AddDays(21), NextDay);
 
         // Assert
@@ -102,7 +102,7 @@ public class TrainingServiceComputeOccurrencesTests
         };
 
         // Act
-        var occurrences = TrainingService.ComputeOccurrences(
+        var occurrences = TrainingSchedule.Occurrences(
             [slot], [cancellation], [], nowParis, nowParis.Date.AddDays(21), NextDay);
 
         // Assert
@@ -129,7 +129,7 @@ public class TrainingServiceComputeOccurrencesTests
         };
 
         // Act
-        var occurrences = TrainingService.ComputeOccurrences(
+        var occurrences = TrainingSchedule.Occurrences(
             [slot], [], [manualTraining], nowParis, nowParis.Date.AddDays(21), NextDay);
 
         // Assert
@@ -156,7 +156,7 @@ public class TrainingServiceComputeOccurrencesTests
         };
 
         // Act
-        var occurrences = TrainingService.ComputeOccurrences(
+        var occurrences = TrainingSchedule.Occurrences(
             [slot], [], [pastManualTraining], nowParis, nowParis.Date.AddDays(21), NextDay);
 
         // Assert
@@ -181,7 +181,7 @@ public class TrainingServiceComputeOccurrencesTests
         };
 
         // Act
-        var occurrences = TrainingService.ComputeOccurrences(
+        var occurrences = TrainingSchedule.Occurrences(
             [slot], [], [veilleManualTraining], nowParis, nowParis.Date.AddDays(21), PastRdvVisibilityPreference.Never);
 
         // Assert
@@ -213,7 +213,7 @@ public class TrainingServiceComputeOccurrencesTests
         };
 
         // Act
-        var occurrences = TrainingService.ComputeOccurrences(
+        var occurrences = TrainingSchedule.Occurrences(
             [slot], [cancellation], [materialized], nowParis, nowParis.Date.AddDays(21), NextDay);
 
         // Assert
@@ -229,7 +229,7 @@ public class TrainingServiceComputeOccurrencesTests
         var slot = MardiSoir();
 
         // Act
-        var occurrences = TrainingService.ComputeOccurrences([slot], [], [], nowParis, AMardi, NextDay);
+        var occurrences = TrainingSchedule.Occurrences([slot], [], [], nowParis, AMardi, NextDay);
 
         // Assert
         Assert.Contains(occurrences, o => o.StartsAt.Date == AMardi.Date);
@@ -243,7 +243,7 @@ public class TrainingServiceComputeOccurrencesTests
         var slot = MardiSoir();
 
         // Act : une semaine complète, un seul mardi.
-        var occurrences = TrainingService.ComputeOccurrences(
+        var occurrences = TrainingSchedule.Occurrences(
             [slot], [], [], nowParis, nowParis.Date.AddDays(6), NextDay);
 
         // Assert
@@ -265,7 +265,7 @@ public class TrainingServiceComputeOccurrencesTests
         };
 
         // Act
-        var occurrences = TrainingService.ComputeOccurrences(
+        var occurrences = TrainingSchedule.Occurrences(
             [slot], [cancellation], [], nowParis, nowParis.Date.AddDays(21), NextDay);
 
         // Assert
@@ -291,7 +291,7 @@ public class TrainingServiceComputeOccurrencesTests
         };
 
         // Act
-        var occurrences = TrainingService.ComputeOccurrences(
+        var occurrences = TrainingSchedule.Occurrences(
             [slot], [], [manualTraining], nowParis, new DateTime(2026, 11, 5), NextDay);
 
         // Assert
