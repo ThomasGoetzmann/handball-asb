@@ -70,8 +70,7 @@ public sealed class MembersService
 
         try
         {
-            await _client.From<UserRow>().Where(u => u.Id == userId).Update(user);
-            _referenceData.Invalidate();
+            await _referenceData.WriteAsync(() => _client.From<UserRow>().Where(u => u.Id == userId).Update(user));
         }
         // 409 Conflict : réponse Postgrest pour une violation de contrainte unique
         // (`user.display_name unique`, spec #56) — https://postgrest.org/en/stable/references/errors.html.
@@ -134,26 +133,27 @@ public sealed class MembersService
         var existingMemberships = (await _client.From<MembershipRow>().Where(m => m.UserId == userId).Get()).Models;
         var decision = ResolveRoleAssignment(existingMemberships, teamId, roleId, isChecked);
 
-        switch (decision.Action)
+        await _referenceData.WriteAsync(async () =>
         {
-            case RoleAssignmentAction.Insert:
-                await _client.From<MembershipRow>().Insert(
-                    new MembershipRow { UserId = userId, TeamId = teamId, RoleId = roleId });
-                break;
+            switch (decision.Action)
+            {
+                case RoleAssignmentAction.Insert:
+                    await _client.From<MembershipRow>().Insert(
+                        new MembershipRow { UserId = userId, TeamId = teamId, RoleId = roleId });
+                    break;
 
-            case RoleAssignmentAction.Reopen:
-            case RoleAssignmentAction.Remove:
-                var membership = existingMemberships.Single(m => m.Id == decision.MembershipId);
-                membership.EndDate = decision.Action == RoleAssignmentAction.Remove ? _time.GetUtcNow().UtcDateTime.Date : null;
-                await _client.From<MembershipRow>().Where(m => m.Id == membership.Id).Update(membership);
-                break;
+                case RoleAssignmentAction.Reopen:
+                case RoleAssignmentAction.Remove:
+                    var membership = existingMemberships.Single(m => m.Id == decision.MembershipId);
+                    membership.EndDate = decision.Action == RoleAssignmentAction.Remove ? _time.GetUtcNow().UtcDateTime.Date : null;
+                    await _client.From<MembershipRow>().Where(m => m.Id == membership.Id).Update(membership);
+                    break;
 
-            case RoleAssignmentAction.NoOp:
-            default:
-                break;
-        }
-
-        _referenceData.Invalidate();
+                case RoleAssignmentAction.NoOp:
+                default:
+                    break;
+            }
+        });
     }
 
     /// <summary>
@@ -189,22 +189,23 @@ public sealed class MembersService
         var existing = (await _client.From<UserRoleRow>().Where(ur => ur.UserId == userId).Get()).Models;
         var decision = ResolveGlobalRoleAssignment(existing, roleId, isChecked);
 
-        switch (decision.Action)
+        await _referenceData.WriteAsync(async () =>
         {
-            case GlobalRoleAssignmentAction.Insert:
-                await _client.From<UserRoleRow>().Insert(new UserRoleRow { UserId = userId, RoleId = roleId });
-                break;
+            switch (decision.Action)
+            {
+                case GlobalRoleAssignmentAction.Insert:
+                    await _client.From<UserRoleRow>().Insert(new UserRoleRow { UserId = userId, RoleId = roleId });
+                    break;
 
-            case GlobalRoleAssignmentAction.Delete:
-                await _client.From<UserRoleRow>().Where(ur => ur.Id == decision.UserRoleId!.Value).Delete();
-                break;
+                case GlobalRoleAssignmentAction.Delete:
+                    await _client.From<UserRoleRow>().Where(ur => ur.Id == decision.UserRoleId!.Value).Delete();
+                    break;
 
-            case GlobalRoleAssignmentAction.NoOp:
-            default:
-                break;
-        }
-
-        _referenceData.Invalidate();
+                case GlobalRoleAssignmentAction.NoOp:
+                default:
+                    break;
+            }
+        });
     }
 
     /// <summary>

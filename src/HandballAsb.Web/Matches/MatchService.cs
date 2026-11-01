@@ -216,8 +216,7 @@ public sealed class MatchService
     public async Task CreateManualAsync(
         Guid teamId, Guid competitionId, string opponent, bool? isHome, DateTime? startsAt, string? location)
     {
-        await _client.From<MatchRow>().Insert(BuildManualMatch(teamId, competitionId, opponent, isHome, startsAt, location));
-        _listCache.Clear();
+        await _listCache.WriteAsync(() => _client.From<MatchRow>().Insert(BuildManualMatch(teamId, competitionId, opponent, isHome, startsAt, location)));
     }
 
     /// <summary>Ligne `match` par id, pour préremplir le formulaire de modification (issue #27).</summary>
@@ -239,8 +238,7 @@ public sealed class MatchService
             ?? throw new InvalidOperationException($"Match {matchId} introuvable.");
 
         var updated = ApplyManualUpdate(match, competitionId, opponent, isHome, startsAt, location);
-        await _client.From<MatchRow>().Where(m => m.Id == matchId).Update(updated);
-        _listCache.Clear();
+        await _listCache.WriteAsync(() => _client.From<MatchRow>().Where(m => m.Id == matchId).Update(updated));
     }
 
     /// <summary>
@@ -300,8 +298,7 @@ public sealed class MatchService
     /// </summary>
     public async Task RespondAsync(Guid teamId, Guid matchId, DateTime? startsAt, Guid currentUserId, string value)
     {
-        await _responses.RespondAsync(RdvKind.Match, teamId, currentUserId, value, startsAt, () => Task.FromResult(matchId));
-        _listCache.Clear();
+        await _listCache.WriteAsync(() => _responses.RespondAsync(RdvKind.Match, teamId, currentUserId, value, startsAt, () => Task.FromResult(matchId)));
     }
 
     /// <summary>
@@ -316,8 +313,7 @@ public sealed class MatchService
             ?? throw new InvalidOperationException($"Match {matchId} introuvable.");
 
         match.Cancelled = true;
-        await _client.From<MatchRow>().Where(m => m.Id == matchId).Update(match);
-        _listCache.Clear();
+        await _listCache.WriteAsync(() => _client.From<MatchRow>().Where(m => m.Id == matchId).Update(match));
     }
 
     /// <summary>Rétablit un Match annulé (retour arrière depuis la carte, Entraîneur/Admin).</summary>
@@ -327,8 +323,7 @@ public sealed class MatchService
             ?? throw new InvalidOperationException($"Match {matchId} introuvable.");
 
         match.Cancelled = false;
-        await _client.From<MatchRow>().Where(m => m.Id == matchId).Update(match);
-        _listCache.Clear();
+        await _listCache.WriteAsync(() => _client.From<MatchRow>().Where(m => m.Id == matchId).Update(match));
     }
 
     /// <summary>
@@ -347,8 +342,7 @@ public sealed class MatchService
             throw new InvalidOperationException("Seul un Match manuel peut être supprimé.");
         }
 
-        await _client.From<MatchRow>().Where(m => m.Id == matchId).Delete();
-        _listCache.Clear();
+        await _listCache.WriteAsync(() => _client.From<MatchRow>().Where(m => m.Id == matchId).Delete());
     }
 
     /// <summary>
@@ -357,8 +351,7 @@ public sealed class MatchService
     /// </summary>
     public async Task CancelResponseAsync(Guid matchId, DateTime? startsAt, Guid currentUserId)
     {
-        await _responses.CancelResponseAsync(RdvKind.Match, matchId, startsAt, currentUserId);
-        _listCache.Clear();
+        await _listCache.WriteAsync(() => _responses.CancelResponseAsync(RdvKind.Match, matchId, startsAt, currentUserId));
     }
 
     /// <summary>

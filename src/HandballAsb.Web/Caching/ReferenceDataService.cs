@@ -37,6 +37,16 @@ public sealed class ReferenceDataService
     public async Task<RoleRow> LoadRoleAsync(string name) =>
         (await LoadRolesAsync()).Single(r => r.Name == name);
 
-    /// <summary>À appeler après toute écriture sur `user`, `membership`, `user_role`, `team` ou `competition`.</summary>
+    /// <summary>
+    /// Exécute une écriture sur `user`, `membership`, `user_role`, `team` ou `competition`, puis vide le cache.
+    /// Un échec laisse le cache intact : rien n'a changé.
+    /// </summary>
+    public async Task WriteAsync(Func<Task> write)
+    {
+        await write();
+        Invalidate();
+    }
+
+    /// <summary>Pour une écriture hors de ce service (Edge Function) : à appeler dès qu'elle a pu aboutir.</summary>
     public void Invalidate() => _cache.Clear();
 }
