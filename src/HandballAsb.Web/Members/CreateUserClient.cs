@@ -1,5 +1,6 @@
 using HandballAsb.Web.Caching;
 using HandballAsb.Web.EdgeFunctions;
+using System.Net.Http.Json;
 
 namespace HandballAsb.Web.Members;
 
@@ -24,7 +25,7 @@ public sealed class CreateUserClient(IEdgeFunctions edgeFunctions, ReferenceData
         IReadOnlyList<string> globalRoles)
     {
         var reply = await edgeFunctions.InvokeAsync<CreateUserResponse>(
-            "create-user", new { email, displayName, playerTeamIds, coachTeamIds, globalRoles });
+            "create-user", JsonContent.Create(new { email, displayName, playerTeamIds, coachTeamIds, globalRoles }));
         if (reply.Reached)
         {
             referenceData.Invalidate();

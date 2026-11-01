@@ -1,4 +1,3 @@
-using System.Text.Json;
 using HandballAsb.Web.EdgeFunctions;
 
 namespace HandballAsb.Web.Tests.EdgeFunctions;
@@ -10,9 +9,7 @@ public sealed class InMemoryEdgeFunctions : IEdgeFunctions
 
     public string? LastName { get; private set; }
 
-    public object? LastPayload { get; private set; }
-
-    public string LastPayloadJson => JsonSerializer.Serialize(LastPayload);
+    public string? LastPayloadJson { get; private set; }
 
     public EdgeFunctionAuth LastAuth { get; private set; }
 
@@ -20,16 +17,16 @@ public sealed class InMemoryEdgeFunctions : IEdgeFunctions
         where TResponse : class, IEdgeFunctionResponse =>
         _reply = new EdgeFunctionReply<TResponse>(reached, httpSucceeded, body);
 
-    public Task<EdgeFunctionReply<TResponse>> InvokeAsync<TResponse>(
+    public async Task<EdgeFunctionReply<TResponse>> InvokeAsync<TResponse>(
         string name,
-        object? payload,
+        HttpContent? content,
         EdgeFunctionAuth auth = EdgeFunctionAuth.Session)
         where TResponse : class, IEdgeFunctionResponse
     {
         LastName = name;
-        LastPayload = payload;
+        LastPayloadJson = content is null ? null : await content.ReadAsStringAsync();
         LastAuth = auth;
-        return Task.FromResult(_reply as EdgeFunctionReply<TResponse>
-            ?? new EdgeFunctionReply<TResponse>(Reached: false, HttpSucceeded: false, Body: null));
+        return _reply as EdgeFunctionReply<TResponse>
+            ?? new EdgeFunctionReply<TResponse>(Reached: false, HttpSucceeded: false, Body: null);
     }
 }

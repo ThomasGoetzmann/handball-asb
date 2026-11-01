@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using HandballAsb.Web.EdgeFunctions;
 
 namespace HandballAsb.Web.Selection;
@@ -13,7 +14,7 @@ public sealed class NotifySelectionClient(IEdgeFunctions edgeFunctions)
 
     public async Task<NotifySelectionResponse> NotifyAsync(Guid matchId)
     {
-        var reply = await edgeFunctions.InvokeAsync<NotifySelectionResponse>("notify-selection", new { matchId });
+        var reply = await edgeFunctions.InvokeAsync<NotifySelectionResponse>("notify-selection", JsonContent.Create(new { matchId }));
 
         return reply.SuccessBody(body => body.Message is not null)
             ?? new NotifySelectionResponse { Error = reply.ErrorOr(DefaultErrorMessage) };

@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using HandballAsb.Web.EdgeFunctions;
 
 namespace HandballAsb.Web.Auth;
@@ -14,7 +15,7 @@ public sealed class LoginLinkClient(IEdgeFunctions edgeFunctions)
     public async Task<GenerateLoginLinkResponse> GenerateAsync(string email, string redirectTo, string? password = null)
     {
         var reply = await edgeFunctions.InvokeAsync<GenerateLoginLinkResponse>(
-            "login", new { email, redirectTo, password }, EdgeFunctionAuth.Anon);
+            "login", JsonContent.Create(new { email, redirectTo, password }), EdgeFunctionAuth.Anon);
 
         return reply.SuccessBody(body => body.HashedToken is not null)
             ?? new GenerateLoginLinkResponse

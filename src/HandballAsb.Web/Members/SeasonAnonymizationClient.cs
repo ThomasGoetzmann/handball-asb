@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using HandballAsb.Web.EdgeFunctions;
 
 namespace HandballAsb.Web.Members;
@@ -14,7 +15,7 @@ public sealed class SeasonAnonymizationClient(IEdgeFunctions edgeFunctions)
     public async Task<SeasonAnonymizationResponse> AnonymizeAsync(DateTime seasonStartDate)
     {
         var reply = await edgeFunctions.InvokeAsync<SeasonAnonymizationResponse>(
-            "season-anonymization", new { seasonStartDate = seasonStartDate.ToString("yyyy-MM-dd") });
+            "season-anonymization", JsonContent.Create(new { seasonStartDate = seasonStartDate.ToString("yyyy-MM-dd") }));
 
         return reply.SuccessBody(body => body.Ok)
             ?? new SeasonAnonymizationResponse { Error = reply.ErrorOr(DefaultErrorMessage) };

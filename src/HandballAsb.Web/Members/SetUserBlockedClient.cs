@@ -1,5 +1,6 @@
 using HandballAsb.Web.Caching;
 using HandballAsb.Web.EdgeFunctions;
+using System.Net.Http.Json;
 
 namespace HandballAsb.Web.Members;
 
@@ -14,7 +15,7 @@ public sealed class SetUserBlockedClient(IEdgeFunctions edgeFunctions, Reference
 
     public async Task<SetUserBlockedResponse> SetBlockedAsync(Guid userId, bool blocked)
     {
-        var reply = await edgeFunctions.InvokeAsync<SetUserBlockedResponse>("set-user-blocked", new { userId, blocked });
+        var reply = await edgeFunctions.InvokeAsync<SetUserBlockedResponse>("set-user-blocked", JsonContent.Create(new { userId, blocked }));
         if (reply.Reached)
         {
             referenceData.Invalidate();

@@ -148,7 +148,7 @@ public class EdgeFunctionClientsTests
         Assert.Multiple(
             () => Assert.True(result.Ok),
             () => Assert.Equal("trigger-ffhb-scraper", edgeFunctions.LastName),
-            () => Assert.Null(edgeFunctions.LastPayload));
+            () => Assert.Null(edgeFunctions.LastPayloadJson));
     }
 
     [Fact]
