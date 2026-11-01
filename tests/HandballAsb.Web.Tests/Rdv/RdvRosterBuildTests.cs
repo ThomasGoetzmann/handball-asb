@@ -112,4 +112,37 @@ public class RdvRosterBuildTests
         // Assert
         Assert.Equal(["Alice"], roster.Present.Select(p => p.Name));
     }
+
+    [Fact]
+    public void ReporteLHeureDeSelectionDUnJoueurSelectionne()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var response = Response("present");
+        var selectedAt = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc);
+        var responses = new Dictionary<Guid, ResponseSummary> { [userId] = response };
+        var selection = new Dictionary<Guid, DateTime> { [response.ResponseId] = selectedAt };
+
+        // Act
+        var roster = RdvRoster.Build(Players((userId, "Alice")), responses, selection);
+
+        // Assert
+        var player = Assert.Single(roster.Present);
+        Assert.True(player is { Selected: true } && player.SelectedAt == selectedAt);
+    }
+
+    [Fact]
+    public void LaissePasDHeureDeSelectionPourUnJoueurNonSelectionne()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var responses = new Dictionary<Guid, ResponseSummary> { [userId] = Response("present") };
+
+        // Act
+        var roster = RdvRoster.Build(Players((userId, "Alice")), responses, NoSelection);
+
+        // Assert
+        var player = Assert.Single(roster.Present);
+        Assert.True(player is { Selected: false, SelectedAt: null });
+    }
 }

@@ -194,4 +194,24 @@ public class CalendrierServiceBuildSectionsTests
         var section = Assert.Single(sections);
         Assert.Equal(["SM1", "SM2"], section.Matches.Select(m => m.CompetitionLabel));
     }
+
+    [Fact]
+    public void MatchFenetreEstimeeSeule_ApparaitApresLeMatchDatePrecisementLeDimancheDeSonWeekend()
+    {
+        // Arrange — l'ancre du "Jour à confirmer" est le dimanche : à date égale avec un Match daté
+        // ce dimanche, le jour réel passe d'abord.
+        var estime = Match(
+            estimatedWindowStart: new DateTime(2026, 9, 25),
+            estimatedWindowEnd: new DateTime(2026, 9, 27),
+            opponent: "Estimé");
+        var dimancheReel = Match(startsAt: new DateTime(2026, 9, 27, 14, 0, 0, DateTimeKind.Utc), opponent: "Réel");
+
+        // Act
+        var sections = CalendrierService.BuildSections([estime, dimancheReel], Now);
+
+        // Assert
+        Assert.Equal(
+            [CalendrierSectionKind.Day, CalendrierSectionKind.JourAConfirmer],
+            sections.Select(s => s.Kind));
+    }
 }

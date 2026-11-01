@@ -91,4 +91,25 @@ public class MembersServiceResolveRoleAssignmentTests
         // Assert
         Assert.Equal(RoleAssignmentAction.NoOp, decision.Action);
     }
+
+    [Fact]
+    public void CocherUnRoleDontSeulUneAutreEquipeOuUnAutreRoleExisteInsereUneNouvelleLigne()
+    {
+        // Arrange : ni l'Adhésion d'une autre Équipe (même Rôle) ni celle d'un autre Rôle (même Équipe)
+        // ne correspondent au triplet cherché.
+        var userId = Guid.NewGuid();
+        var teamId = Guid.NewGuid();
+        var otherRoleId = Guid.NewGuid();
+        var memberships = new[]
+        {
+            Membership(userId, Guid.NewGuid(), PlayerRoleId),
+            Membership(userId, teamId, otherRoleId),
+        };
+
+        // Act
+        var decision = MembersService.ResolveRoleAssignment(memberships, teamId, PlayerRoleId, isChecked: true);
+
+        // Assert
+        Assert.Equal(RoleAssignmentAction.Insert, decision.Action);
+    }
 }

@@ -110,4 +110,31 @@ public class ReferenceDataCacheTests
         // Assert
         Assert.Equal(3, calls);
     }
+
+    [Fact]
+    public async Task UnChargementEnEchecNeRetireJamaisLEntreeRemplaceeParUnAutreChargement()
+    {
+        // Arrange : le premier chargement expire, un second le remplace, puis le premier échoue.
+        var time = new ManualTimeProvider();
+        var cache = new ReferenceDataCache(time);
+        var premier = new TaskCompletionSource<int>();
+        var second = new TaskCompletionSource<int>();
+        var calls = 0;
+        _ = cache.GetOrAddAsync("k", Ttl, () => premier.Task);
+        time.Advance(Ttl + TimeSpan.FromSeconds(1));
+        _ = cache.GetOrAddAsync("k", Ttl, () => second.Task);
+
+        // Act
+        premier.SetException(new InvalidOperationException());
+        var reutilise = cache.GetOrAddAsync("k", Ttl, () =>
+        {
+            calls++;
+            return Task.FromResult(0);
+        });
+
+        // Assert : le second chargement est toujours en cache, la fabrique n'est pas rappelée.
+        Assert.Multiple(
+            () => Assert.Same(second.Task, reutilise),
+            () => Assert.Equal(0, calls));
+    }
 }

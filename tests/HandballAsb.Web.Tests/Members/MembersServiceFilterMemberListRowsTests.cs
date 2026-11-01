@@ -115,4 +115,21 @@ public class MembersServiceFilterMemberListRowsTests
         // Assert
         Assert.Equal(["Jojo"], filtered.Select(r => r.DisplayName));
     }
+
+    [Fact]
+    public void FiltreEquipeGardeLesMembresDeCetteEquipeMemeSiLaLigneEnPorteDAutres()
+    {
+        // Arrange : Jojo est Joueur de SM et sans rôle ailleurs ; Zoé n'est sur aucune Équipe.
+        var autre = Guid.NewGuid();
+        var jojo = new MemberListRow(
+            Guid.NewGuid(), "Jojo", IsAdmin: false, IsManager: false, IsVolunteer: false, Blocked: false,
+            [PlayerOnTeam, new MemberTeamRoleCell(autre, "-11", IsPlayer: false, IsCoach: false)]);
+        var rows = new[] { jojo, Row("Zoé", NoRoleOnTeam) };
+
+        // Act
+        var filtered = MembersService.FilterMemberListRows(rows, search: "", MemberTeamFilter.ForTeam(TeamId));
+
+        // Assert
+        Assert.Equal(["Jojo"], filtered.Select(r => r.DisplayName));
+    }
 }

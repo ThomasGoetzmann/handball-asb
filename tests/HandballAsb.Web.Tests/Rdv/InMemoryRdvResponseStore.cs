@@ -10,6 +10,7 @@ internal sealed class InMemoryRdvResponseStore : IRdvResponseStore
     public string? TeamName { get; set; }
     public List<ResponseRow> Responses { get; } = [];
     public HashSet<Guid> SelectedResponseIds { get; } = [];
+    public List<ResponseRow> UpdatedResponses { get; } = [];
 
     public Task<bool> IsActivePlayerAsync(Guid teamId, Guid userId) => Task.FromResult(Players.Contains(userId));
 
@@ -34,7 +35,11 @@ internal sealed class InMemoryRdvResponseStore : IRdvResponseStore
         return Task.CompletedTask;
     }
 
-    public Task UpdateResponseAsync(ResponseRow response) => Task.CompletedTask;
+    public Task UpdateResponseAsync(ResponseRow response)
+    {
+        UpdatedResponses.Add(response);
+        return Task.CompletedTask;
+    }
 
     public Task DeleteResponseAsync(RdvKind kind, Guid rdvId, Guid userId)
     {

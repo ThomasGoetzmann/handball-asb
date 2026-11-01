@@ -83,4 +83,17 @@ public class TrainingServiceComputeSlotOccurrencesInRangeTests
         // Assert : mardi 3 et jeudi 5 novembre, rien d'autre.
         Assert.Equal(2, occurrences.Count);
     }
+
+    [Fact]
+    public void ConvertitLHeureDeFinDuCreneauEnUtc()
+    {
+        // Arrange
+        var slot = MardiSoir();
+
+        // Act
+        var occurrences = TrainingService.ComputeSlotOccurrencesInRange([slot], AMardi, AMardi);
+
+        // Assert : 22h00 Paris (heure d'hiver) = 21h00 UTC.
+        Assert.Equal(new DateTime(2026, 11, 3, 21, 0, 0), Assert.Single(occurrences).EndsAtUtc);
+    }
 }

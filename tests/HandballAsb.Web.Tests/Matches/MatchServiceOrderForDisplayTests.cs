@@ -78,4 +78,33 @@ public class MatchServiceOrderForDisplayTests
         // Assert
         Assert.Equal(["Avant", "EntreLesDeux", "Apres"], ordered.Select(m => m.Opponent));
     }
+
+    [Fact]
+    public void DepartageLesMatchsDeMemeDateParNomDAdversaire()
+    {
+        // Arrange
+        var date = new DateTime(2026, 11, 1);
+        var zoe = Match(date, "Zoé");
+        var alex = Match(date, "Alex");
+
+        // Act
+        var ordered = MatchService.OrderForDisplay([zoe, alex]);
+
+        // Assert
+        Assert.Equal(["Alex", "Zoé"], ordered.Select(m => m.Opponent));
+    }
+
+    [Fact]
+    public void PrefereLaDateReelleALaFenetreEstimee()
+    {
+        // Arrange : la fenêtre estimée de "Date" est lointaine, mais sa date réelle prime.
+        var date = Match(new DateTime(2026, 11, 1), "Date", estimatedWindowStart: new DateTime(2026, 12, 1));
+        var autre = Match(new DateTime(2026, 11, 15), "Autre");
+
+        // Act
+        var ordered = MatchService.OrderForDisplay([autre, date]);
+
+        // Assert
+        Assert.Equal(["Date", "Autre"], ordered.Select(m => m.Opponent));
+    }
 }

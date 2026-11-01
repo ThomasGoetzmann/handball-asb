@@ -142,4 +142,57 @@ public class MembersServiceBuildMemberListRowsTests
         // Assert
         Assert.Equal(["Alex", "Zoé"], rows.Select(r => r.DisplayName));
     }
+
+    [Fact]
+    public void LesColonnesEquipeSontTrieesParNomDEquipe()
+    {
+        // Arrange
+        var user = User("Jojo");
+        var teams = new[] { new TeamRow { Id = Guid.NewGuid(), Name = "SM" }, new TeamRow { Id = Guid.NewGuid(), Name = "-11" } };
+
+        // Act
+        var rows = MembersService.BuildMemberListRows([user], [], teams, Roles, []);
+
+        // Assert
+        Assert.Equal(["-11", "SM"], Assert.Single(rows).TeamRoles.Select(c => c.TeamName));
+    }
+
+    [Fact]
+    public void UnEntraineurActifCocheLaColonneEntraineurSeulement()
+    {
+        // Arrange
+        var user = User("Jojo");
+        var teamId = Guid.NewGuid();
+        var teams = new[] { new TeamRow { Id = teamId, Name = "SM" } };
+        var memberships = new[] { Membership(user.Id, teamId, CoachRoleId) };
+
+        // Act
+        var rows = MembersService.BuildMemberListRows([user], memberships, teams, Roles, []);
+
+        // Assert
+        var cell = Assert.Single(Assert.Single(rows).TeamRoles);
+        Assert.True(cell is { IsPlayer: false, IsCoach: true });
+    }
+
+    [Fact]
+    public void IgnoreLesAdhesionsTermineesEtCellesDesAutresUtilisateurs()
+    {
+        // Arrange : Jojo a une Adhésion terminée ; l'Adhésion active appartient à Zoé.
+        var jojo = User("Jojo");
+        var zoe = User("Zoé");
+        var teamId = Guid.NewGuid();
+        var teams = new[] { new TeamRow { Id = teamId, Name = "SM" } };
+        var memberships = new[]
+        {
+            Membership(jojo.Id, teamId, PlayerRoleId, endDate: new DateTime(2026, 6, 30)),
+            Membership(zoe.Id, teamId, CoachRoleId),
+        };
+
+        // Act
+        var rows = MembersService.BuildMemberListRows([jojo, zoe], memberships, teams, Roles, []);
+
+        // Assert
+        var jojoCell = Assert.Single(rows.Single(r => r.DisplayName == "Jojo").TeamRoles);
+        Assert.True(jojoCell is { IsPlayer: false, IsCoach: false });
+    }
 }

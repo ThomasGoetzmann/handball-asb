@@ -220,4 +220,81 @@ public class TrainingServiceComputeOccurrencesTests
         var premiere = occurrences.Single(o => o.StartsAt == materialized.StartsAt);
         Assert.Same(materialized, premiere.Materialized);
     }
+
+    [Fact]
+    public void InclutLOccurrenceDuDernierJourDeLHorizon()
+    {
+        // Arrange : la borne haute de l'horizon est incluse.
+        var nowParis = AMardi.AddDays(-1);
+        var slot = MardiSoir();
+
+        // Act
+        var occurrences = TrainingService.ComputeOccurrences([slot], [], [], nowParis, AMardi, NextDay);
+
+        // Assert
+        Assert.Contains(occurrences, o => o.StartsAt.Date == AMardi.Date);
+    }
+
+    [Fact]
+    public void NeGenereUneOccurrenceQueLesJoursDuCreneau()
+    {
+        // Arrange
+        var nowParis = AMardi.AddHours(8);
+        var slot = MardiSoir();
+
+        // Act : une semaine complète, un seul mardi.
+        var occurrences = TrainingService.ComputeOccurrences(
+            [slot], [], [], nowParis, nowParis.Date.AddDays(6), NextDay);
+
+        // Assert
+        Assert.Equal([new DateTime(2026, 11, 3, 19, 0, 0)], occurrences.Select(o => o.StartsAt));
+    }
+
+    [Fact]
+    public void GardeLesOccurrencesAvantEtApresUnePlageAnnulee()
+    {
+        // Arrange : Annulation du seul mardi 10 novembre.
+        var nowParis = AMardi.AddHours(8);
+        var slot = MardiSoir();
+        var cancellation = new TrainingCancellationRow
+        {
+            TeamId = slot.TeamId,
+            StartDate = AMardi.AddDays(7),
+            EndDate = AMardi.AddDays(7),
+            Reason = "Vacances",
+        };
+
+        // Act
+        var occurrences = TrainingService.ComputeOccurrences(
+            [slot], [cancellation], [], nowParis, nowParis.Date.AddDays(21), NextDay);
+
+        // Assert
+        Assert.Equal(
+            [new DateTime(2026, 11, 3, 19, 0, 0), new DateTime(2026, 11, 17, 19, 0, 0), new DateTime(2026, 11, 24, 19, 0, 0)],
+            occurrences.Select(o => o.StartsAt));
+    }
+
+    [Fact]
+    public void InclutUnEntrainementManuelLeDernierJourDeLHorizon()
+    {
+        // Arrange : le jeudi 5 novembre est la borne haute de l'horizon.
+        var nowParis = AMardi.AddHours(8);
+        var slot = MardiSoir();
+        var manualTraining = new TrainingRow
+        {
+            Id = Guid.NewGuid(),
+            TeamId = slot.TeamId,
+            StartsAt = new DateTime(2026, 11, 5, 18, 0, 0),
+            EndsAt = new DateTime(2026, 11, 5, 20, 0, 0),
+            Source = TrainingSource.Manual,
+            Cancelled = false,
+        };
+
+        // Act
+        var occurrences = TrainingService.ComputeOccurrences(
+            [slot], [], [manualTraining], nowParis, new DateTime(2026, 11, 5), NextDay);
+
+        // Assert
+        Assert.Contains(occurrences, o => o.StartsAt == manualTraining.StartsAt);
+    }
 }

@@ -86,4 +86,17 @@ public class TrainingServiceResolveCreateTargetTeamIdTests
         // Assert
         Assert.Null(target);
     }
+
+    [Fact]
+    public void EquipeSelectionneeAbsenteDesEquipes_NeCibleAucuneEquipe()
+    {
+        // Arrange
+        var teams = new[] { new TeamOption(Guid.NewGuid(), "SM", IsPlayer: false, IsCoachOrAdmin: true) };
+
+        // Act
+        var target = TrainingService.ResolveCreateTargetTeamId(teams, selectedTeamId: Guid.NewGuid());
+
+        // Assert
+        Assert.Null(target);
+    }
 }

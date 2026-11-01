@@ -117,4 +117,24 @@ public class MembersServiceBuildSeasonAnonymizationSummariesTests
         // Assert
         Assert.Equal(new DateTime(2024, 7, 1, 0, 0, 0, DateTimeKind.Utc), summaries[0].SeasonStartDate);
     }
+
+    [Fact]
+    public void PlusieursPassagesPourUneSaison_RetientLePlusRecent()
+    {
+        // Arrange
+        var seasonStart = new DateTime(2024, 7, 1, 0, 0, 0, DateTimeKind.Utc);
+        var ancien = new DateTime(2025, 8, 1, 0, 0, 0, DateTimeKind.Utc);
+        var recent = new DateTime(2025, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+        var audits = new[]
+        {
+            new SeasonAnonymizationRow { SeasonStartDate = seasonStart, PerformedBy = Guid.NewGuid(), PerformedAt = recent },
+            new SeasonAnonymizationRow { SeasonStartDate = seasonStart, PerformedBy = Guid.NewGuid(), PerformedAt = ancien },
+        };
+
+        // Act
+        var summaries = MembersService.BuildSeasonAnonymizationSummaries([], [], [], audits, [], Now);
+
+        // Assert
+        Assert.Equal(recent, Assert.Single(summaries).LastPerformedAt);
+    }
 }

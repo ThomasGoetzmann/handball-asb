@@ -195,4 +195,18 @@ public class MatchServiceFilterByHorizonTests
         // Assert
         Assert.Equal(["FenetrePassee"], filtered.Select(m => m.Opponent));
     }
+
+    [Fact]
+    public void GardeLeMatchSansDateReelleDontLaFenetreEstimeeEstExactementSurLeCutoff()
+    {
+        // Arrange
+        var surLeCutoff = Match(null, "SurLeCutoff", estimatedWindowStart: Now.AddMonths(1));
+
+        // Act
+        var filtered = MatchService.FilterByHorizon(
+            [surLeCutoff], MatchDisplayHorizon.OneMonth, PastRdvVisibilityPreference.NextDay, Now);
+
+        // Assert
+        Assert.Equal(["SurLeCutoff"], filtered.Select(m => m.Opponent));
+    }
 }

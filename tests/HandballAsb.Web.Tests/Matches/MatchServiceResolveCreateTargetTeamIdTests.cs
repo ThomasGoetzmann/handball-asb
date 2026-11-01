@@ -110,4 +110,19 @@ public class MatchServiceResolveCreateTargetTeamIdTests
         // Assert
         Assert.Null(target);
     }
+
+    [Fact]
+    public void CompetitionDontLEquipeEstAbsenteDesEquipes_NeCibleAucuneEquipe()
+    {
+        // Arrange
+        var competitionId = Guid.NewGuid();
+        var teams = new[] { new TeamOption(Guid.NewGuid(), "SM", IsPlayer: false, IsCoachOrAdmin: true) };
+        var competitions = new[] { new MatchCompetitionOption(competitionId, Guid.NewGuid(), "SM1") };
+
+        // Act
+        var target = MatchService.ResolveCreateTargetTeamId(teams, competitions, competitionId);
+
+        // Assert
+        Assert.Null(target);
+    }
 }

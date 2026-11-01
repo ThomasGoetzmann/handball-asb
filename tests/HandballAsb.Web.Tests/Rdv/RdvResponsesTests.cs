@@ -236,4 +236,37 @@ public class RdvResponsesTests
         // Assert
         Assert.Equal("present", _store.Responses.Single().Value);
     }
+
+    [Fact]
+    public async Task EnregistreLaPremiereReponseSurLeBonRdvPourUnMatch()
+    {
+        // Arrange
+        _store.Players.Add(_joueur);
+        var matchId = Guid.NewGuid();
+
+        // Act
+        await Sut().RespondAsync(RdvKind.Match, _teamId, _joueur, "present", Now.AddDays(1), () => Task.FromResult(matchId));
+
+        // Assert
+        var response = _store.Responses.Single();
+        Assert.Multiple(
+            () => Assert.Equal(matchId, response.MatchId),
+            () => Assert.Null(response.TrainingId));
+    }
+
+    [Fact]
+    public async Task ChangerDAvisPersisteLaReponseModifiee()
+    {
+        // Arrange
+        _store.Players.Add(_joueur);
+        var matchId = Guid.NewGuid();
+        await Sut().RespondAsync(RdvKind.Match, _teamId, _joueur, "present", Now.AddDays(1), () => Task.FromResult(matchId));
+
+        // Act
+        await Sut().RespondAsync(RdvKind.Match, _teamId, _joueur, "absent", Now.AddDays(1), () => Task.FromResult(matchId));
+
+        // Assert
+        var updated = Assert.Single(_store.UpdatedResponses);
+        Assert.Equal("absent", updated.Value);
+    }
 }

@@ -146,4 +146,169 @@ public class AttendanceStatsSorterTests
         // Assert
         Assert.Equal(["Alex", "Bea", "Zoé"], sorted.Select(r => r.DisplayName));
     }
+
+    // Alex a 1/2 (50 %, produit 2), Zoé a 3/10 (30 %, produit 30) : l'ordre par taux (Zoé, Alex) diffère
+    // de l'ordre par nom (Alex, Zoé) et de celui d'un produit ou d'un numérateur brut.
+    private static AttendanceStatsRow[] TauxALOppose(Func<string, int, int, AttendanceStatsRow> build) =>
+        [build("Alex", 1, 2), build("Zoé", 3, 10)];
+
+    [Fact]
+    public void TauxDePresence_Croissant_TrieParTauxEtNonParNom()
+    {
+        // Arrange
+        var rows = TauxALOppose((name, num, den) => Row(name, num, den, 0));
+
+        // Act
+        var sorted = AttendanceStatsSorter.Sort(rows, AttendanceStatsSortColumn.AttendanceRate, descending: false);
+
+        // Assert
+        Assert.Equal(["Zoé", "Alex"], sorted.Select(r => r.DisplayName));
+    }
+
+    [Fact]
+    public void TauxDePresence_Descendant_TrieDuPlusHautAuPlusBas()
+    {
+        // Arrange
+        var rows = TauxALOppose((name, num, den) => Row(name, num, den, 0));
+
+        // Act
+        var sorted = AttendanceStatsSorter.Sort(rows, AttendanceStatsSortColumn.AttendanceRate, descending: true);
+
+        // Assert
+        Assert.Equal(["Alex", "Zoé"], sorted.Select(r => r.DisplayName));
+    }
+
+    [Fact]
+    public void TauxDePresence_AucunEntrainementPasse_NePasseJamaisAvantUnZeroPourCentReel()
+    {
+        // Arrange : 0/0 doit valoir 0 % (pas NaN, qui se classerait avant tout) ; l'égalité se joue au nom.
+        var rows = new[] { Row("Zoé", 0, 0, 0), Row("Alex", 0, 4, 0) };
+
+        // Act
+        var sorted = AttendanceStatsSorter.Sort(rows, AttendanceStatsSortColumn.AttendanceRate, descending: false);
+
+        // Assert
+        Assert.Equal(["Alex", "Zoé"], sorted.Select(r => r.DisplayName));
+    }
+
+    [Fact]
+    public void Fiabilite_Croissant_TrieParTauxEtNonParNom()
+    {
+        // Arrange
+        var rows = TauxALOppose((name, num, den) => Row(name, 0, 0, 0, num, den));
+
+        // Act
+        var sorted = AttendanceStatsSorter.Sort(rows, AttendanceStatsSortColumn.ReliabilityRate, descending: false);
+
+        // Assert
+        Assert.Equal(["Zoé", "Alex"], sorted.Select(r => r.DisplayName));
+    }
+
+    [Fact]
+    public void Fiabilite_Descendant_TrieDuPlusHautAuPlusBas()
+    {
+        // Arrange
+        var rows = TauxALOppose((name, num, den) => Row(name, 0, 0, 0, num, den));
+
+        // Act
+        var sorted = AttendanceStatsSorter.Sort(rows, AttendanceStatsSortColumn.ReliabilityRate, descending: true);
+
+        // Assert
+        Assert.Equal(["Alex", "Zoé"], sorted.Select(r => r.DisplayName));
+    }
+
+    [Fact]
+    public void Fiabilite_AucunRdvPasse_NePasseJamaisAvantUnZeroPourCentReel()
+    {
+        // Arrange
+        var rows = new[] { Row("Zoé", 0, 0, 0, 0, 0), Row("Alex", 0, 0, 0, 0, 4) };
+
+        // Act
+        var sorted = AttendanceStatsSorter.Sort(rows, AttendanceStatsSortColumn.ReliabilityRate, descending: false);
+
+        // Assert
+        Assert.Equal(["Alex", "Zoé"], sorted.Select(r => r.DisplayName));
+    }
+
+    [Fact]
+    public void Selections_Croissant_TrieDuMoinsAuPlusSelectionne()
+    {
+        // Arrange
+        var rows = new[] { Row("Alex", 0, 0, 5), Row("Zoé", 0, 0, 2) };
+
+        // Act
+        var sorted = AttendanceStatsSorter.Sort(rows, AttendanceStatsSortColumn.CompetitionSelections, descending: false, Sm1Id);
+
+        // Assert
+        Assert.Equal(["Zoé", "Alex"], sorted.Select(r => r.DisplayName));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Selections_EgaliteDeSelections_DepartageParNom(bool descending)
+    {
+        // Arrange
+        var rows = new[] { Row("Zoé", 0, 0, 3), Row("Alex", 0, 0, 3) };
+
+        // Act
+        var sorted = AttendanceStatsSorter.Sort(rows, AttendanceStatsSortColumn.CompetitionSelections, descending, Sm1Id);
+
+        // Assert
+        Assert.Equal(["Alex", "Zoé"], sorted.Select(r => r.DisplayName));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Autre_EgaliteDeSelections_DepartageParNom(bool descending)
+    {
+        // Arrange
+        var rows = new[]
+        {
+            Row("Zoé", 0, 0, 0) with { OtherSelections = new OtherSelectionStat(2, 3) },
+            Row("Alex", 0, 0, 0) with { OtherSelections = new OtherSelectionStat(2, 3) },
+        };
+
+        // Act
+        var sorted = AttendanceStatsSorter.Sort(rows, AttendanceStatsSortColumn.OtherSelections, descending);
+
+        // Assert
+        Assert.Equal(["Alex", "Zoé"], sorted.Select(r => r.DisplayName));
+    }
+
+    [Theory]
+    [InlineData(AttendanceStatsSortColumn.AttendanceRate)]
+    [InlineData(AttendanceStatsSortColumn.ReliabilityRate)]
+    public void TauxEgaux_DepartageParNom_EnCroissantEtEnDescendant(AttendanceStatsSortColumn column)
+    {
+        // Arrange
+        var rows = new[] { Row("Zoé", 1, 2, 0, 1, 2), Row("Alex", 1, 2, 0, 1, 2) };
+
+        // Act
+        var croissant = AttendanceStatsSorter.Sort(rows, column, descending: false);
+        var descendant = AttendanceStatsSorter.Sort(rows, column, descending: true);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(["Alex", "Zoé"], croissant.Select(r => r.DisplayName)),
+            () => Assert.Equal(["Alex", "Zoé"], descendant.Select(r => r.DisplayName)));
+    }
+
+    [Fact]
+    public void Selections_CompetitionAbsenteDeLaLigne_CompteZeroSelection()
+    {
+        // Arrange : Zoé n'a aucune stat de Compétition, Alex a des Sélections dans une autre.
+        var rows = new[]
+        {
+            Row("Alex", 0, 0, 5),
+            new AttendanceStatsRow(Guid.NewGuid(), "Zoé", 0, 0, [], 0, 0),
+        };
+
+        // Act
+        var sorted = AttendanceStatsSorter.Sort(rows, AttendanceStatsSortColumn.CompetitionSelections, descending: false, Guid.NewGuid());
+
+        // Assert : égalité à 0, départagée par le nom.
+        Assert.Equal(["Alex", "Zoé"], sorted.Select(r => r.DisplayName));
+    }
 }

@@ -70,4 +70,20 @@ public class ProfileServiceBuildMembershipRowsTests
         // Assert
         Assert.Empty(rows);
     }
+
+    [Fact]
+    public void TrieLesEquipesParNom()
+    {
+        // Arrange
+        var sm = Guid.NewGuid();
+        var moins11 = Guid.NewGuid();
+        var teamNameById = new Dictionary<Guid, string> { [sm] = "SM", [moins11] = "-11" };
+
+        // Act
+        var rows = ProfileService.BuildMembershipRows(
+            [Membership(sm, PlayerRoleId), Membership(moins11, PlayerRoleId)], teamNameById, RoleNameById);
+
+        // Assert
+        Assert.Equal(["-11", "SM"], rows.Select(r => r.TeamName));
+    }
 }

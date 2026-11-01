@@ -35,4 +35,14 @@ public class SelectionServiceIsSelectionReadOnlyTests
         // Assert
         Assert.True(readOnly);
     }
+
+    [Fact]
+    public void EstFigeeExactementAuCoupDEnvoi()
+    {
+        // Act
+        var readOnly = SelectionService.IsSelectionReadOnly(StartsAt, StartsAt);
+
+        // Assert
+        Assert.True(readOnly);
+    }
 }

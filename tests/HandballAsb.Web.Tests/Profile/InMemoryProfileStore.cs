@@ -10,6 +10,7 @@ internal sealed class InMemoryProfileStore : IProfileStore
     public List<MembershipRow> Memberships { get; } = [];
     public Dictionary<Guid, string> TeamNames { get; } = [];
     public Dictionary<Guid, string> RoleNames { get; } = [];
+    public List<UserRow> UpdatedUsers { get; } = [];
 
     public Task<UserRow?> FindUserAsync(Guid userId) =>
         Task.FromResult(Users.SingleOrDefault(u => u.Id == userId));
@@ -25,6 +26,7 @@ internal sealed class InMemoryProfileStore : IProfileStore
 
     public Task UpdateUserAsync(UserRow user)
     {
+        UpdatedUsers.Add(user);
         Users.RemoveAll(u => u.Id == user.Id);
         Users.Add(user);
         return Task.CompletedTask;
