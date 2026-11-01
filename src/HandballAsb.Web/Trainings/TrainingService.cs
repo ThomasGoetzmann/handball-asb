@@ -132,11 +132,10 @@ public sealed class TrainingService
     /// </summary>
     public async Task RespondAsync(Guid teamId, TrainingCardViewModel occurrence, Guid currentUserId, string value)
     {
-        await _responses.RespondAsync(
+        await _listCache.WriteAsync(() => _responses.RespondAsync(
             RdvKind.Training, teamId, currentUserId, value, occurrence.EndsAt,
             async () => occurrence.TrainingId
-                ?? (await MaterializeAsync(teamId, occurrence.StartsAt, occurrence.EndsAt)).Id);
-        _listCache.Clear();
+                ?? (await MaterializeAsync(teamId, occurrence.StartsAt, occurrence.EndsAt)).Id));
     }
 
     /// <summary>
@@ -145,8 +144,7 @@ public sealed class TrainingService
     /// </summary>
     public async Task CreateManualAsync(Guid teamId, DateTime startsAt, DateTime endsAt, string? label)
     {
-        await _client.From<TrainingRow>().Insert(BuildManualTraining(teamId, startsAt, endsAt, label));
-        _listCache.Clear();
+        await _listCache.WriteAsync(() => _client.From<TrainingRow>().Insert(BuildManualTraining(teamId, startsAt, endsAt, label)));
     }
 
     /// <summary>Ligne `training` par id, pour préremplir le formulaire de modification (issue #27).</summary>
@@ -167,8 +165,7 @@ public sealed class TrainingService
             ?? throw new InvalidOperationException($"Entraînement {trainingId} introuvable.");
 
         var updated = ApplyManualUpdate(training, startsAt, endsAt, label);
-        await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Update(updated);
-        _listCache.Clear();
+        await _listCache.WriteAsync(() => _client.From<TrainingRow>().Where(t => t.Id == trainingId).Update(updated));
     }
 
     /// <summary>
@@ -187,8 +184,7 @@ public sealed class TrainingService
             throw new InvalidOperationException("Seul un Entraînement manuel peut être supprimé.");
         }
 
-        await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Delete();
-        _listCache.Clear();
+        await _listCache.WriteAsync(() => _client.From<TrainingRow>().Where(t => t.Id == trainingId).Delete());
     }
 
     /// <summary>
@@ -197,8 +193,7 @@ public sealed class TrainingService
     /// </summary>
     public async Task CancelResponseAsync(Guid trainingId, DateTime endsAt, Guid currentUserId)
     {
-        await _responses.CancelResponseAsync(RdvKind.Training, trainingId, endsAt, currentUserId);
-        _listCache.Clear();
+        await _listCache.WriteAsync(() => _responses.CancelResponseAsync(RdvKind.Training, trainingId, endsAt, currentUserId));
     }
 
     /// <summary>
@@ -244,24 +239,25 @@ public sealed class TrainingService
             Reason = string.IsNullOrWhiteSpace(reason) ? TrainingSchedule.DefaultCancellationReason : reason.Trim(),
             CreatedBy = createdByUserId,
         };
-        await _client.From<TrainingCancellationRow>().Insert(cancellation);
-
-        var trainings = (await _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get()).Models.ToList();
-        var slots = (await _client.From<RecurringSlotRow>().Where(s => s.TeamId == teamId).Get()).Models;
-        var plan = TrainingSchedule.PlanCancellation(slots, trainings, cancellation.StartDate, cancellation.EndDate);
-
-        foreach (var training in plan.ToCancel)
+        await _listCache.WriteAsync(async () =>
         {
-            training.Cancelled = true;
-            await _client.From<TrainingRow>().Where(t => t.Id == training.Id).Update(training);
-        }
+            await _client.From<TrainingCancellationRow>().Insert(cancellation);
 
-        foreach (var (startsAtUtc, endsAtUtc) in plan.ToMaterialize)
-        {
-            await MaterializeAsync(teamId, startsAtUtc, endsAtUtc, cancelled: true);
-        }
+            var trainings = (await _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get()).Models.ToList();
+            var slots = (await _client.From<RecurringSlotRow>().Where(s => s.TeamId == teamId).Get()).Models;
+            var plan = TrainingSchedule.PlanCancellation(slots, trainings, cancellation.StartDate, cancellation.EndDate);
 
-        _listCache.Clear();
+            foreach (var training in plan.ToCancel)
+            {
+                training.Cancelled = true;
+                await _client.From<TrainingRow>().Where(t => t.Id == training.Id).Update(training);
+            }
+
+            foreach (var (startsAtUtc, endsAtUtc) in plan.ToMaterialize)
+            {
+                await MaterializeAsync(teamId, startsAtUtc, endsAtUtc, cancelled: true);
+            }
+        });
     }
 
     /// <summary>
@@ -276,9 +272,7 @@ public sealed class TrainingService
             ?? throw new InvalidOperationException($"Entraînement {trainingId} introuvable.");
 
         training.Cancelled = false;
-        await _client.From<TrainingRow>().Where(t => t.Id == trainingId).Update(training);
-
-        _listCache.Clear();
+        await _listCache.WriteAsync(() => _client.From<TrainingRow>().Where(t => t.Id == trainingId).Update(training));
     }
 
     /// <summary>

@@ -50,8 +50,7 @@ public sealed class ProfileService
         var user = await LoadOwnUserAsync(userId);
         user.DisplayName = normalized;
 
-        await _store.UpdateUserAsync(user);
-        _referenceData.Invalidate();
+        await _referenceData.WriteAsync(() => _store.UpdateUserAsync(user));
     }
 
     /// <summary>

@@ -120,20 +120,13 @@ public sealed class SelectionService
     /// </summary>
     public async Task SetSelectedAsync(Guid responseId, bool selected, Guid currentUserId)
     {
-        if (selected)
-        {
-            await _client.From<MatchSelectionRow>().Insert(new MatchSelectionRow
+        await _matchListCache.WriteAsync(() => selected
+            ? _client.From<MatchSelectionRow>().Insert(new MatchSelectionRow
             {
                 ResponseId = responseId,
                 SelectedBy = currentUserId,
-            });
-        }
-        else
-        {
-            await _client.From<MatchSelectionRow>().Where(s => s.ResponseId == responseId).Delete();
-        }
-
-        _matchListCache.Clear();
+            })
+            : _client.From<MatchSelectionRow>().Where(s => s.ResponseId == responseId).Delete());
     }
 
     /// <summary>

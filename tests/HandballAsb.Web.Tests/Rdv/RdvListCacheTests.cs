@@ -112,7 +112,7 @@ public class RdvListCacheTests
     }
 
     [Fact]
-    public async Task ClearInvalideToutesLesEquipes()
+    public async Task WriteAsync_EcritureReussie_InvalideLaListeEnCache()
     {
         // Arrange
         var cache = new RdvListCache<int>(new ManualTimeProvider());
@@ -120,10 +120,27 @@ public class RdvListCacheTests
         await cache.GetOrLoadAsync(TeamId, UserId, "NextDay", loader.LoadAsync);
 
         // Act
-        cache.Clear();
+        await cache.WriteAsync(() => Task.CompletedTask);
         await cache.GetOrLoadAsync(TeamId, UserId, "NextDay", loader.LoadAsync);
 
         // Assert
         Assert.Equal(2, loader.Calls);
+    }
+
+    [Fact]
+    public async Task WriteAsync_EcritureEnEchec_GardeLaListeEtRelaieLErreur()
+    {
+        // Arrange
+        var cache = new RdvListCache<int>(new ManualTimeProvider());
+        var loader = new Loader();
+        await cache.GetOrLoadAsync(TeamId, UserId, "NextDay", loader.LoadAsync);
+
+        // Act
+        var act = () => cache.WriteAsync(() => throw new InvalidOperationException("refusé"));
+        await Assert.ThrowsAsync<InvalidOperationException>(act);
+        await cache.GetOrLoadAsync(TeamId, UserId, "NextDay", loader.LoadAsync);
+
+        // Assert
+        Assert.Equal(1, loader.Calls);
     }
 }
