@@ -8,7 +8,7 @@ public interface IEdgeFunctions
 {
     Task<EdgeFunctionReply<TResponse>> InvokeAsync<TResponse>(
         string name,
-        object? payload,
+        HttpContent? content,
         EdgeFunctionAuth auth = EdgeFunctionAuth.Session)
         where TResponse : class, IEdgeFunctionResponse;
 }

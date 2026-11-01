@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text;
 using HandballAsb.Web.EdgeFunctions;
 using Microsoft.Extensions.Configuration;
@@ -27,7 +28,7 @@ public class HttpEdgeFunctionsTests
         var edgeFunctions = Create(handler);
 
         // Act
-        await edgeFunctions.InvokeAsync<TestResponse>("ma-fonction", new { a = 1 });
+        await edgeFunctions.InvokeAsync<TestResponse>("ma-fonction", JsonContent.Create(new { a = 1 }));
 
         // Assert
         Assert.Multiple(
@@ -43,7 +44,7 @@ public class HttpEdgeFunctionsTests
         var edgeFunctions = Create(handler, accessToken: null);
 
         // Act
-        await edgeFunctions.InvokeAsync<TestResponse>("ma-fonction", new { a = 1 }, EdgeFunctionAuth.Anon);
+        await edgeFunctions.InvokeAsync<TestResponse>("ma-fonction", JsonContent.Create(new { a = 1 }), EdgeFunctionAuth.Anon);
 
         // Assert
         Assert.Multiple(
@@ -73,7 +74,7 @@ public class HttpEdgeFunctionsTests
         var edgeFunctions = Create(handler);
 
         // Act
-        await edgeFunctions.InvokeAsync<TestResponse>("ma-fonction", new { matchId = 42 });
+        await edgeFunctions.InvokeAsync<TestResponse>("ma-fonction", JsonContent.Create(new { matchId = 42 }));
 
         // Assert
         Assert.Equal("""{"matchId":42}""", handler.RequestBody);
@@ -94,7 +95,7 @@ public class HttpEdgeFunctionsTests
     }
 
     [Fact]
-    public async Task SessionAbsente_NEnvoieRienEtNeJoignaitPasLaFonction()
+    public async Task SessionAbsente_NAppellePasLaFonction()
     {
         // Arrange
         var handler = new StubHttpMessageHandler(HttpStatusCode.OK, "{}");

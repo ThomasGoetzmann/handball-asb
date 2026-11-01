@@ -21,7 +21,7 @@ public sealed class HttpEdgeFunctions : IEdgeFunctions
 
     public async Task<EdgeFunctionReply<TResponse>> InvokeAsync<TResponse>(
         string name,
-        object? payload,
+        HttpContent? content,
         EdgeFunctionAuth auth = EdgeFunctionAuth.Session)
         where TResponse : class, IEdgeFunctionResponse
     {
@@ -35,10 +35,7 @@ public sealed class HttpEdgeFunctions : IEdgeFunctions
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, $"{_supabaseUrl}/functions/v1/{name}");
-            if (payload is not null)
-            {
-                request.Content = JsonContent.Create(payload);
-            }
+            request.Content = content;
 
             request.Headers.Add("apikey", _anonKey);
             request.Headers.Add("Authorization", $"Bearer {bearer}");
