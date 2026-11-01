@@ -1,11 +1,12 @@
 using System.Text.Json.Serialization;
+using HandballAsb.Web.EdgeFunctions;
 
 namespace HandballAsb.Web.Auth;
 
 /// <summary>
 /// Réponse de l'Edge Function <c>login</c> (supabase/functions/login).
 /// </summary>
-public sealed class GenerateLoginLinkResponse
+public sealed class GenerateLoginLinkResponse : IEdgeFunctionResponse
 {
     [JsonPropertyName("hashed_token")]
     public string? HashedToken { get; set; }

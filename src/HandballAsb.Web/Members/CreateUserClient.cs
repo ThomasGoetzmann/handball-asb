@@ -1,5 +1,5 @@
 using HandballAsb.Web.Caching;
-using System.Net.Http.Json;
+using HandballAsb.Web.EdgeFunctions;
 
 namespace HandballAsb.Web.Members;
 
@@ -12,25 +12,9 @@ namespace HandballAsb.Web.Members;
 /// (playerTeamIds/coachTeamIds) et Rôles globaux Bénévole/Responsable (globalRoles) créés dans le
 /// même appel que l'identité — jamais en plusieurs étapes séparées.
 /// </summary>
-public sealed class CreateUserClient
+public sealed class CreateUserClient(IEdgeFunctions edgeFunctions, ReferenceDataService referenceData)
 {
     private const string DefaultErrorMessage = "Impossible de créer l'Utilisateur. Réessaie dans un instant.";
-
-    private readonly HttpClient _httpClient = new();
-    private readonly Supabase.Client _client;
-    private readonly ReferenceDataService _referenceData;
-    private readonly string _supabaseUrl;
-    private readonly string _anonKey;
-
-    public CreateUserClient(Supabase.Client client, ReferenceDataService referenceData, IConfiguration configuration)
-    {
-        _client = client;
-        _referenceData = referenceData;
-        _supabaseUrl = configuration["Supabase:Url"]
-            ?? throw new InvalidOperationException("Configuration manquante : Supabase:Url (wwwroot/appsettings.json).");
-        _anonKey = configuration["Supabase:AnonKey"]
-            ?? throw new InvalidOperationException("Configuration manquante : Supabase:AnonKey (wwwroot/appsettings.json).");
-    }
 
     public async Task<CreateUserResponse> CreateAsync(
         string email,
@@ -39,35 +23,14 @@ public sealed class CreateUserClient
         IReadOnlyList<Guid> coachTeamIds,
         IReadOnlyList<string> globalRoles)
     {
-        var accessToken = _client.Auth.CurrentSession?.AccessToken;
-        if (accessToken is null)
+        var reply = await edgeFunctions.InvokeAsync<CreateUserResponse>(
+            "create-user", new { email, displayName, playerTeamIds, coachTeamIds, globalRoles });
+        if (reply.Reached)
         {
-            return new CreateUserResponse { Error = DefaultErrorMessage };
+            referenceData.Invalidate();
         }
 
-        try
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"{_supabaseUrl}/functions/v1/create-user")
-            {
-                Content = JsonContent.Create(new { email, displayName, playerTeamIds, coachTeamIds, globalRoles }),
-            };
-            request.Headers.Add("apikey", _anonKey);
-            request.Headers.Add("Authorization", $"Bearer {accessToken}");
-
-            var response = await _httpClient.SendAsync(request);
-            _referenceData.Invalidate();
-            var body = await response.Content.ReadFromJsonAsync<CreateUserResponse>();
-
-            if (!response.IsSuccessStatusCode || body?.Id is null)
-            {
-                return new CreateUserResponse { Error = body?.Error ?? DefaultErrorMessage };
-            }
-
-            return body;
-        }
-        catch (Exception)
-        {
-            return new CreateUserResponse { Error = DefaultErrorMessage };
-        }
+        return reply.SuccessBody(body => body.Id is not null)
+            ?? new CreateUserResponse { Error = reply.ErrorOr(DefaultErrorMessage) };
     }
 }
