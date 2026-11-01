@@ -6,6 +6,7 @@ using HandballAsb.Web.Auth;
 using HandballAsb.Web.Caching;
 using HandballAsb.Web.Calendrier;
 using HandballAsb.Web.Device;
+using HandballAsb.Web.EdgeFunctions;
 using HandballAsb.Web.Matches;
 using HandballAsb.Web.Members;
 using HandballAsb.Web.Profile;
@@ -57,6 +58,10 @@ builder.Services.AddScoped<ReferenceDataService>();
 builder.Services.AddScoped<PermissionChecker>();
 builder.Services.AddScoped<IAccessStore, SupabaseAccessStore>();
 builder.Services.AddScoped<Access>();
+builder.Services.AddScoped<IEdgeFunctions>(sp => new HttpEdgeFunctions(
+    builder.Configuration,
+    new HttpClient(),
+    () => sp.GetRequiredService<Client>().Auth.CurrentSession?.AccessToken));
 builder.Services.AddScoped<LoginLinkClient>();
 builder.Services.AddScoped<IRdvResponseStore, SupabaseRdvResponseStore>();
 builder.Services.AddScoped<RdvResponses>();
