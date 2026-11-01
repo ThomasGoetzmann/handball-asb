@@ -20,6 +20,20 @@ Vient en complément de [CODING_GUIDELINES.md](./CODING_GUIDELINES.md), qui s'ap
 - bUnit : hériter de `ComponentTestContext`, qui fournit des doubles pour la session (`IAuthSession`), les Permissions, le Profil (`IProfileStore`) et le stockage de l'appareil.
   Une page qui charge ses données via un service adossé à Supabase n'est pas testable ainsi tant que ce service n'a pas de seam.
 
+## Tests de mutation (Stryker.NET)
+
+Complète la couverture : elle dit quelles lignes sont exécutées, Stryker dit si les tests détectent un changement de comportement. Mesure ponctuelle, hors CI et hors hook Stop.
+
+```
+dotnet tool restore
+cd tests/HandballAsb.Scraper.Tests
+dotnet dotnet-stryker
+```
+
+- Configuré pour `HandballAsb.Scraper` (`stryker-config.json`). Le projet de tests utilise Microsoft Testing Platform, d'où `test-runner: mtp` (en preview côté Stryker).
+- Rapport HTML dans `StrykerOutput/` (ignoré par git).
+- Un mutant survivant n'est pas forcément un test manquant : les messages de log et les mutants équivalents sont du bruit.
+
 ## Nommage
 
 - Le nom d'un test est une phrase en français qui décrit le comportement attendu, pas l'implémentation.

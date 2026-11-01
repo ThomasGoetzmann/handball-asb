@@ -1,0 +1,7 @@
+{
+  "stryker-config": {
+    "project": "HandballAsb.Scraper.csproj",
+    "test-runner": "mtp",
+    "reporters": ["html", "json", "progress"]
+  }
+}

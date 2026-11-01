@@ -13,3 +13,6 @@ obj/
 
 # Généré par le workflow de déploiement (issue #106) — jamais committé.
 src/HandballAsb.Web/wwwroot/build-info.json
+
+# Stryker
+StrykerOutput/
