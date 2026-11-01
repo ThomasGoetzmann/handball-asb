@@ -1,19 +1,26 @@
 // Couverture de CONSTRAINTS.md : plancher par projet, puis lignes modifiées depuis la base.
 // Ne bloque jamais : c'est l'appelant qui décide quoi faire d'un code de sortie 1.
-// Usage : dotnet run scripts/CoverageCheck.cs -- [--base <ref>] <rapport.cobertura.xml>...
+// Avec --ratchet, un plancher que la mesure dépasse de plus de la tolérance est relevé dans CONSTRAINTS.md (jamais baissé).
+// Usage : dotnet run scripts/CoverageCheck.cs -- [--base <ref>] [--ratchet] <rapport.cobertura.xml>...
 // Sortie : 0 conforme, 1 sous un seuil, 2 impossible à exécuter.
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
+const double ratchetTolerance = 0.5;
 var baseRef = "origin/main";
+var ratchet = false;
 var reports = new List<string>();
 for (var i = 0; i < args.Length; i++)
 {
     if (args[i] == "--base" && i + 1 < args.Length)
     {
         baseRef = args[++i];
+    }
+    else if (args[i] == "--ratchet")
+    {
+        ratchet = true;
     }
     else
     {
@@ -52,6 +59,7 @@ var changedThreshold = double.Parse(changedThresholdMatch.Groups[1].Value, Cultu
 // Lignes mesurées par fichier : numéro de ligne -> nombre de passages.
 var coverage = new Dictionary<string, Dictionary<int, int>>();
 var summary = new List<string>();
+var rates = new Dictionary<string, double>();
 var shortfalls = new List<string>();
 foreach (var report in reports)
 {
@@ -64,6 +72,7 @@ foreach (var report in reports)
         {
             continue;
         }
+        rates[name] = rate;
         summary.Add($"{name} : {rate:0.0} % (plancher {floor:0.0} %)");
         if (rate < floor)
         {
@@ -83,6 +92,28 @@ foreach (var report in reports)
             var hits = int.Parse((string)line.Attribute("hits")!, CultureInfo.InvariantCulture);
             lines[number] = Math.Max(lines.GetValueOrDefault(number), hits);
         }
+    }
+}
+
+// Le plancher ne fait que monter : mesure moins la tolérance, arrondie vers le bas, seulement si c'est plus haut.
+if (ratchet)
+{
+    var updated = constraints;
+    foreach (var (name, rate) in rates)
+    {
+        var raised = Math.Floor((rate - ratchetTolerance) * 10) / 10;
+        if (raised <= floors[name])
+        {
+            continue;
+        }
+        var row = new Regex(@"^(\|\s*Couverture\s+`" + Regex.Escape(name) + @"`\s*\|)[^|\n]*\|[^|\n]*\|", RegexOptions.Multiline);
+        updated = row.Replace(updated, $"$1 {rate.ToString("0.0", CultureInfo.InvariantCulture)} % | ≥ {raised.ToString("0.0", CultureInfo.InvariantCulture)} % |");
+        summary.Add($"{name} : plancher relevé de {floors[name]:0.0} % à {raised:0.0} %");
+    }
+    if (updated != constraints)
+    {
+        updated = Regex.Replace(updated, @"Mesuré le \d{4}-\d{2}-\d{2}", $"Mesuré le {DateTime.Now:yyyy-MM-dd}");
+        File.WriteAllText("CONSTRAINTS.md", updated);
     }
 }
 

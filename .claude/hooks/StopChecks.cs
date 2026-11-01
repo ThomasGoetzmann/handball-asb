@@ -75,8 +75,8 @@ Check("dotnet", ["*.cs", "*.razor", "*.csproj", "*.props", "*.targets", "*.slnx"
         }
     }
 
-    // La couverture n'est jamais bloquante.
-    var coverage = Run("dotnet", ["run", "scripts/CoverageCheck.cs", "--", .. reports]);
+    // La couverture n'est jamais bloquante. --ratchet relève les planchers de CONSTRAINTS.md quand la mesure monte.
+    var coverage = Run("dotnet", ["run", "scripts/CoverageCheck.cs", "--", "--ratchet", .. reports]);
     if (coverage.ExitCode != 0)
     {
         warnings.Add("Couverture (avertit seulement) :\n" + Tail(coverage.Output));
