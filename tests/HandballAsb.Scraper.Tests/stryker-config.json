@@ -2,6 +2,7 @@
   "stryker-config": {
     "project": "HandballAsb.Scraper.csproj",
     "test-runner": "mtp",
+    "mutate": ["!**/Program.cs"],
     "reporters": ["html", "json", "progress"]
   }
 }
