@@ -16,10 +16,6 @@ public sealed class TrainingService
     // fenêtre fixe.
     private static readonly int HorizonDays = 21;
 
-    // Motif appliqué quand l'Entraîneur/Admin n'en saisit aucun (spec issue #94) — jamais affiché
-    // en suffixe du badge "Annulé" (voir ResolveCancellationReason).
-    private const string DefaultCancellationReason = "Entraînement annulé";
-
     private readonly Supabase.Client _client;
     private readonly ReferenceDataService _referenceData;
     private readonly RdvResponses _responses;
@@ -86,7 +82,7 @@ public sealed class TrainingService
         var cancellations = cancellationsTask.Result.Models;
         var trainings = trainingsTask.Result.Models.ToList();
 
-        var occurrences = ComputeOccurrences(slots, cancellations, trainings, nowParis, horizonEndDate, pastVisibility)
+        var occurrences = TrainingSchedule.Occurrences(slots, cancellations, trainings, nowParis, horizonEndDate, pastVisibility)
             .OrderBy(o => o.StartsAt)
             .ToList();
 
@@ -105,7 +101,7 @@ public sealed class TrainingService
 
             var cancelled = occurrence.Materialized?.Cancelled ?? false;
             var cancellationReason = cancelled
-                ? ResolveCancellationReason(
+                ? TrainingSchedule.CancellationReason(
                     cancellations, ParisCalendar.DateOf(occurrence.StartsAt))
                 : null;
 
@@ -245,26 +241,24 @@ public sealed class TrainingService
             TeamId = teamId,
             StartDate = startDate.Date,
             EndDate = endDate.Date,
-            Reason = string.IsNullOrWhiteSpace(reason) ? DefaultCancellationReason : reason.Trim(),
+            Reason = string.IsNullOrWhiteSpace(reason) ? TrainingSchedule.DefaultCancellationReason : reason.Trim(),
             CreatedBy = createdByUserId,
         };
         await _client.From<TrainingCancellationRow>().Insert(cancellation);
 
         var trainings = (await _client.From<TrainingRow>().Where(t => t.TeamId == teamId).Get()).Models.ToList();
-        foreach (var training in TrainingsToCancel(trainings, cancellation.StartDate, cancellation.EndDate))
+        var slots = (await _client.From<RecurringSlotRow>().Where(s => s.TeamId == teamId).Get()).Models;
+        var plan = TrainingSchedule.PlanCancellation(slots, trainings, cancellation.StartDate, cancellation.EndDate);
+
+        foreach (var training in plan.ToCancel)
         {
             training.Cancelled = true;
             await _client.From<TrainingRow>().Where(t => t.Id == training.Id).Update(training);
         }
 
-        var slots = (await _client.From<RecurringSlotRow>().Where(s => s.TeamId == teamId).Get()).Models;
-        var materializedStartsAt = trainings.Select(t => t.StartsAt).ToHashSet();
-        foreach (var (startsAtUtc, endsAtUtc) in ComputeSlotOccurrencesInRange(slots, cancellation.StartDate, cancellation.EndDate))
+        foreach (var (startsAtUtc, endsAtUtc) in plan.ToMaterialize)
         {
-            if (!materializedStartsAt.Contains(startsAtUtc))
-            {
-                await MaterializeAsync(teamId, startsAtUtc, endsAtUtc, cancelled: true);
-            }
+            await MaterializeAsync(teamId, startsAtUtc, endsAtUtc, cancelled: true);
         }
 
         _listCache.Clear();
@@ -274,7 +268,7 @@ public sealed class TrainingService
     /// Rétablit un Entraînement matérialisé marqué cancelled=true (retour arrière depuis la carte,
     /// Entraîneur/Admin). Ne touche jamais à la ligne `training_cancellation` d'origine : elle ne
     /// sert qu'à bloquer la génération virtuelle, jamais revérifiée pour un Entraînement déjà
-    /// matérialisé (voir <see cref="ComputeOccurrences"/>), donc son maintien est sans effet ici.
+    /// matérialisé (voir <see cref="TrainingSchedule.Occurrences"/>), donc son maintien est sans effet ici.
     /// </summary>
     public async Task RestoreTrainingAsync(Guid trainingId)
     {
@@ -380,145 +374,5 @@ public sealed class TrainingService
 
             return existing;
         }
-    }
-
-    /// <summary>
-    /// Calcule les occurrences virtuelles depuis les Créneaux récurrents, en excluant les plages
-    /// annulées sans ligne déjà matérialisée, et les fusionne avec les Entraînements matérialisés
-    /// de la fenêtre (issue #11). Pure — testée directement en unitaire.
-    /// </summary>
-    internal static List<(DateTime StartsAt, DateTime EndsAt, TrainingRow? Materialized)> ComputeOccurrences(
-        IReadOnlyList<RecurringSlotRow> slots,
-        IReadOnlyList<TrainingCancellationRow> cancellations,
-        IReadOnlyList<TrainingRow> trainings,
-        DateTime nowParis,
-        DateTime horizonEndDateParis,
-        PastRdvVisibilityPreference pastVisibility)
-    {
-        var materializedByStartsAt = trainings.ToDictionary(t => t.StartsAt);
-        var result = new List<(DateTime, DateTime, TrainingRow?)>();
-
-        // Boucle bornée à partir d'aujourd'hui (nowParis.Date) : aucune date générée ici n'est
-        // jamais antérieure à aujourd'hui, donc jamais masquable par la préférence "Cacher les rdv
-        // passés" (délai minimal d'un jour, issue #137) — pas de vérification à faire ici. Un
-        // Créneau du jour déjà commencé reste donc affiché (état "Terminé" une fois son heure de
-        // fin dépassée, calculé par LoadUpcomingAsync).
-        for (var date = nowParis.Date; date <= horizonEndDateParis; date = date.AddDays(1))
-        {
-            foreach (var slot in slots)
-            {
-                if ((int)date.DayOfWeek != slot.Weekday)
-                {
-                    continue;
-                }
-
-                var startsAtParis = date + slot.StartTime;
-                var endsAtParis = date + slot.EndTime;
-                var startsAtUtc = ParisCalendar.ToUtc(startsAtParis);
-                var endsAtUtc = ParisCalendar.ToUtc(endsAtParis);
-
-                if (materializedByStartsAt.TryGetValue(startsAtUtc, out var materialized))
-                {
-                    result.Add((startsAtUtc, endsAtUtc, materialized));
-                    continue;
-                }
-
-                var cancelled = cancellations.Any(c => date.Date >= c.StartDate.Date && date.Date <= c.EndDate.Date);
-                if (cancelled)
-                {
-                    // Bloque seulement la génération virtuelle, pas les Entraînements déjà matérialisés.
-                    continue;
-                }
-
-                result.Add((startsAtUtc, endsAtUtc, null));
-            }
-        }
-
-        // Un Rdv manuel (issue #27) ne correspond en général à aucun Créneau récurrent : sans ce
-        // second passage, la boucle ci-dessus (qui ne parcourt que les Créneaux) ne l'inclurait
-        // jamais dans le résultat, quel que soit le cache. Contrairement à la boucle ci-dessus, un
-        // Entraînement manuel peut être daté dans le passé (pas de borne basse sur `trainings`) :
-        // la préférence "Cacher les rdv passés" s'applique donc ici (issue #137).
-        var includedStartsAt = result.Select(o => o.Item1).ToHashSet();
-        foreach (var training in trainings)
-        {
-            if (includedStartsAt.Contains(training.StartsAt))
-            {
-                continue;
-            }
-
-            var startsAtParis = ParisCalendar.FromUtc(training.StartsAt);
-            if (RdvVisibility.IsHidden(startsAtParis.Date, nowParis.Date, pastVisibility) || startsAtParis.Date > horizonEndDateParis)
-            {
-                continue;
-            }
-
-            result.Add((training.StartsAt, training.EndsAt, training));
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// Occurrences du Créneau récurrent (date + heure, converties en UTC) comprises dans une plage
-    /// de dates données (bornes incluses) — sans exclusion "déjà commencé" contrairement à
-    /// <see cref="ComputeOccurrences"/> : sert à matérialiser une annulation sur sa plage complète,
-    /// indépendamment de l'heure courante. Pure — testée directement en unitaire.
-    /// </summary>
-    internal static List<(DateTime StartsAtUtc, DateTime EndsAtUtc)> ComputeSlotOccurrencesInRange(
-        IReadOnlyList<RecurringSlotRow> slots, DateTime startDate, DateTime endDate)
-    {
-        var result = new List<(DateTime, DateTime)>();
-
-        for (var date = startDate.Date; date <= endDate.Date; date = date.AddDays(1))
-        {
-            foreach (var slot in slots)
-            {
-                if ((int)date.DayOfWeek != slot.Weekday)
-                {
-                    continue;
-                }
-
-                result.Add((ParisCalendar.ToUtc(date + slot.StartTime), ParisCalendar.ToUtc(date + slot.EndTime)));
-            }
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// Motif d'Annulation à afficher pour une occurrence annulée à cette date (spec issue #114),
-    /// parmi les Annulations déjà chargées de l'Équipe. Pure — testée directement en unitaire.
-    /// </summary>
-    internal static string? ResolveCancellationReason(
-        IReadOnlyList<TrainingCancellationRow> cancellations, DateTime startsAtDateParis)
-    {
-        var mostRecent = cancellations
-            .Where(c => startsAtDateParis >= c.StartDate.Date && startsAtDateParis <= c.EndDate.Date)
-            .OrderByDescending(c => c.CreatedAt)
-            .FirstOrDefault();
-        if (mostRecent is null)
-        {
-            return null;
-        }
-
-        return mostRecent.Reason == DefaultCancellationReason ? null : mostRecent.Reason;
-    }
-
-    /// <summary>
-    /// Sélectionne, parmi les Entraînements déjà matérialisés, ceux qui tombent dans une plage
-    /// d'annulation et ne sont pas déjà cancelled=true (issue #11). Pure — testée directement en unitaire.
-    /// </summary>
-    internal static List<TrainingRow> TrainingsToCancel(
-        IReadOnlyList<TrainingRow> trainings, DateTime startDate, DateTime endDate)
-    {
-        return trainings
-            .Where(t => !t.Cancelled)
-            .Where(t =>
-            {
-                var startsAtDateParis = ParisCalendar.DateOf(t.StartsAt);
-                return startsAtDateParis >= startDate.Date && startsAtDateParis <= endDate.Date;
-            })
-            .ToList();
     }
 }

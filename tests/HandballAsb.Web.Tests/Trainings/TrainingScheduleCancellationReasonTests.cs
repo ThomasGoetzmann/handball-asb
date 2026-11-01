@@ -4,10 +4,10 @@ using HandballAsb.Web.Trainings;
 namespace HandballAsb.Web.Tests.Trainings;
 
 /// <summary>
-/// Tests unitaires de <c>TrainingService.ResolveCancellationReason</c> (issue #114) —
+/// Tests unitaires de <c>TrainingSchedule.CancellationReason</c> (issue #114) —
 /// pure, aucun accès Supabase, donc testable directement.
 /// </summary>
-public class TrainingServiceResolveCancellationReasonTests
+public class TrainingScheduleCancellationReasonTests
 {
     // Mardi 3 novembre 2026.
     private static readonly DateTime AMardi = new(2026, 11, 3);
@@ -25,7 +25,7 @@ public class TrainingServiceResolveCancellationReasonTests
         };
 
         // Act
-        var reason = TrainingService.ResolveCancellationReason([cancellation], AMardi);
+        var reason = TrainingSchedule.CancellationReason([cancellation], AMardi);
 
         // Assert
         Assert.Equal("Vacances", reason);
@@ -45,7 +45,7 @@ public class TrainingServiceResolveCancellationReasonTests
         };
 
         // Act
-        var reason = TrainingService.ResolveCancellationReason([cancellation], AMardi);
+        var reason = TrainingSchedule.CancellationReason([cancellation], AMardi);
 
         // Assert
         Assert.Null(reason);
@@ -64,7 +64,7 @@ public class TrainingServiceResolveCancellationReasonTests
         };
 
         // Act
-        var reason = TrainingService.ResolveCancellationReason([cancellation], AMardi);
+        var reason = TrainingSchedule.CancellationReason([cancellation], AMardi);
 
         // Assert
         Assert.Null(reason);
@@ -91,7 +91,7 @@ public class TrainingServiceResolveCancellationReasonTests
         };
 
         // Act
-        var reason = TrainingService.ResolveCancellationReason([ancienne, recente], AMardi);
+        var reason = TrainingSchedule.CancellationReason([ancienne, recente], AMardi);
 
         // Assert
         Assert.Equal("Match contre Soultz", reason);

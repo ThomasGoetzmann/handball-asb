@@ -4,13 +4,13 @@ using HandballAsb.Web.Trainings;
 namespace HandballAsb.Web.Tests.Trainings;
 
 /// <summary>
-/// Tests unitaires de <c>TrainingService.TrainingsToCancel</c> (issue #11) —
+/// Tests unitaires de <c>TrainingSchedule.PlanCancellation</c> (Entraînements à annuler, issue #11) —
 /// pure, aucun accès Supabase, donc testable directement.
 ///
 /// Dates fixées début novembre (heure d'hiver, Paris = UTC+1 sans ambiguïté DST)
 /// pour garder les conversions UTC prévisibles.
 /// </summary>
-public class TrainingServiceTrainingsToCancelTests
+public class TrainingSchedulePlanCancellationToCancelTests
 {
     // Mardi 3 novembre 2026, 20h00 Paris = 19h00 UTC.
     private static readonly DateTime MardiStartsAtUtc = new(2026, 11, 3, 19, 0, 0);
@@ -32,7 +32,7 @@ public class TrainingServiceTrainingsToCancelTests
         var training = Materialized(MardiStartsAtUtc);
 
         // Act
-        var result = TrainingService.TrainingsToCancel([training], new DateTime(2026, 11, 3), new DateTime(2026, 11, 3));
+        var result = TrainingSchedule.PlanCancellation([], [training], new DateTime(2026, 11, 3), new DateTime(2026, 11, 3)).ToCancel;
 
         // Assert
         Assert.Same(training, Assert.Single(result));
@@ -45,7 +45,7 @@ public class TrainingServiceTrainingsToCancelTests
         var training = Materialized(MardiStartsAtUtc);
 
         // Act
-        var result = TrainingService.TrainingsToCancel([training], new DateTime(2026, 11, 4), new DateTime(2026, 11, 5));
+        var result = TrainingSchedule.PlanCancellation([], [training], new DateTime(2026, 11, 4), new DateTime(2026, 11, 5)).ToCancel;
 
         // Assert
         Assert.Empty(result);
@@ -58,7 +58,7 @@ public class TrainingServiceTrainingsToCancelTests
         var training = Materialized(MardiStartsAtUtc, cancelled: true);
 
         // Act
-        var result = TrainingService.TrainingsToCancel([training], new DateTime(2026, 11, 3), new DateTime(2026, 11, 3));
+        var result = TrainingSchedule.PlanCancellation([], [training], new DateTime(2026, 11, 3), new DateTime(2026, 11, 3)).ToCancel;
 
         // Assert
         Assert.Empty(result);
@@ -71,7 +71,7 @@ public class TrainingServiceTrainingsToCancelTests
         var training = Materialized(MardiStartsAtUtc);
 
         // Act
-        var result = TrainingService.TrainingsToCancel([training], new DateTime(2026, 11, 1), new DateTime(2026, 11, 3));
+        var result = TrainingSchedule.PlanCancellation([], [training], new DateTime(2026, 11, 1), new DateTime(2026, 11, 3)).ToCancel;
 
         // Assert
         Assert.Same(training, Assert.Single(result));
