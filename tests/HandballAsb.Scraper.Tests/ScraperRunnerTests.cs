@@ -414,20 +414,109 @@ public class ScraperRunnerTests
         Assert.Equal((true, 1), scraperRunRepository.Recorded);
     }
 
+    [Fact]
+    public async Task RunAsync_records_the_run_as_failed_when_no_match_involves_the_club_on_any_journee()
+    {
+        // Arrange — rupture de schéma probable (research §5.3) : le run doit être signalé en échec,
+        // pas seulement n'écrire aucun Match.
+        var (competition, htmlClient) = SingleCompetitionWithOneJournee("SM1");
+        var scraperRunRepository = new FakeScraperRunRepository();
+        var runner = CreateRunner(competition, htmlClient, new FakeIcsClient([]), new FakeMatchRepository(), scraperRunRepository);
+
+        // Act
+        await runner.RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal((false, 0), scraperRunRepository.Recorded);
+    }
+
+    [Fact]
+    public async Task RunAsync_records_the_run_as_failed_when_every_journee_fails()
+    {
+        // Arrange
+        var competition = new CompetitionRow { TeamId = Guid.NewGuid(), FfhbUrl = "https://x/comp-32548/", Label = "SM1" };
+        var htmlClient = new FakeHtmlClient(new Dictionary<string, RencontreListPayload>
+        {
+            ["https://x/comp-32548/"] = new("191123", 2, [], []),
+            // Aucune journée stubée : les deux échouent.
+        });
+        var scraperRunRepository = new FakeScraperRunRepository();
+        var runner = CreateRunner(competition, htmlClient, new FakeIcsClient([]), new FakeMatchRepository(), scraperRunRepository);
+
+        // Act
+        await runner.RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal((false, 0), scraperRunRepository.Recorded);
+    }
+
+    [Fact]
+    public async Task RunAsync_does_not_call_upsert_when_every_match_is_locked()
+    {
+        // Arrange
+        var (competition, htmlClient) = SingleCompetitionWithOneJournee("SM1", Rencontre("A1", "VOSGES DU NORD SM1", "BETSCHDORF SM1"));
+        var matchRepository = new FakeMatchRepository(
+            existing: new Dictionary<string, ExistingMatch> { ["A1"] = new(Guid.NewGuid(), MatchSource.Manual) });
+        var runner = CreateRunner(competition, htmlClient, new FakeIcsClient([]), matchRepository);
+
+        // Act
+        await runner.RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(0, matchRepository.UpsertCalls);
+    }
+
+    [Fact]
+    public async Task RunAsync_waits_the_request_spacing_between_journees_but_not_after_the_last_one()
+    {
+        // Arrange — research §5.3 : espacer les requêtes. Deux poules d'une journée chacune,
+        // donc un seul délai attendu (200 ms), pas un par journée.
+        var spacing = TimeSpan.FromMilliseconds(200);
+        var competition = new CompetitionRow { TeamId = Guid.NewGuid(), FfhbUrl = "https://x/comp-32660/", Label = "-11" };
+        var pouleHaute = new FfhbPoule("239662", "191672", 1, []);
+        var pouleBasse = new FfhbPoule("239666", "191678", 1, []);
+        var htmlClient = new FakeHtmlClient(
+            new Dictionary<string, RencontreListPayload>
+            {
+                ["https://x/comp-32660/poule-191672/journee-1/"] =
+                    new("191672", 1, [], [Rencontre("M1-1", "HOCHFELDEN DETTWILLER -11M1", "BETSCHDORF -11M1")]),
+                ["https://x/comp-32660/poule-191678/journee-1/"] =
+                    new("191678", 1, [], [Rencontre("M2-1", "BETSCHDORF -11M2", "BISCHWILLER -11M2")]),
+            },
+            poulesByUrl: new Dictionary<string, IReadOnlyList<FfhbPoule>> { ["https://x/comp-32660/"] = [pouleHaute, pouleBasse] },
+            equipesByUrl: new Dictionary<string, IReadOnlyList<FfhbEquipe>>
+            {
+                ["https://x/comp-32660/"] =
+                [
+                    new FfhbEquipe("BETSCHDORF -11M1", "239662"),
+                    new FfhbEquipe("BETSCHDORF -11M2", "239666"),
+                ],
+            });
+        var runner = CreateRunner(competition, htmlClient, new FakeIcsClient([]), new FakeMatchRepository(), requestSpacing: spacing);
+
+        // Act
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        await runner.RunAsync(TestContext.Current.CancellationToken);
+        stopwatch.Stop();
+
+        // Assert
+        Assert.InRange(stopwatch.Elapsed, TimeSpan.FromMilliseconds(150), TimeSpan.FromMilliseconds(350));
+    }
+
     private static FfhbRencontre Rencontre(string extRencontreId, string equipe1, string equipe2, int journeeNumero = 1) =>
         new(extRencontreId, Date: null, equipe1, equipe2, journeeNumero);
 
     private static ScraperRunner CreateRunner(
         CompetitionRow competition, FakeHtmlClient htmlClient, IFfhbIcsClient icsClient, FakeMatchRepository matchRepository,
-        FakeScraperRunRepository? scraperRunRepository = null) =>
-        CreateRunner([competition], htmlClient, icsClient, matchRepository, scraperRunRepository);
+        FakeScraperRunRepository? scraperRunRepository = null, TimeSpan? requestSpacing = null) =>
+        CreateRunner([competition], htmlClient, icsClient, matchRepository, scraperRunRepository, requestSpacing);
 
-    // TimeSpan.Zero : aucune raison d'attendre pour de vrai entre deux requêtes dans un test.
+    // TimeSpan.Zero par défaut : aucune raison d'attendre pour de vrai entre deux requêtes dans un test.
     private static ScraperRunner CreateRunner(
         IReadOnlyList<CompetitionRow> competitions, FakeHtmlClient htmlClient, IFfhbIcsClient icsClient, FakeMatchRepository matchRepository,
-        FakeScraperRunRepository? scraperRunRepository = null) =>
+        FakeScraperRunRepository? scraperRunRepository = null, TimeSpan? requestSpacing = null) =>
         new(new FakeCompetitionRepository(competitions), htmlClient, icsClient, matchRepository,
-            scraperRunRepository ?? new FakeScraperRunRepository(), ScraperOptions.Betschdorf, TimeSpan.Zero);
+            scraperRunRepository ?? new FakeScraperRunRepository(), ScraperOptions.Betschdorf, requestSpacing ?? TimeSpan.Zero);
 
     /// <summary>Une compétition sur une seule journée (poule à 1 journée), pour les scénarios qui n'ont pas besoin de plus.</summary>
     private static (CompetitionRow Competition, FakeHtmlClient HtmlClient) SingleCompetitionWithOneJournee(
@@ -522,6 +611,8 @@ public class ScraperRunnerTests
     {
         public List<MatchRow> Upserted { get; } = [];
 
+        public int UpsertCalls { get; private set; }
+
         public Task<IReadOnlyDictionary<string, ExistingMatch>> GetExistingByExtMatchIdAsync(
             IReadOnlyCollection<string> extMatchIds, CancellationToken cancellationToken = default)
         {
@@ -534,6 +625,7 @@ public class ScraperRunnerTests
 
         public Task UpsertAsync(IReadOnlyList<MatchRow> matches, CancellationToken cancellationToken = default)
         {
+            UpsertCalls++;
             Upserted.AddRange(matches);
             return Task.CompletedTask;
         }
