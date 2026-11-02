@@ -133,27 +133,30 @@ public sealed class MembersService
         var existingMemberships = (await _client.From<MembershipRow>().Where(m => m.UserId == userId).Get()).Models;
         var decision = ResolveRoleAssignment(existingMemberships, teamId, roleId, isChecked);
 
-        await _referenceData.WriteAsync(async () =>
+        await _referenceData.WriteAsync(() => ApplyRoleAssignmentAsync(decision, existingMemberships, userId, teamId, roleId));
+    }
+
+    private async Task ApplyRoleAssignmentAsync(
+        RoleAssignmentDecision decision, IReadOnlyList<MembershipRow> existingMemberships, Guid userId, Guid teamId, Guid roleId)
+    {
+        switch (decision.Action)
         {
-            switch (decision.Action)
-            {
-                case RoleAssignmentAction.Insert:
-                    await _client.From<MembershipRow>().Insert(
-                        new MembershipRow { UserId = userId, TeamId = teamId, RoleId = roleId });
-                    break;
+            case RoleAssignmentAction.Insert:
+                await _client.From<MembershipRow>().Insert(
+                    new MembershipRow { UserId = userId, TeamId = teamId, RoleId = roleId });
+                break;
 
-                case RoleAssignmentAction.Reopen:
-                case RoleAssignmentAction.Remove:
-                    var membership = existingMemberships.Single(m => m.Id == decision.MembershipId);
-                    membership.EndDate = decision.Action == RoleAssignmentAction.Remove ? _time.GetUtcNow().UtcDateTime.Date : null;
-                    await _client.From<MembershipRow>().Where(m => m.Id == membership.Id).Update(membership);
-                    break;
+            case RoleAssignmentAction.Reopen:
+            case RoleAssignmentAction.Remove:
+                var membership = existingMemberships.Single(m => m.Id == decision.MembershipId);
+                membership.EndDate = decision.Action == RoleAssignmentAction.Remove ? _time.GetUtcNow().UtcDateTime.Date : null;
+                await _client.From<MembershipRow>().Where(m => m.Id == membership.Id).Update(membership);
+                break;
 
-                case RoleAssignmentAction.NoOp:
-                default:
-                    break;
-            }
-        });
+            case RoleAssignmentAction.NoOp:
+            default:
+                break;
+        }
     }
 
     /// <summary>
@@ -189,23 +192,25 @@ public sealed class MembersService
         var existing = (await _client.From<UserRoleRow>().Where(ur => ur.UserId == userId).Get()).Models;
         var decision = ResolveGlobalRoleAssignment(existing, roleId, isChecked);
 
-        await _referenceData.WriteAsync(async () =>
+        await _referenceData.WriteAsync(() => ApplyGlobalRoleAssignmentAsync(decision, userId, roleId));
+    }
+
+    private async Task ApplyGlobalRoleAssignmentAsync(GlobalRoleAssignmentDecision decision, Guid userId, Guid roleId)
+    {
+        switch (decision.Action)
         {
-            switch (decision.Action)
-            {
-                case GlobalRoleAssignmentAction.Insert:
-                    await _client.From<UserRoleRow>().Insert(new UserRoleRow { UserId = userId, RoleId = roleId });
-                    break;
+            case GlobalRoleAssignmentAction.Insert:
+                await _client.From<UserRoleRow>().Insert(new UserRoleRow { UserId = userId, RoleId = roleId });
+                break;
 
-                case GlobalRoleAssignmentAction.Delete:
-                    await _client.From<UserRoleRow>().Where(ur => ur.Id == decision.UserRoleId!.Value).Delete();
-                    break;
+            case GlobalRoleAssignmentAction.Delete:
+                await _client.From<UserRoleRow>().Where(ur => ur.Id == decision.UserRoleId!.Value).Delete();
+                break;
 
-                case GlobalRoleAssignmentAction.NoOp:
-                default:
-                    break;
-            }
-        });
+            case GlobalRoleAssignmentAction.NoOp:
+            default:
+                break;
+        }
     }
 
     /// <summary>

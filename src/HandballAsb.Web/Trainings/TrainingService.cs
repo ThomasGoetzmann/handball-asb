@@ -1,5 +1,4 @@
 using HandballAsb.Web.Auth;
-using HandballAsb.Web.Caching;
 using HandballAsb.Web.Models;
 using HandballAsb.Web.Rdv;
 
@@ -17,7 +16,6 @@ public sealed class TrainingService
     private static readonly int HorizonDays = 21;
 
     private readonly Supabase.Client _client;
-    private readonly ReferenceDataService _referenceData;
     private readonly RdvResponses _responses;
     private readonly IRdvResponseStore _store;
     private readonly RdvListCache<TrainingCardViewModel> _listCache;
@@ -25,11 +23,10 @@ public sealed class TrainingService
     private readonly TimeProvider _time;
 
     public TrainingService(
-        Supabase.Client client, ReferenceDataService referenceData, RdvResponses responses, IRdvResponseStore store,
+        Supabase.Client client, RdvResponses responses, IRdvResponseStore store,
         RdvListCache<TrainingCardViewModel> listCache, ILogger<TrainingService> logger, TimeProvider time)
     {
         _client = client;
-        _referenceData = referenceData;
         _responses = responses;
         _store = store;
         _listCache = listCache;
