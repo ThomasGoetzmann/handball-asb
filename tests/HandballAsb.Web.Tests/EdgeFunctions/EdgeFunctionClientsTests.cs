@@ -25,7 +25,7 @@ public class EdgeFunctionClientsTests
             () => Assert.True(result.Ok),
             () => Assert.Equal("set-user-blocked", edgeFunctions.LastName),
             () => Assert.Equal($$"""{"userId":"{{userId}}","blocked":true}""", edgeFunctions.LastPayloadJson),
-            () => Assert.True(cache.IsEmpty));
+            () => Assert.True(cache.WasInvalidated()));
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public class EdgeFunctionClientsTests
         // Assert
         Assert.Multiple(
             () => Assert.Equal("Interdit", result.Error),
-            () => Assert.True(cache.IsEmpty));
+            () => Assert.True(cache.WasInvalidated()));
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class EdgeFunctionClientsTests
         // Assert
         Assert.Multiple(
             () => Assert.Equal("Impossible de modifier le Blocage. Réessaie dans un instant.", result.Error),
-            () => Assert.False(cache.IsEmpty));
+            () => Assert.False(cache.WasInvalidated()));
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public class EdgeFunctionClientsTests
         Assert.Multiple(
             () => Assert.Equal(id, result.Id),
             () => Assert.Equal("create-user", edgeFunctions.LastName),
-            () => Assert.True(cache.IsEmpty));
+            () => Assert.True(cache.WasInvalidated()));
     }
 
     [Fact]
@@ -213,6 +213,7 @@ public class EdgeFunctionClientsTests
     {
         private readonly ReferenceDataCache _cache;
         private int _loads;
+        private bool? _wasInvalidated;
 
         public CacheProbe(ReferenceDataCache cache)
         {
@@ -220,7 +221,8 @@ public class EdgeFunctionClientsTests
             _ = _cache.GetOrAddAsync("probe", TimeSpan.FromMinutes(5), () => Task.FromResult(++_loads));
         }
 
-        // Une clé vidée est rechargée : le compteur de chargements monte.
-        public bool IsEmpty => _cache.GetOrAddAsync("probe", TimeSpan.FromMinutes(5), () => Task.FromResult(++_loads)).Result == 2;
+        // Une clé vidée est rechargée : le compteur de chargements monte. Calculé une seule fois.
+        public bool WasInvalidated() => _wasInvalidated ??=
+            _cache.GetOrAddAsync("probe", TimeSpan.FromMinutes(5), () => Task.FromResult(++_loads)).Result == 2;
     }
 }
