@@ -10,6 +10,12 @@ public static class RdvVisibility
     /// <summary>Ce Rdv, de date/heure de début <paramref name="startsAt"/>, est-il déjà passé à l'instant <paramref name="now"/> ?</summary>
     public static bool IsPast(DateTime startsAt, DateTime now) => startsAt <= now;
 
+    /// <summary>Durée approximative d'un Match (un Match n'a pas d'heure de fin), pour l'état « En cours ».</summary>
+    public static readonly TimeSpan MatchApproximateDuration = TimeSpan.FromHours(2);
+
+    /// <summary>Ce Match, de début <paramref name="startsAt"/>, est-il commencé depuis moins de <see cref="MatchApproximateDuration"/> à l'instant <paramref name="now"/> ?</summary>
+    public static bool IsMatchInProgress(DateTime startsAt, DateTime now) => startsAt <= now && now < startsAt + MatchApproximateDuration;
+
     /// <summary>
     /// Ce Rdv, de date calendaire <paramref name="rdvDate"/>, doit-il disparaître des listes
     /// Match/Entraînement à la date calendaire <paramref name="today"/>, selon le réglage

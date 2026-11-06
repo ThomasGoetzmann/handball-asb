@@ -77,6 +77,45 @@ public sealed class MatchCardTests : ComponentTestContext
         Assert.Equal(deletable, cut.FindAll("button.menu-item.danger").Count > 0);
     }
 
+    [Fact]
+    public void MatchEnCours_AfficheEnCoursEtPasTermine()
+    {
+        // Arrange : Finished reste vrai dès le début (Réponse figée), InProgress prime sur le badge.
+        var match = Match() with { Finished = true, InProgress = true };
+
+        // Act
+        var cut = RenderCard(match, isPlayer: true, isCoachOrAdmin: false);
+
+        // Assert
+        Assert.Equal("En cours", cut.Find(".cancelled-badge").TextContent);
+    }
+
+    [Fact]
+    public void MatchTermineHorsEnCours_AfficheTermine()
+    {
+        // Arrange
+        var match = Match() with { Finished = true };
+
+        // Act
+        var cut = RenderCard(match, isPlayer: true, isCoachOrAdmin: false);
+
+        // Assert
+        Assert.Equal("Terminé", cut.Find(".cancelled-badge").TextContent);
+    }
+
+    [Fact]
+    public void MatchAnnuleEnCours_AfficheAnnule()
+    {
+        // Arrange
+        var match = Match() with { Cancelled = true, Finished = true, InProgress = true };
+
+        // Act
+        var cut = RenderCard(match, isPlayer: true, isCoachOrAdmin: false);
+
+        // Assert
+        Assert.Equal("Annulé", cut.Find(".cancelled-badge").TextContent);
+    }
+
     private IRenderedComponent<MatchCard> RenderCard(MatchCardViewModel match, bool isPlayer, bool isCoachOrAdmin) =>
         Render<MatchCard>(parameters => parameters
             .Add(card => card.Match, match)
@@ -98,6 +137,7 @@ public sealed class MatchCardTests : ComponentTestContext
         Source: MatchSource.FfhbScraping,
         Cancelled: false,
         Finished: false,
+        InProgress: false,
         TeamId: Guid.NewGuid(),
         PresentPlayers: [],
         AbsentNames: [],

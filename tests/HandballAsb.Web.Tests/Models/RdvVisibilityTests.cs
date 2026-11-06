@@ -36,6 +36,23 @@ public class RdvVisibilityTests
         Assert.True(isPast);
     }
 
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    [InlineData(119, true)]
+    [InlineData(120, false)]
+    public void Match_EstEnCoursPendantDeuxHeuresApresSonDebut(int minutesSinceStart, bool expected)
+    {
+        // Arrange
+        var startsAt = Now.AddMinutes(-minutesSinceStart);
+
+        // Act
+        var inProgress = RdvVisibility.IsMatchInProgress(startsAt, Now);
+
+        // Assert
+        Assert.Equal(expected, inProgress);
+    }
+
     [Fact]
     public void RdvExactementSurMaintenant_EstPasse()
     {

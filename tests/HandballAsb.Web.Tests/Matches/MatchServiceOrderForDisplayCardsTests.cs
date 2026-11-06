@@ -27,6 +27,7 @@ public class MatchServiceOrderForDisplayCardsTests
         Source: MatchSource.Manual,
         Cancelled: false,
         Finished: false,
+        InProgress: false,
         TeamId: Guid.NewGuid(),
         PresentPlayers: [],
         AbsentNames: [],

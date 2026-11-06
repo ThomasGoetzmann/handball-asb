@@ -77,6 +77,15 @@ public sealed class MatchService
         return teamOptions.Select(t => t.TeamId).ToList();
     }
 
+    /// <summary>
+    /// « Terminé » dès le début du Match (la Réponse est alors figée, un Match n'ayant pas de fin) ;
+    /// « En cours » pendant <see cref="RdvVisibility.MatchApproximateDuration"/> après ce début.
+    /// </summary>
+    internal static (bool Finished, bool InProgress) ComputeRdvState(DateTime? startsAt, DateTime now) =>
+        startsAt is { } start
+            ? (RdvVisibility.IsPast(start, now), RdvVisibility.IsMatchInProgress(start, now))
+            : (false, false);
+
     public Task<IReadOnlyList<MatchCardViewModel>> LoadUpcomingAsync(
         Guid teamId, Guid currentUserId, MatchDisplayHorizon horizon, PastRdvVisibilityPreference pastVisibility) =>
         _listCache.GetOrLoadAsync(
@@ -118,29 +127,44 @@ public sealed class MatchService
             var responsesByUserId = responsesByMatch.GetValueOrDefault(match.Id) ?? [];
             var roster = RdvRoster.Build(playersTask.Result, responsesByUserId, selectedAtByResponseId);
 
-            cards.Add(new MatchCardViewModel(
-                match.Id,
-                match.StartsAt,
-                match.CompetitionId,
+            cards.Add(ToCard(
+                match,
                 competitionLabelById.GetValueOrDefault(match.CompetitionId, "?"),
-                match.Opponent,
-                match.IsHome,
-                match.Location,
-                match.LocationLat,
-                match.LocationLon,
-                match.EstimatedWindowStart,
-                match.EstimatedWindowEnd,
-                match.Source,
-                match.Cancelled,
-                match.StartsAt is { } startsAt && RdvVisibility.IsPast(startsAt, now),
                 teamId,
-                roster.Present,
-                roster.Absent,
-                roster.Unknown,
-                responsesByUserId.TryGetValue(currentUserId, out var myResponse) ? myResponse.Value : null));
+                roster,
+                responsesByUserId.TryGetValue(currentUserId, out var myResponse) ? myResponse.Value : null,
+                now));
         }
 
         return cards;
+    }
+
+    /// <summary>Carte d'une ligne Match, avec son roster et la Réponse de l'Utilisateur courant.</summary>
+    internal static MatchCardViewModel ToCard(
+        MatchRow match, string competitionLabel, Guid teamId, Roster roster, string? myResponse, DateTime now)
+    {
+        var rdvState = ComputeRdvState(match.StartsAt, now);
+        return new MatchCardViewModel(
+            match.Id,
+            match.StartsAt,
+            match.CompetitionId,
+            competitionLabel,
+            match.Opponent,
+            match.IsHome,
+            match.Location,
+            match.LocationLat,
+            match.LocationLon,
+            match.EstimatedWindowStart,
+            match.EstimatedWindowEnd,
+            match.Source,
+            match.Cancelled,
+            rdvState.Finished,
+            rdvState.InProgress,
+            teamId,
+            roster.Present,
+            roster.Absent,
+            roster.Unknown,
+            myResponse);
     }
 
     // Lieu par défaut d'un Match manuel laissé vide (issue #85) — même adresse que les Matchs à

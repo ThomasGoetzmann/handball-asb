@@ -15,6 +15,8 @@ namespace HandballAsb.Web.Matches;
 // se corrige via le re-scrape, pas ici). Finished (état "Terminé", issue #137) est indépendant du
 // réglage "Cacher les rdv passés" qui gouverne la présence même de la carte dans la liste : vrai
 // dès que StartsAt est dépassé (un Match n'a pas de fin), quel que soit ce réglage.
+// InProgress (état "En cours") : StartsAt dépassé depuis moins de ~2 h (RdvVisibility.MatchApproximateDuration) ;
+// remplace le badge "Terminé" sur la carte, mais Finished reste vrai (Réponse figée dès le début).
 // EstimatedWindowStart/End (nul hors source=ffhb_scraping) sert à MatchCard.FormatDate tant que
 // StartsAt n'est pas encore connu. CompetitionId et TeamId (issue #160) identifient respectivement
 // la Compétition (filtre par chip) et l'Équipe propriétaire (vue combinée multi-Équipe, "Tous") de
@@ -35,6 +37,7 @@ public sealed record MatchCardViewModel(
     string Source,
     bool Cancelled,
     bool Finished,
+    bool InProgress,
     Guid TeamId,
     IReadOnlyList<PresentPlayer> PresentPlayers,
     IReadOnlyList<string> AbsentNames,

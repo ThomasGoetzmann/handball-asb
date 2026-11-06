@@ -36,6 +36,10 @@
     {
         <div class="cancelled-badge">Annulé</div>
     }
+    else if (Match.InProgress)
+    {
+        <div class="cancelled-badge">En cours</div>
+    }
     else if (Match.Finished)
     {
         @* Distinct d'Annulé (texte différent) : le Match a bien eu lieu, il n'est en lecture seule
