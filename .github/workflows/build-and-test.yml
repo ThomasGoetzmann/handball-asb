@@ -25,7 +25,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
 
       # L'échéance vient de CONSTRAINTS.md, seule source. Sans échéance lisible, l'architecture bloque.
       - name: Mode des tests d'architecture
@@ -114,7 +114,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
 
       - name: Garde du socle
         run: dotnet run scripts/FloorGuard.cs -- --base origin/main
