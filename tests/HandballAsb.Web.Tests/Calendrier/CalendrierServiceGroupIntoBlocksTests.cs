@@ -41,7 +41,7 @@ public class CalendrierServiceGroupIntoBlocksTests
         var blocks = Blocks(match);
 
         // Assert
-        Assert.Equal(CalendrierBlockKind.SoloDay, Assert.Single(blocks).Kind);
+        Assert.IsType<CalendrierBlock.SoloDay>(Assert.Single(blocks));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class CalendrierServiceGroupIntoBlocksTests
         var blocks = Blocks(match);
 
         // Assert
-        Assert.Equal(CalendrierBlockKind.Weekend, Assert.Single(blocks).Kind);
+        Assert.IsType<CalendrierBlock.Weekend>(Assert.Single(blocks));
     }
 
     [Fact]
@@ -68,8 +68,7 @@ public class CalendrierServiceGroupIntoBlocksTests
         var blocks = Blocks(dimanche, samedi);
 
         // Assert
-        var block = Assert.Single(blocks);
-        Assert.Equal(CalendrierBlockKind.Weekend, block.Kind);
+        var block = Assert.IsType<CalendrierBlock.Weekend>(Assert.Single(blocks));
         Assert.Equal(["Samedi", "Dimanche"], block.Sections.Select(s => Assert.Single(s.Matches).Opponent));
     }
 
@@ -88,8 +87,7 @@ public class CalendrierServiceGroupIntoBlocksTests
         var blocks = Blocks(estime, reel);
 
         // Assert
-        var block = Assert.Single(blocks);
-        Assert.Equal(CalendrierBlockKind.Weekend, block.Kind);
+        var block = Assert.IsType<CalendrierBlock.Weekend>(Assert.Single(blocks));
         Assert.Equal(2, block.Sections.Count);
     }
 
@@ -105,11 +103,11 @@ public class CalendrierServiceGroupIntoBlocksTests
 
         // Assert
         Assert.Collection(blocks,
-            b => Assert.Equal(CalendrierBlockKind.Weekend, b.Kind),
+            b => Assert.IsType<CalendrierBlock.Weekend>(b),
             b =>
             {
-                Assert.Equal(CalendrierBlockKind.Tail, b.Kind);
-                Assert.Equal(CalendrierSectionKind.AConfirmer, Assert.Single(b.Sections).Kind);
+                var tail = Assert.IsType<CalendrierBlock.Tail>(b);
+                Assert.Same(sansDate, Assert.Single(tail.Section.Matches));
             });
     }
 
@@ -127,8 +125,8 @@ public class CalendrierServiceGroupIntoBlocksTests
 
         // Assert
         Assert.Collection(blocks,
-            b => Assert.Equal(CalendrierBlockKind.Weekend, b.Kind),
-            b => Assert.Equal(CalendrierBlockKind.SoloDay, b.Kind),
-            b => Assert.Equal(CalendrierBlockKind.Weekend, b.Kind));
+            b => Assert.IsType<CalendrierBlock.Weekend>(b),
+            b => Assert.IsType<CalendrierBlock.SoloDay>(b),
+            b => Assert.IsType<CalendrierBlock.Weekend>(b));
     }
 }

@@ -28,7 +28,7 @@
 
     // Alias de saisie de comptes à mot de passe : seul le mot est connu du navigateur, l'email
     // qu'il désigne est résolu côté serveur (Edge Function) et ne transite jamais ici.
-    private static readonly string[] LoginAliases = ["admin", "entr"];
+    private static readonly HashSet<string> LoginAliases = [with(StringComparer.OrdinalIgnoreCase), "admin", "entr"];
 
     private string _email = string.Empty;
     private string _password = string.Empty;
@@ -36,7 +36,7 @@
     private bool _connecting;
     private string? _error;
 
-    private bool IsAlias => LoginAliases.Contains(_email.Trim(), StringComparer.OrdinalIgnoreCase);
+    private bool IsAlias => LoginAliases.Contains(_email.Trim());
 
     // Le champ mot de passe apparaît pour l'alias, ou dès que le serveur a répondu que ce compte en a un.
     private bool ShowPassword => _passwordRequired || IsAlias;

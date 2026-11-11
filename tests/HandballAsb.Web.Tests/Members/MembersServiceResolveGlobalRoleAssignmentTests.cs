@@ -28,7 +28,7 @@ public class MembersServiceResolveGlobalRoleAssignmentTests
         var decision = MembersService.ResolveGlobalRoleAssignment([], ManagerRoleId, isChecked: true);
 
         // Assert
-        Assert.Equal((GlobalRoleAssignmentAction.Insert, (Guid?)null), (decision.Action, decision.UserRoleId));
+        Assert.Equal(new GlobalRoleAssignmentDecision.Insert(), decision);
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public class MembersServiceResolveGlobalRoleAssignmentTests
         var decision = MembersService.ResolveGlobalRoleAssignment([existing], ManagerRoleId, isChecked: true);
 
         // Assert
-        Assert.Equal(GlobalRoleAssignmentAction.NoOp, decision.Action);
+        Assert.Equal(new GlobalRoleAssignmentDecision.NoOp(), decision);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class MembersServiceResolveGlobalRoleAssignmentTests
         var decision = MembersService.ResolveGlobalRoleAssignment([existing], ManagerRoleId, isChecked: false);
 
         // Assert
-        Assert.Equal((GlobalRoleAssignmentAction.Delete, existing.Id), (decision.Action, decision.UserRoleId));
+        Assert.Equal(new GlobalRoleAssignmentDecision.Delete(existing.Id), decision);
     }
 
     [Fact]
@@ -66,6 +66,6 @@ public class MembersServiceResolveGlobalRoleAssignmentTests
         var decision = MembersService.ResolveGlobalRoleAssignment([], ManagerRoleId, isChecked: false);
 
         // Assert
-        Assert.Equal(GlobalRoleAssignmentAction.NoOp, decision.Action);
+        Assert.Equal(new GlobalRoleAssignmentDecision.NoOp(), decision);
     }
 }

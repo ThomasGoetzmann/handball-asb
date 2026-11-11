@@ -30,7 +30,7 @@ public class MembersServiceResolveRoleAssignmentTests
         var decision = MembersService.ResolveRoleAssignment([], teamId, PlayerRoleId, isChecked: true);
 
         // Assert
-        Assert.Equal((RoleAssignmentAction.Insert, (Guid?)null), (decision.Action, decision.MembershipId));
+        Assert.Equal(new RoleAssignmentDecision.Insert(), decision);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class MembersServiceResolveRoleAssignmentTests
         var decision = MembersService.ResolveRoleAssignment([existing], teamId, PlayerRoleId, isChecked: true);
 
         // Assert
-        Assert.Equal(RoleAssignmentAction.NoOp, decision.Action);
+        Assert.Equal(new RoleAssignmentDecision.NoOp(), decision);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class MembersServiceResolveRoleAssignmentTests
         var decision = MembersService.ResolveRoleAssignment([existing], teamId, PlayerRoleId, isChecked: true);
 
         // Assert
-        Assert.Equal((RoleAssignmentAction.Reopen, existing.Id), (decision.Action, decision.MembershipId));
+        Assert.Equal(new RoleAssignmentDecision.Reopen(existing.Id), decision);
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public class MembersServiceResolveRoleAssignmentTests
         var decision = MembersService.ResolveRoleAssignment([existing], teamId, PlayerRoleId, isChecked: false);
 
         // Assert
-        Assert.Equal((RoleAssignmentAction.Remove, existing.Id), (decision.Action, decision.MembershipId));
+        Assert.Equal(new RoleAssignmentDecision.Remove(existing.Id), decision);
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public class MembersServiceResolveRoleAssignmentTests
         var decision = MembersService.ResolveRoleAssignment([], teamId, PlayerRoleId, isChecked: false);
 
         // Assert
-        Assert.Equal(RoleAssignmentAction.NoOp, decision.Action);
+        Assert.Equal(new RoleAssignmentDecision.NoOp(), decision);
     }
 
     [Fact]
@@ -110,6 +110,6 @@ public class MembersServiceResolveRoleAssignmentTests
         var decision = MembersService.ResolveRoleAssignment(memberships, teamId, PlayerRoleId, isChecked: true);
 
         // Assert
-        Assert.Equal(RoleAssignmentAction.Insert, decision.Action);
+        Assert.Equal(new RoleAssignmentDecision.Insert(), decision);
     }
 }

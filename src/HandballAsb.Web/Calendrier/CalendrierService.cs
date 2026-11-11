@@ -74,19 +74,18 @@ public sealed class CalendrierService
     /// (issue #199) pour être réutilisable par <see cref="BuildBlockCopyText"/>. Pure — testée
     /// indirectement via BuildBlockCopyText.
     /// </summary>
-    internal static string SectionHeader(CalendrierSection section) => section.Kind switch
+    internal static string SectionHeader(CalendrierSection section) => section switch
     {
-        CalendrierSectionKind.Day => ParisCalendar.FormatDay(section.Date!.Value),
-        CalendrierSectionKind.JourAConfirmer => "Jour à confirmer",
-        CalendrierSectionKind.AConfirmer => "À confirmer",
-        _ => throw new ArgumentOutOfRangeException(nameof(section), section.Kind, "Section inconnue."),
+        CalendrierSection.Day day => ParisCalendar.FormatDay(day.Date),
+        CalendrierSection.JourAConfirmer => "Jour à confirmer",
+        CalendrierSection.AConfirmer => "À confirmer",
     };
 
     // "Heure : " pour un jour exact (issue #190) ; "Heure à confirmer : " pour les deux
     // sous-sections sans heure connue (Jour à confirmer/À confirmer). Déplacé depuis
     // Calendrier.razor (issue #199).
-    internal static string TimePrefix(CalendrierSectionKind kind, CalendrierMatchRow match) =>
-        kind == CalendrierSectionKind.Day ? $"{FormatTime(match.StartsAt!.Value)} : " : "Heure à confirmer : ";
+    internal static string TimePrefix(CalendrierSection section, CalendrierMatchRow match) =>
+        section is CalendrierSection.Day ? $"{FormatTime(match.StartsAt!.Value)} : " : "Heure à confirmer : ";
 
     private static string FormatTime(DateTime startsAt) => ParisCalendar.FormatTime(ParisCalendar.FromUtc(startsAt));
 
@@ -97,10 +96,17 @@ public sealed class CalendrierService
     /// </summary>
     internal static string BuildBlockCopyText(CalendrierBlock block)
     {
-        var sectionTexts = block.Sections.Select(section => string.Join('\n',
+        IReadOnlyList<CalendrierSection> sections = block switch
+        {
+            CalendrierBlock.Weekend weekend => weekend.Sections,
+            CalendrierBlock.SoloDay soloDay => [soloDay.Section],
+            CalendrierBlock.Tail tail => [tail.Section],
+        };
+
+        var sectionTexts = sections.Select(section => string.Join('\n',
         [
             SectionHeader(section),
-            .. section.Matches.Select(match => $"{TimePrefix(section.Kind, match)}{FormatMatchupLine(BuildMatchupParts(match))}"),
+            .. section.Matches.Select(match => $"{TimePrefix(section, match)}{FormatMatchupLine(BuildMatchupParts(match))}"),
         ]));
 
         return string.Join("\n\n", sectionTexts);
@@ -122,7 +128,7 @@ public sealed class CalendrierService
 
     /// <summary>
     /// Regroupe les Matchs à venir en sections ordonnées chronologiquement (issue #190) : une
-    /// section <see cref="CalendrierSectionKind.Day"/> par jour calendaire exact (en-tête "Samedi 26
+    /// section <see cref="CalendrierSection.Day"/> par jour calendaire exact (en-tête "Samedi 26
     /// septembre" côté écran, chaque jour de semaine gardant sa propre section à sa place). Pure —
     /// testée directement en unitaire.
     /// </summary>
@@ -141,11 +147,11 @@ public sealed class CalendrierService
         // donc bien "en fin de son weekend estimé" (issue #190).
         var daySections = dated
             .GroupBy(m => ToParisDate(m.StartsAt!.Value))
-            .Select(g => (Date: g.Key, TypeOrder: 0, Section: new CalendrierSection(CalendrierSectionKind.Day, g.Key, g.OrderBy(m => m.StartsAt).ToList())));
+            .Select(g => (Date: g.Key, TypeOrder: 0, Section: (CalendrierSection)new CalendrierSection.Day(g.Key, g.OrderBy(m => m.StartsAt).ToList())));
 
         var jourAConfirmerSections = estimatedOnly
             .GroupBy(m => WeekendEndAnchor(m.EstimatedWindowStart!.Value.Date))
-            .Select(g => (Date: g.Key, TypeOrder: 1, Section: new CalendrierSection(CalendrierSectionKind.JourAConfirmer, g.Key, SortByTeamThenCompetition(g))));
+            .Select(g => (Date: g.Key, TypeOrder: 1, Section: (CalendrierSection)new CalendrierSection.JourAConfirmer(g.Key, SortByTeamThenCompetition(g))));
 
         var sections = daySections.Concat(jourAConfirmerSections)
             .OrderBy(s => s.Date)
@@ -155,7 +161,7 @@ public sealed class CalendrierService
 
         if (undated.Count > 0)
         {
-            sections.Add(new CalendrierSection(CalendrierSectionKind.AConfirmer, null, SortByTeamThenCompetition(undated)));
+            sections.Add(new CalendrierSection.AConfirmer(SortByTeamThenCompetition(undated)));
         }
 
         return sections;
@@ -170,12 +176,12 @@ public sealed class CalendrierService
     /// <summary>
     /// Regroupe les <see cref="CalendrierSection"/> déjà construites par <see cref="BuildSections"/>
     /// en <see cref="CalendrierBlock"/> par weekend (issue #194) : les jours Vendredi/Samedi/Dimanche
-    /// d'un même weekend civil partagent un bloc <see cref="CalendrierBlockKind.Weekend"/>, avec
-    /// l'éventuel "Jour à confirmer" de ce même weekend estimé (son <see cref="CalendrierSection.Date"/>
-    /// porte déjà cette ancre, voir <see cref="BuildSections"/>). Un jour de semaine isolé reste
-    /// <see cref="CalendrierBlockKind.SoloDay"/> ; "À confirmer" reste seul, en
-    /// <see cref="CalendrierBlockKind.Tail"/>, toujours en dernier. Pure — testée directement en
-    /// unitaire.
+    /// d'un même weekend civil partagent un bloc <see cref="CalendrierBlock.Weekend"/>, avec
+    /// l'éventuel "Jour à confirmer" de ce même weekend estimé (son
+    /// <see cref="CalendrierSection.JourAConfirmer.WeekendAnchor"/> porte déjà cette ancre, voir
+    /// <see cref="BuildSections"/>). Un jour de semaine isolé reste <see cref="CalendrierBlock.SoloDay"/> ;
+    /// "À confirmer" reste seul, en <see cref="CalendrierBlock.Tail"/>, toujours en dernier. Pure —
+    /// testée directement en unitaire.
     /// </summary>
     internal static IReadOnlyList<CalendrierBlock> GroupIntoBlocks(IReadOnlyList<CalendrierSection> sections)
     {
@@ -185,56 +191,56 @@ public sealed class CalendrierService
 
         foreach (var section in sections)
         {
-            if (section.Kind == CalendrierSectionKind.AConfirmer)
+            // Ancre d'un weekend : son dimanche (voir WeekendEndAnchor).
+            switch (section)
             {
-                FlushCurrent();
-                blocks.Add(new CalendrierBlock(CalendrierBlockKind.Tail, [section]));
-                continue;
-            }
+                case CalendrierSection.Day day when ParisCalendar.WeekendOf(day.Date) is { } anchor:
+                    AddToWeekend(day, anchor);
+                    break;
 
-            var anchor = WeekendAnchor(section);
-            if (anchor is not null && currentAnchor == anchor)
-            {
-                current!.Add(section);
-                continue;
-            }
+                case CalendrierSection.Day day:
+                    FlushCurrent();
+                    blocks.Add(new CalendrierBlock.SoloDay(day));
+                    break;
 
-            FlushCurrent();
-            if (anchor is not null)
-            {
-                current = [section];
-                currentAnchor = anchor;
-            }
-            else
-            {
-                blocks.Add(new CalendrierBlock(CalendrierBlockKind.SoloDay, [section]));
+                case CalendrierSection.JourAConfirmer jourAConfirmer:
+                    AddToWeekend(jourAConfirmer, jourAConfirmer.WeekendAnchor);
+                    break;
+
+                case CalendrierSection.AConfirmer aConfirmer:
+                    FlushCurrent();
+                    blocks.Add(new CalendrierBlock.Tail(aConfirmer));
+                    break;
             }
         }
 
         FlushCurrent();
         return blocks;
 
+        void AddToWeekend(CalendrierSection section, DateTime anchor)
+        {
+            if (current is not null && currentAnchor == anchor)
+            {
+                current.Add(section);
+                return;
+            }
+
+            FlushCurrent();
+            current = [section];
+            currentAnchor = anchor;
+        }
+
         void FlushCurrent()
         {
             if (current is not null)
             {
-                blocks.Add(new CalendrierBlock(CalendrierBlockKind.Weekend, current));
+                blocks.Add(new CalendrierBlock.Weekend(current));
             }
 
             current = null;
             currentAnchor = null;
         }
     }
-
-    // Ancre du weekend (son dimanche, voir WeekendEndAnchor) pour un jour Vendredi/Samedi/Dimanche ou
-    // pour "Jour à confirmer" (dont le Date porte déjà cette ancre, voir BuildSections) ; null pour
-    // un jour de semaine, jamais rattaché à un weekend.
-    private static DateTime? WeekendAnchor(CalendrierSection section) => section.Kind switch
-    {
-        CalendrierSectionKind.Day => ParisCalendar.WeekendOf(section.Date!.Value),
-        CalendrierSectionKind.JourAConfirmer => section.Date,
-        _ => null,
-    };
 
     // Un Match daté est stocké en UTC (timestamptz) ; son jour calendaire d'affichage se lit à
     // l'heure de Paris (même convention que MatchCard.FormatDate).

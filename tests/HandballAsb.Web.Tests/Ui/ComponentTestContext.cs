@@ -95,6 +95,7 @@ public abstract class ComponentTestContext : BunitContext
         Services.AddScoped<MembersService>();
         Services.AddSingleton<IEdgeFunctions>(new InMemoryEdgeFunctions());
         Services.AddScoped<CreateUserClient>();
+        Services.AddScoped<LoginLinkClient>();
         Services.AddScoped<MatchSelectionClipboard>();
         Services.AddScoped<ProfileService>();
     }

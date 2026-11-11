@@ -28,15 +28,17 @@
     // (jamais au premier rendu : la résolution est asynchrone, voir issue de routage #74).
     private async Task RedirectAsync(AuthSessionState state)
     {
-        if (state is AuthSessionState.Authenticated authenticated)
+        var target = state switch
         {
-            var hasAnyTeam = await Access.HasAnyTeamAsync(authenticated.UserId);
-            var homeView = DevicePreferences.HomeView;
-            NavigationManager.NavigateTo(HomeRedirectResolver.ResolveTargetPath(hasAnyTeam, homeView), replace: true);
-        }
-        else if (state is AuthSessionState.Anonymous)
+            AuthSessionState.Authenticated authenticated => HomeRedirectResolver.ResolveTargetPath(
+                await Access.HasAnyTeamAsync(authenticated.UserId), DevicePreferences.HomeView),
+            AuthSessionState.Anonymous => "/login",
+            AuthSessionState.Loading => null,
+        };
+
+        if (target is not null)
         {
-            NavigationManager.NavigateTo("/login", replace: true);
+            NavigationManager.NavigateTo(target, replace: true);
         }
     }
 

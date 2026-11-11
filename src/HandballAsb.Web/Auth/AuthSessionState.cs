@@ -4,7 +4,7 @@ namespace HandballAsb.Web.Auth;
 /// État de la session, exposé par <see cref="AuthSession"/> :
 /// tout ce dont un appelant (page, futur composant) a besoin, sans toucher au <c>Session</c> du SDK Gotrue.
 /// </summary>
-public abstract record AuthSessionState
+public closed record AuthSessionState
 {
     public sealed record Loading : AuthSessionState;
 

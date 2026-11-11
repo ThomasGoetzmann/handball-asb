@@ -66,11 +66,11 @@ else
                     <tr>
                         <th>Membre</th>
                         <th>Rôles</th>
-                        @if (_filter.Kind == MemberTeamFilterKind.All)
+                        @if (_filter is MemberTeamFilter.All)
                         {
                             <th>Équipes</th>
                         }
-                        else if (_filter.Kind == MemberTeamFilterKind.Team)
+                        else if (_filter is MemberTeamFilter.Team)
                         {
                             <th>Joueur</th>
                             <th>Entraîneur</th>
@@ -80,8 +80,8 @@ else
                 <tbody>
                     @foreach (var member in _filtered)
                     {
-                        var cell = _filter.Kind == MemberTeamFilterKind.Team
-                            ? member.TeamRoles.FirstOrDefault(t => t.TeamId == _filter.TeamId)
+                        var cell = _filter is MemberTeamFilter.Team team
+                            ? member.TeamRoles.FirstOrDefault(t => t.TeamId == team.TeamId)
                             : null;
                         <tr>
                             <td><a class="members-list-name-link" href="javascript:void(0)" @onclick="() => _editingMember = member">@member.DisplayName</a></td>
@@ -103,11 +103,11 @@ else
                                     <span class="members-list-no-role">—</span>
                                 }
                             </td>
-                            @if (_filter.Kind == MemberTeamFilterKind.All)
+                            @if (_filter is MemberTeamFilter.All)
                             {
                                 <td class="members-list-teams-summary">@TeamsSummary(member)</td>
                             }
-                            else if (_filter.Kind == MemberTeamFilterKind.Team)
+                            else if (_filter is MemberTeamFilter.Team)
                             {
                                 <td>@(cell is { IsPlayer: true } ? "✓" : "—")</td>
                                 <td>@(cell is { IsCoach: true } ? "✓" : "—")</td>
@@ -135,7 +135,7 @@ else
 
     /// <summary>"" = Toutes les Équipes, "unassigned" = Bénévoles, sinon l'id d'une Équipe — reflète la sélection du &lt;select&gt;.</summary>
     private string _teamFilterValue = "";
-    private MemberTeamFilter _filter = MemberTeamFilter.All;
+    private MemberTeamFilter _filter = new MemberTeamFilter.All();
 
     protected override async Task OnAuthenticatedAsync(AuthSessionState.Authenticated authenticated)
     {
@@ -180,9 +180,9 @@ else
         _teamFilterValue = (string?)e.Value ?? "";
         _filter = _teamFilterValue switch
         {
-            "" => MemberTeamFilter.All,
-            "unassigned" => MemberTeamFilter.Unassigned,
-            _ => MemberTeamFilter.ForTeam(Guid.Parse(_teamFilterValue)),
+            "" => new MemberTeamFilter.All(),
+            "unassigned" => new MemberTeamFilter.Unassigned(),
+            _ => new MemberTeamFilter.Team(Guid.Parse(_teamFilterValue)),
         };
         ApplyFilter();
     }

@@ -35,18 +35,18 @@ else
         <div class="calendrier-list">
             @foreach (var block in CalendrierService.GroupIntoBlocks(_sections))
             {
-                @switch (block.Kind)
+                @switch (block)
                 {
-                    case CalendrierBlockKind.Weekend:
+                    case CalendrierBlock.Weekend weekend:
                         <div class="calendrier-weekend">
                             <CalendrierBlockCopyButton Block="block" />
-                            @foreach (var section in block.Sections)
+                            @foreach (var section in weekend.Sections)
                             {
                                 <div class="calendrier-day">@SectionHeader(section)</div>
                                 @foreach (var match in section.Matches)
                                 {
                                     <div class="calendrier-match">
-                                        @TimePrefix(section.Kind, match)
+                                        @TimePrefix(section, match)
                                         <MatchupLine Parts="CalendrierService.BuildMatchupParts(match)" />
                                     </div>
                                 }
@@ -54,26 +54,26 @@ else
                         </div>
                         break;
 
-                    case CalendrierBlockKind.SoloDay:
+                    case CalendrierBlock.SoloDay soloDay:
                         <div class="calendrier-solo-day">
                             <CalendrierBlockCopyButton Block="block" />
-                            <div class="calendrier-section-header">@SectionHeader(block.Sections[0])</div>
-                            @foreach (var match in block.Sections[0].Matches)
+                            <div class="calendrier-section-header">@SectionHeader(soloDay.Section)</div>
+                            @foreach (var match in soloDay.Section.Matches)
                             {
                                 <div class="calendrier-row">
-                                    @TimePrefix(block.Sections[0].Kind, match)
+                                    @TimePrefix(soloDay.Section, match)
                                     <MatchupLine Parts="CalendrierService.BuildMatchupParts(match)" />
                                 </div>
                             }
                         </div>
                         break;
 
-                    case CalendrierBlockKind.Tail:
-                        <div class="calendrier-tail-header">@SectionHeader(block.Sections[0])</div>
-                        @foreach (var match in block.Sections[0].Matches)
+                    case CalendrierBlock.Tail tail:
+                        <div class="calendrier-tail-header">@SectionHeader(tail.Section)</div>
+                        @foreach (var match in tail.Section.Matches)
                         {
                             <div class="calendrier-tail-row">
-                                @TimePrefix(block.Sections[0].Kind, match)
+                                @TimePrefix(tail.Section, match)
                                 <MatchupLine Parts="CalendrierService.BuildMatchupParts(match)" />
                             </div>
                         }
@@ -110,6 +110,6 @@ else
     // réutilisables par le texte de copie du cadre (BuildBlockCopyText).
     private static string SectionHeader(CalendrierSection section) => CalendrierService.SectionHeader(section);
 
-    private static string TimePrefix(CalendrierSectionKind kind, CalendrierMatchRow match) =>
-        CalendrierService.TimePrefix(kind, match);
+    private static string TimePrefix(CalendrierSection section, CalendrierMatchRow match) =>
+        CalendrierService.TimePrefix(section, match);
 }

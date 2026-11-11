@@ -106,20 +106,20 @@ public sealed class MembersService
         {
             if (existing is null)
             {
-                return new RoleAssignmentDecision(RoleAssignmentAction.Insert, null);
+                return new RoleAssignmentDecision.Insert();
             }
 
             return existing.EndDate is null
-                ? new RoleAssignmentDecision(RoleAssignmentAction.NoOp, existing.Id)
-                : new RoleAssignmentDecision(RoleAssignmentAction.Reopen, existing.Id);
+                ? new RoleAssignmentDecision.NoOp()
+                : new RoleAssignmentDecision.Reopen(existing.Id);
         }
 
         if (existing is null || existing.EndDate is not null)
         {
-            return new RoleAssignmentDecision(RoleAssignmentAction.NoOp, existing?.Id);
+            return new RoleAssignmentDecision.NoOp();
         }
 
-        return new RoleAssignmentDecision(RoleAssignmentAction.Remove, existing.Id);
+        return new RoleAssignmentDecision.Remove(existing.Id);
     }
 
     /// <summary>
@@ -136,27 +136,23 @@ public sealed class MembersService
         await _referenceData.WriteAsync(() => ApplyRoleAssignmentAsync(decision, existingMemberships, userId, teamId, roleId));
     }
 
-    private async Task ApplyRoleAssignmentAsync(
-        RoleAssignmentDecision decision, IReadOnlyList<MembershipRow> existingMemberships, Guid userId, Guid teamId, Guid roleId)
-    {
-        switch (decision.Action)
+    private Task ApplyRoleAssignmentAsync(
+        RoleAssignmentDecision decision, IReadOnlyList<MembershipRow> existingMemberships, Guid userId, Guid teamId, Guid roleId) =>
+        decision switch
         {
-            case RoleAssignmentAction.Insert:
-                await _client.From<MembershipRow>().Insert(
-                    new MembershipRow { UserId = userId, TeamId = teamId, RoleId = roleId });
-                break;
+            RoleAssignmentDecision.Insert => _client.From<MembershipRow>().Insert(
+                new MembershipRow { UserId = userId, TeamId = teamId, RoleId = roleId }),
+            RoleAssignmentDecision.Reopen reopen => SetMembershipEndDateAsync(existingMemberships, reopen.MembershipId, null),
+            RoleAssignmentDecision.Remove remove =>
+                SetMembershipEndDateAsync(existingMemberships, remove.MembershipId, _time.GetUtcNow().UtcDateTime.Date),
+            RoleAssignmentDecision.NoOp => Task.CompletedTask,
+        };
 
-            case RoleAssignmentAction.Reopen:
-            case RoleAssignmentAction.Remove:
-                var membership = existingMemberships.Single(m => m.Id == decision.MembershipId);
-                membership.EndDate = decision.Action == RoleAssignmentAction.Remove ? _time.GetUtcNow().UtcDateTime.Date : null;
-                await _client.From<MembershipRow>().Where(m => m.Id == membership.Id).Update(membership);
-                break;
-
-            case RoleAssignmentAction.NoOp:
-            default:
-                break;
-        }
+    private async Task SetMembershipEndDateAsync(IReadOnlyList<MembershipRow> existingMemberships, Guid membershipId, DateTime? endDate)
+    {
+        var membership = existingMemberships.Single(m => m.Id == membershipId);
+        membership.EndDate = endDate;
+        await _client.From<MembershipRow>().Where(m => m.Id == membership.Id).Update(membership);
     }
 
     /// <summary>
@@ -173,13 +169,13 @@ public sealed class MembersService
         if (isChecked)
         {
             return existing is null
-                ? new GlobalRoleAssignmentDecision(GlobalRoleAssignmentAction.Insert, null)
-                : new GlobalRoleAssignmentDecision(GlobalRoleAssignmentAction.NoOp, existing.Id);
+                ? new GlobalRoleAssignmentDecision.Insert()
+                : new GlobalRoleAssignmentDecision.NoOp();
         }
 
         return existing is null
-            ? new GlobalRoleAssignmentDecision(GlobalRoleAssignmentAction.NoOp, null)
-            : new GlobalRoleAssignmentDecision(GlobalRoleAssignmentAction.Delete, existing.Id);
+            ? new GlobalRoleAssignmentDecision.NoOp()
+            : new GlobalRoleAssignmentDecision.Delete(existing.Id);
     }
 
     /// <summary>
@@ -195,23 +191,13 @@ public sealed class MembersService
         await _referenceData.WriteAsync(() => ApplyGlobalRoleAssignmentAsync(decision, userId, roleId));
     }
 
-    private async Task ApplyGlobalRoleAssignmentAsync(GlobalRoleAssignmentDecision decision, Guid userId, Guid roleId)
-    {
-        switch (decision.Action)
+    private Task ApplyGlobalRoleAssignmentAsync(GlobalRoleAssignmentDecision decision, Guid userId, Guid roleId) =>
+        decision switch
         {
-            case GlobalRoleAssignmentAction.Insert:
-                await _client.From<UserRoleRow>().Insert(new UserRoleRow { UserId = userId, RoleId = roleId });
-                break;
-
-            case GlobalRoleAssignmentAction.Delete:
-                await _client.From<UserRoleRow>().Where(ur => ur.Id == decision.UserRoleId!.Value).Delete();
-                break;
-
-            case GlobalRoleAssignmentAction.NoOp:
-            default:
-                break;
-        }
-    }
+            GlobalRoleAssignmentDecision.Insert => _client.From<UserRoleRow>().Insert(new UserRoleRow { UserId = userId, RoleId = roleId }),
+            GlobalRoleAssignmentDecision.Delete delete => _client.From<UserRoleRow>().Where(ur => ur.Id == delete.UserRoleId).Delete(),
+            GlobalRoleAssignmentDecision.NoOp => Task.CompletedTask,
+        };
 
     /// <summary>
     /// Validation groupée à la soumission du parcours Inscrire et de la fiche Membre (résolutions
@@ -340,12 +326,11 @@ public sealed class MembersService
             .ToList();
     }
 
-    private static bool MatchesTeamFilter(MemberListRow row, MemberTeamFilter filter) => filter.Kind switch
+    private static bool MatchesTeamFilter(MemberListRow row, MemberTeamFilter filter) => filter switch
     {
-        MemberTeamFilterKind.All => true,
-        MemberTeamFilterKind.Unassigned => row.IsVolunteer || row.IsManager || row.IsAdmin,
-        MemberTeamFilterKind.Team => row.TeamRoles.Any(t => t.TeamId == filter.TeamId && (t.IsPlayer || t.IsCoach)),
-        _ => throw new ArgumentOutOfRangeException(nameof(filter)),
+        MemberTeamFilter.All => true,
+        MemberTeamFilter.Unassigned => row.IsVolunteer || row.IsManager || row.IsAdmin,
+        MemberTeamFilter.Team team => row.TeamRoles.Any(t => t.TeamId == team.TeamId && (t.IsPlayer || t.IsCoach)),
     };
 
     /// <summary>

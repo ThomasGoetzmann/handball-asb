@@ -1,12 +1,8 @@
 namespace HandballAsb.Web.AppVersion;
 
 /// <summary>Résultat de « Vérifier les mises à jour » sur la page À propos (issue #210).</summary>
-public abstract record UpdateCheckResult
+public closed record UpdateCheckResult
 {
-    private UpdateCheckResult()
-    {
-    }
-
     public sealed record UpToDate : UpdateCheckResult;
 
     /// <summary>Une nouvelle version est installée et attend d'être activée.</summary>
