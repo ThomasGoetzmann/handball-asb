@@ -1,5 +1,5 @@
 using HandballAsb.Web.Members;
-using Newtonsoft.Json;
+using System.Text.Json;
 
 namespace HandballAsb.Web.Tests.Members;
 
@@ -27,7 +27,7 @@ public class AttendanceStatsRpcRowTests
     public void ConvertitLaLigneRpcEnAttendanceStatsRow()
     {
         // Arrange
-        var rpcRows = JsonConvert.DeserializeObject<List<AttendanceStatsRpcRow>>(Payload)!;
+        var rpcRows = JsonSerializer.Deserialize<List<AttendanceStatsRpcRow>>(Payload)!;
 
         // Act
         var row = rpcRows.Single().ToAttendanceStatsRow();
@@ -50,7 +50,7 @@ public class AttendanceStatsRpcRowTests
             [{"user_id": "11111111-1111-1111-1111-111111111111", "display_name": "Alice", "selections": [],
               "other_selections": {"selection_count": 1, "known_match_count": 2}}]
             """;
-        var rpcRows = JsonConvert.DeserializeObject<List<AttendanceStatsRpcRow>>(payload)!;
+        var rpcRows = JsonSerializer.Deserialize<List<AttendanceStatsRpcRow>>(payload)!;
 
         // Act
         var row = rpcRows.Single().ToAttendanceStatsRow();
@@ -66,7 +66,7 @@ public class AttendanceStatsRpcRowTests
         const string payload = """
             [{"user_id": "11111111-1111-1111-1111-111111111111", "display_name": "Alice", "selections": [], "other_selections": null}]
             """;
-        var rpcRows = JsonConvert.DeserializeObject<List<AttendanceStatsRpcRow>>(payload)!;
+        var rpcRows = JsonSerializer.Deserialize<List<AttendanceStatsRpcRow>>(payload)!;
 
         // Act
         var row = rpcRows.Single().ToAttendanceStatsRow();

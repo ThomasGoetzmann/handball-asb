@@ -1,4 +1,4 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace HandballAsb.Web.Members;
 
@@ -8,28 +8,28 @@ namespace HandballAsb.Web.Members;
 /// </summary>
 public sealed class AttendanceStatsRpcRow
 {
-    [JsonProperty("user_id")]
+    [JsonPropertyName("user_id")]
     public Guid UserId { get; set; }
 
-    [JsonProperty("display_name")]
+    [JsonPropertyName("display_name")]
     public string DisplayName { get; set; } = string.Empty;
 
-    [JsonProperty("present_training_count")]
+    [JsonPropertyName("present_training_count")]
     public int PresentTrainingCount { get; set; }
 
-    [JsonProperty("total_training_count")]
+    [JsonPropertyName("total_training_count")]
     public int TotalTrainingCount { get; set; }
 
-    [JsonProperty("responded_rdv_count")]
+    [JsonPropertyName("responded_rdv_count")]
     public int RespondedRdvCount { get; set; }
 
-    [JsonProperty("total_rdv_count")]
+    [JsonPropertyName("total_rdv_count")]
     public int TotalRdvCount { get; set; }
 
-    [JsonProperty("selections")]
+    [JsonPropertyName("selections")]
     public List<AttendanceStatsRpcSelection> Selections { get; set; } = [];
 
-    [JsonProperty("other_selections")]
+    [JsonPropertyName("other_selections")]
     public AttendanceStatsRpcOtherSelection? OtherSelections { get; set; }
 
     public AttendanceStatsRow ToAttendanceStatsRow() => new(
@@ -47,24 +47,24 @@ public sealed class AttendanceStatsRpcRow
 
 public sealed class AttendanceStatsRpcSelection
 {
-    [JsonProperty("competition_id")]
+    [JsonPropertyName("competition_id")]
     public Guid CompetitionId { get; set; }
 
-    [JsonProperty("label")]
+    [JsonPropertyName("label")]
     public string Label { get; set; } = string.Empty;
 
-    [JsonProperty("selection_count")]
+    [JsonPropertyName("selection_count")]
     public int SelectionCount { get; set; }
 
-    [JsonProperty("known_match_count")]
+    [JsonPropertyName("known_match_count")]
     public int KnownMatchCount { get; set; }
 }
 
 public sealed class AttendanceStatsRpcOtherSelection
 {
-    [JsonProperty("selection_count")]
+    [JsonPropertyName("selection_count")]
     public int SelectionCount { get; set; }
 
-    [JsonProperty("known_match_count")]
+    [JsonPropertyName("known_match_count")]
     public int KnownMatchCount { get; set; }
 }

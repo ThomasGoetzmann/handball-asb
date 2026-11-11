@@ -183,7 +183,7 @@ public sealed class TrainingScreenFixture : IAsyncLifetime
     }
 
     // Session persistée par BrowserSessionPersistence (voir HandballAsb.Web.Auth) — même forme JSON
-    // (snake_case) que l'API Gotrue, malgré la sérialisation via Newtonsoft.Json côté app.
+    // (snake_case) que l'API Gotrue.
     private static async Task<string> GetAccessTokenAsync(IPage page)
     {
         var sessionJson = await page.EvaluateAsync<string>("() => localStorage.getItem('handball-asb.supabase.session')");

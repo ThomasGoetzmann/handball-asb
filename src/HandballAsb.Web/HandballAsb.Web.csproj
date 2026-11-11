@@ -14,16 +14,13 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="11.0.0" PrivateAssets="all" />
     <!--
-      Épinglé volontairement à 1.5.0 (pas la dernière) : 1.6.0/1.6.1 (sortis 07/08 et 25/08/2026)
-      référencent Supabase.Core.Http.RetryOptions (feature "opt-in retry" côté Postgrest/Gotrue),
-      un type jamais publié dans aucune version NuGet de Supabase.Core (resté à 1.2.0 depuis
-      22/07/2026) — bug de coordination de release en amont, pas un problème côté nous. Ça plante
-      au tout premier rendu (TypeLoadException dès la construction de SupabaseOptions, même sans
-      toucher à PostgrestRetry). Repasser à une version plus récente seulement une fois
-      Supabase.Core republié avec ce type (vérifier avant de bump : `dotnet run` doit encore
-      afficher le formulaire de connexion, pas "An unhandled error has occurred").
+      Après une montée de version : supprimer obj/ avant de lancer l'app. Les DLL NuGet gardent
+      leur date de publication, plus ancienne que les .wasm (webcil) déjà générés dans obj/ : le
+      build incrémental garde alors les anciens assemblies, et l'app plante au premier rendu
+      (TypeLoadException "VTable setup of type ... failed"). Vérifier ensuite que `dotnet run`
+      affiche le formulaire de connexion, pas "An unhandled error has occurred".
     -->
-    <PackageReference Include="Supabase" Version="1.5.0" />
+    <PackageReference Include="Supabase" Version="8.11.0" />
   </ItemGroup>
 
   <ItemGroup>

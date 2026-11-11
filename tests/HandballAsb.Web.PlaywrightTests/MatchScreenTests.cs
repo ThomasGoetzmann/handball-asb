@@ -8,7 +8,8 @@ namespace HandballAsb.Web.PlaywrightTests;
 /// Écran Match (issue #22), contre le Supabase local — comptes fixtures
 /// `joueur01.local@yopmail.com` et `entraineur.local@yopmail.com` (Équipe SM), issus de supabase/seed.sql.
 /// Les Matchs de `seed_matches` sont datés relativement au jour du `supabase db reset` (SM1 et SM2, dont un SM2 non daté) :
-/// les tests ne comptent donc pas les cartes, mais il faut refaire un reset une fois les Matchs seedés passés.
+/// les tests ne comptent donc pas les cartes, mais il faut refaire un reset une fois passés les Matchs seedés sans Réponse
+/// (une à deux semaines après le reset) : le parcours Joueur le signale explicitement.
 /// Backend réel et partagé, sans reset entre les runs — même précaution que
 /// <see cref="TrainingScreenTests"/> : un parcours qui écrit une Réponse revient à l'état
 /// "sans réponse" avant de commencer et en `finally`.
@@ -25,7 +26,7 @@ public sealed class MatchScreenTests(TrainingScreenFixture fixture)
     {
         // Arrange
         var page = await OpenTabAsync(await fixture.LoginAsync(PlayerEmail), "Match", "matchs");
-        var card = await PinByDateAsync(page, page.Locator(".card[data-date]:not(.muted)").First);
+        var card = await PinByDateAsync(page, await FirstMatchWithoutResponseAsync(page));
         try
         {
             await EnsureUnansweredAsync(card);
@@ -120,4 +121,23 @@ public sealed class MatchScreenTests(TrainingScreenFixture fixture)
     }
 
     private static Regex ExactText(string text) => new($"^{Regex.Escape(text)}$");
+
+    // Les Matchs "double Sélection" du seed ont déjà des Réponses : prendre le premier venu
+    // ferait compter celles des autres Joueurs une fois les Matchs sans Réponse passés.
+    private static async Task<ILocator> FirstMatchWithoutResponseAsync(IPage page)
+    {
+        var datedCards = page.Locator(".card[data-date]:not(.muted)");
+        await Assertions.Expect(datedCards.Locator(".summary-line").First).ToBeVisibleAsync();
+
+        var withoutResponse = datedCards.Filter(new LocatorFilterOptions
+        {
+            Has = page.Locator(".summary-line", new PageLocatorOptions { HasTextRegex = new Regex(@"^\s*0 présent\b") }),
+        });
+        if (await withoutResponse.CountAsync() == 0)
+        {
+            throw new InvalidOperationException("Aucun Match daté sans Réponse : les Matchs du seed sont passés, relancer `supabase db reset`.");
+        }
+
+        return withoutResponse.First;
+    }
 }

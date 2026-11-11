@@ -1,5 +1,5 @@
+using System.Text.Json;
 using Microsoft.JSInterop;
-using Newtonsoft.Json;
 using Supabase.Gotrue;
 using Supabase.Gotrue.Interfaces;
 
@@ -27,7 +27,7 @@ public sealed class BrowserSessionPersistence : IGotrueSessionPersistence<Sessio
 
     public void SaveSession(Session session)
     {
-        var json = JsonConvert.SerializeObject(session);
+        var json = JsonSerializer.Serialize(session);
         try
         {
             _jsRuntime.InvokeVoid("localStorage.setItem", StorageKey, json);
@@ -62,6 +62,19 @@ public sealed class BrowserSessionPersistence : IGotrueSessionPersistence<Sessio
             json = null;
         }
 
-        return json is null ? null : JsonConvert.DeserializeObject<Session>(json);
+        if (json is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<Session>(json);
+        }
+        catch (JsonException)
+        {
+            // Session illisible : l'utilisateur se reconnecte plutôt que de bloquer le démarrage.
+            return null;
+        }
     }
 }
