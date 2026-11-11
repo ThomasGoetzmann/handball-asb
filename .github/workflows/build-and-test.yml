@@ -19,11 +19,11 @@ jobs:
     name: Build and unit tests
     steps:
       # L'historique complet est nécessaire à la couverture des lignes modifiées (merge-base avec origin/main).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "11.0.x"
 
@@ -75,7 +75,7 @@ jobs:
       # transitives comprises). Il sort en erreur pour toute vulnérabilité : OsvGate ne retient que high ou plus.
       - name: Installer osv-scanner
         env:
-          OSV_VERSION: v2.6.0
+          OSV_VERSION: v2.7.1
         run: |
           base="https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}"
           curl -sSfL -o osv-scanner_linux_amd64 "$base/osv-scanner_linux_amd64"
@@ -108,11 +108,11 @@ jobs:
     runs-on: ubuntu-latest
     name: Constraints (floor guard and secrets)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "11.0.x"
 
@@ -142,9 +142,9 @@ jobs:
     runs-on: ubuntu-latest
     name: Database (pgTAP) and Edge Functions tests
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: latest
 

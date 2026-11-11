@@ -18,7 +18,7 @@ jobs:
        id-token: write
        contents: read
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
         with:
           submodules: true
           lfs: false
@@ -28,7 +28,7 @@ jobs:
           echo "{\"commit\":\"${GITHUB_SHA::7}\",\"deployedAt\":\"${DEPLOYED_AT}\"}" > src/HandballAsb.Web/wwwroot/build-info.json
       # Build fait ici plutôt que par Oryx (le builder de l'action Azure) : Oryx ne fournit pas encore
       # le SDK .NET 11 (11/2026). Mêmes étapes qu'Oryx : workload wasm-tools puis dotnet publish en Release.
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "11.0.x"
       - name: Installer le workload wasm-tools
@@ -38,7 +38,7 @@ jobs:
       - name: Install OIDC Client from Core Package
         run: npm install @actions/core@1.6.0 @actions/http-client
       - name: Get Id Token
-        uses: actions/github-script@v6
+        uses: actions/github-script@v9
         id: idtoken
         with:
            script: |
@@ -71,7 +71,7 @@ jobs:
       - name: Install OIDC Client from Core Package
         run: npm install @actions/core@1.6.0 @actions/http-client
       - name: Get Id Token
-        uses: actions/github-script@v6
+        uses: actions/github-script@v9
         id: idtoken
         with:
            script: |
