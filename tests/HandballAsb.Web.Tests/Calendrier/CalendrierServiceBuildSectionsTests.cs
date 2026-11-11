@@ -42,8 +42,7 @@ public class CalendrierServiceBuildSectionsTests
         var sections = CalendrierService.BuildSections([match], Now);
 
         // Assert
-        var section = Assert.Single(sections);
-        Assert.Equal(CalendrierSectionKind.Day, section.Kind);
+        Assert.IsType<CalendrierSection.Day>(Assert.Single(sections));
     }
 
     [Fact]
@@ -113,12 +112,11 @@ public class CalendrierServiceBuildSectionsTests
 
         // Assert
         Assert.Collection(sections,
-            s => Assert.Equal(CalendrierSectionKind.Day, s.Kind),
+            s => Assert.IsType<CalendrierSection.Day>(s),
             s =>
             {
-                Assert.Equal(CalendrierSectionKind.AConfirmer, s.Kind);
-                Assert.Null(s.Date);
-                Assert.Same(sansDate, Assert.Single(s.Matches));
+                var aConfirmer = Assert.IsType<CalendrierSection.AConfirmer>(s);
+                Assert.Same(sansDate, Assert.Single(aConfirmer.Matches));
             });
     }
 
@@ -150,8 +148,7 @@ public class CalendrierServiceBuildSectionsTests
         var sections = CalendrierService.BuildSections([estime], Now);
 
         // Assert
-        var section = Assert.Single(sections);
-        Assert.Equal(CalendrierSectionKind.JourAConfirmer, section.Kind);
+        Assert.IsType<CalendrierSection.JourAConfirmer>(Assert.Single(sections));
     }
 
     [Fact]
@@ -174,8 +171,8 @@ public class CalendrierServiceBuildSectionsTests
             s => Assert.Equal("Réel", Assert.Single(s.Matches).Opponent),
             s =>
             {
-                Assert.Equal(CalendrierSectionKind.JourAConfirmer, s.Kind);
-                Assert.Equal("Estimé", Assert.Single(s.Matches).Opponent);
+                var jourAConfirmer = Assert.IsType<CalendrierSection.JourAConfirmer>(s);
+                Assert.Equal("Estimé", Assert.Single(jourAConfirmer.Matches).Opponent);
             },
             s => Assert.Equal("LundiSuivant", Assert.Single(s.Matches).Opponent));
     }
@@ -211,7 +208,7 @@ public class CalendrierServiceBuildSectionsTests
 
         // Assert
         Assert.Equal(
-            [CalendrierSectionKind.Day, CalendrierSectionKind.JourAConfirmer],
-            sections.Select(s => s.Kind));
+            [typeof(CalendrierSection.Day), typeof(CalendrierSection.JourAConfirmer)],
+            sections.Select(s => s.GetType()));
     }
 }

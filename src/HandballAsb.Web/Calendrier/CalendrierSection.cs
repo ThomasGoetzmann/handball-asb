@@ -1,23 +1,20 @@
 namespace HandballAsb.Web.Calendrier;
 
 /// <summary>
-/// Type de section de l'écran Calendrier (issue #190) : <see cref="Day"/> pour un jour exact daté
-/// (en-tête "Samedi 26 septembre"), <see cref="JourAConfirmer"/> pour un Match à fenêtre estimée
-/// seule (Journée FFHB, en fin de son weekend estimé), <see cref="AConfirmer"/> pour la section
-/// globale des Matchs sans aucune date, tout en bas de la liste.
-/// </summary>
-public enum CalendrierSectionKind
-{
-    Day,
-    JourAConfirmer,
-    AConfirmer,
-}
-
-/// <summary>
 /// Une section de l'écran Calendrier (issue #190), déjà ordonnée à sa place chronologique par
-/// <see cref="CalendrierService.BuildSections"/>. <see cref="Date"/> porte le jour exact pour
-/// <see cref="CalendrierSectionKind.Day"/>, le dimanche du weekend estimé (repère de tri interne,
-/// jamais affiché) pour <see cref="CalendrierSectionKind.JourAConfirmer"/>, et reste nul pour
-/// <see cref="CalendrierSectionKind.AConfirmer"/> (toujours en dernier).
+/// <see cref="CalendrierService.BuildSections"/>.
 /// </summary>
-public sealed record CalendrierSection(CalendrierSectionKind Kind, DateTime? Date, IReadOnlyList<CalendrierMatchRow> Matches);
+public closed record CalendrierSection(IReadOnlyList<CalendrierMatchRow> Matches)
+{
+    /// <summary>Un jour exact daté (en-tête "Samedi 26 septembre").</summary>
+    public sealed record Day(DateTime Date, IReadOnlyList<CalendrierMatchRow> Matches) : CalendrierSection(Matches);
+
+    /// <summary>
+    /// Matchs à fenêtre estimée seule (Journée FFHB), en fin de leur weekend estimé.
+    /// <see cref="WeekendAnchor"/> est le dimanche de ce weekend : repère de tri, jamais affiché.
+    /// </summary>
+    public sealed record JourAConfirmer(DateTime WeekendAnchor, IReadOnlyList<CalendrierMatchRow> Matches) : CalendrierSection(Matches);
+
+    /// <summary>Section globale des Matchs sans aucune date, tout en bas de la liste.</summary>
+    public sealed record AConfirmer(IReadOnlyList<CalendrierMatchRow> Matches) : CalendrierSection(Matches);
+}
