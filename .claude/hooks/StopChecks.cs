@@ -101,14 +101,15 @@ Check("deno", ["supabase/functions"], () =>
 // Sans elle, la vérification reste en attente et sera faite au prochain Stop.
 Check("pgtap", ["supabase/migrations", "supabase/tests"], () =>
 {
-    var migrate = Run("supabase", ["migration", "up", "--local"]);
+    // CLI v3 : la stack locale est la cible par défaut (`--local` est déprécié et ne fait plus rien).
+    var migrate = Run("supabase", ["migration", "up"]);
     if (migrate.ExitCode != 0)
     {
-        return "supabase migration up --local a échoué :\n" + Tail(migrate.Output);
+        return "supabase migration up a échoué :\n" + Tail(migrate.Output);
     }
 
-    var test = Run("supabase", ["test", "db", "--local"]);
-    return test.ExitCode == 0 ? null : "supabase test db --local a échoué :\n" + Tail(test.Output);
+    var test = Run("supabase", ["test", "db"]);
+    return test.ExitCode == 0 ? null : "supabase test db a échoué :\n" + Tail(test.Output);
 }, precondition: () => Run("supabase", ["status"]).ExitCode == 0);
 
 if (failures.Count == 0)
