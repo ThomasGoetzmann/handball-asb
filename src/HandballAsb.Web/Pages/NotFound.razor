@@ -22,13 +22,16 @@
     // (jamais au premier rendu : la résolution est asynchrone, voir issue de routage #74).
     private void Redirect(AuthSessionState state)
     {
-        if (state is AuthSessionState.Authenticated)
+        var target = state switch
         {
-            NavigationManager.NavigateTo("/entrainements", replace: true);
-        }
-        else if (state is AuthSessionState.Anonymous)
+            AuthSessionState.Authenticated => "/entrainements",
+            AuthSessionState.Anonymous => "/login",
+            AuthSessionState.Loading => null,
+        };
+
+        if (target is not null)
         {
-            NavigationManager.NavigateTo("/login", replace: true);
+            NavigationManager.NavigateTo(target, replace: true);
         }
     }
 

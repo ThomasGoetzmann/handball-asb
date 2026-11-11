@@ -34,4 +34,29 @@ public sealed class HomePageTests : ComponentTestContext
         // Assert
         Assert.Equal("http://localhost/calendrier", Navigation.Uri);
     }
+
+    [Fact]
+    public void Anonyme_RedirigeVersLaConnexion()
+    {
+        // Arrange
+        AuthSession.Current = new AuthSessionState.Anonymous();
+
+        // Act
+        Render<HomePage>();
+
+        // Assert
+        Assert.Equal("http://localhost/login", Navigation.Uri);
+    }
+
+    [Fact]
+    public void SessionEnChargement_NeRedirigePas()
+    {
+        // Arrange : FakeAuthSession démarre en Loading.
+
+        // Act
+        Render<HomePage>();
+
+        // Assert
+        Assert.Equal("http://localhost/", Navigation.Uri);
+    }
 }
