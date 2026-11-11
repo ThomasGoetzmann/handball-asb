@@ -326,12 +326,11 @@ public sealed class MembersService
             .ToList();
     }
 
-    private static bool MatchesTeamFilter(MemberListRow row, MemberTeamFilter filter) => filter.Kind switch
+    private static bool MatchesTeamFilter(MemberListRow row, MemberTeamFilter filter) => filter switch
     {
-        MemberTeamFilterKind.All => true,
-        MemberTeamFilterKind.Unassigned => row.IsVolunteer || row.IsManager || row.IsAdmin,
-        MemberTeamFilterKind.Team => row.TeamRoles.Any(t => t.TeamId == filter.TeamId && (t.IsPlayer || t.IsCoach)),
-        _ => throw new ArgumentOutOfRangeException(nameof(filter)),
+        MemberTeamFilter.All => true,
+        MemberTeamFilter.Unassigned => row.IsVolunteer || row.IsManager || row.IsAdmin,
+        MemberTeamFilter.Team team => row.TeamRoles.Any(t => t.TeamId == team.TeamId && (t.IsPlayer || t.IsCoach)),
     };
 
     /// <summary>

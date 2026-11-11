@@ -27,7 +27,7 @@ public class MembersServiceFilterMemberListRowsTests
         var rows = new[] { Row("Jojo", PlayerOnTeam), Row("Zoé", NoRoleOnTeam) };
 
         // Act
-        var filtered = MembersService.FilterMemberListRows(rows, search: "", MemberTeamFilter.All);
+        var filtered = MembersService.FilterMemberListRows(rows, search: "", new MemberTeamFilter.All());
 
         // Assert
         Assert.Equal(["Jojo", "Zoé"], filtered.Select(r => r.DisplayName));
@@ -40,7 +40,7 @@ public class MembersServiceFilterMemberListRowsTests
         var rows = new[] { Row("Élodie", PlayerOnTeam), Row("Zoé", NoRoleOnTeam) };
 
         // Act
-        var filtered = MembersService.FilterMemberListRows(rows, search: "elodie", MemberTeamFilter.All);
+        var filtered = MembersService.FilterMemberListRows(rows, search: "elodie", new MemberTeamFilter.All());
 
         // Assert
         Assert.Equal(["Élodie"], filtered.Select(r => r.DisplayName));
@@ -59,7 +59,7 @@ public class MembersServiceFilterMemberListRowsTests
         };
 
         // Act
-        var filtered = MembersService.FilterMemberListRows(rows, search: "", MemberTeamFilter.Unassigned);
+        var filtered = MembersService.FilterMemberListRows(rows, search: "", new MemberTeamFilter.Unassigned());
 
         // Assert
         Assert.Equal(["Jojo", "Awa"], filtered.Select(r => r.DisplayName));
@@ -79,7 +79,7 @@ public class MembersServiceFilterMemberListRowsTests
         };
 
         // Act
-        var filtered = MembersService.FilterMemberListRows(rows, search: "", MemberTeamFilter.Unassigned);
+        var filtered = MembersService.FilterMemberListRows(rows, search: "", new MemberTeamFilter.Unassigned());
 
         // Assert
         Assert.Equal(["Awa", "Marc", "Léa"], filtered.Select(r => r.DisplayName));
@@ -97,7 +97,7 @@ public class MembersServiceFilterMemberListRowsTests
         };
 
         // Act
-        var filtered = MembersService.FilterMemberListRows(rows, search: "", MemberTeamFilter.ForTeam(TeamId));
+        var filtered = MembersService.FilterMemberListRows(rows, search: "", new MemberTeamFilter.Team(TeamId));
 
         // Assert
         Assert.Equal(["Jojo"], filtered.Select(r => r.DisplayName));
@@ -110,7 +110,7 @@ public class MembersServiceFilterMemberListRowsTests
         var rows = new[] { Row("Jojo", PlayerOnTeam), Row("Jo Bis", NoRoleOnTeam) };
 
         // Act : "jo" matche les deux noms, mais seul "Jojo" est Joueur/Entraîneur de l'Équipe.
-        var filtered = MembersService.FilterMemberListRows(rows, search: "jo", MemberTeamFilter.ForTeam(TeamId));
+        var filtered = MembersService.FilterMemberListRows(rows, search: "jo", new MemberTeamFilter.Team(TeamId));
 
         // Assert
         Assert.Equal(["Jojo"], filtered.Select(r => r.DisplayName));
@@ -127,7 +127,7 @@ public class MembersServiceFilterMemberListRowsTests
         var rows = new[] { jojo, Row("Zoé", NoRoleOnTeam) };
 
         // Act
-        var filtered = MembersService.FilterMemberListRows(rows, search: "", MemberTeamFilter.ForTeam(TeamId));
+        var filtered = MembersService.FilterMemberListRows(rows, search: "", new MemberTeamFilter.Team(TeamId));
 
         // Assert
         Assert.Equal(["Jojo"], filtered.Select(r => r.DisplayName));
