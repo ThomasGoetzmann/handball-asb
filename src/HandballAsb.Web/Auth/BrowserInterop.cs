@@ -1,3 +1,4 @@
+using HandballAsb.Web.Interop;
 using Microsoft.JSInterop;
 
 namespace HandballAsb.Web.Auth;
@@ -9,6 +10,8 @@ namespace HandballAsb.Web.Auth;
 /// </summary>
 public sealed class BrowserInterop : IAsyncDisposable
 {
+    private const string ModulePath = "./js/browser-interop.js";
+
     private readonly IJSRuntime _jsRuntime;
     private IJSObjectReference? _module;
 
@@ -19,34 +22,73 @@ public sealed class BrowserInterop : IAsyncDisposable
 
     private async ValueTask<IJSObjectReference> GetModuleAsync()
     {
-        _module ??= await _jsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/browser-interop.js");
-        return _module;
+        try
+        {
+            _module ??= await _jsRuntime.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            return _module;
+        }
+        catch (JSException ex)
+        {
+            throw new BrowserInteropException($"import {ModulePath}", ex);
+        }
     }
 
     public async Task<string> GetCurrentUrlAsync()
     {
         var module = await GetModuleAsync();
-        return await module.InvokeAsync<string>("getCurrentUrl");
+        try
+        {
+            return await module.InvokeAsync<string>("getCurrentUrl");
+        }
+        catch (JSException ex)
+        {
+            throw new BrowserInteropException("getCurrentUrl", ex);
+        }
     }
 
     public async Task<string> GetOriginAsync()
     {
         var module = await GetModuleAsync();
-        return await module.InvokeAsync<string>("getOrigin");
+        try
+        {
+            return await module.InvokeAsync<string>("getOrigin");
+        }
+        catch (JSException ex)
+        {
+            throw new BrowserInteropException("getOrigin", ex);
+        }
     }
 
     public async Task ClearUrlFragmentAsync()
     {
         var module = await GetModuleAsync();
-        await module.InvokeVoidAsync("clearUrlFragment");
+        try
+        {
+            await module.InvokeVoidAsync("clearUrlFragment");
+        }
+        catch (JSException ex)
+        {
+            throw new BrowserInteropException("clearUrlFragment", ex);
+        }
     }
 
     /// <summary>
     /// Copie dans le presse-papier via l'API navigateur standard.
     /// Pas besoin de module JS : <c>navigator.clipboard.writeText</c> est une fonction globale.
+    /// Retourne <see langword="false"/> si le navigateur refuse (permission, page non sécurisée).
     /// </summary>
-    public ValueTask CopyToClipboardAsync(string text) =>
-        _jsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", text);
+    public async Task<bool> CopyToClipboardAsync(string text)
+    {
+        try
+        {
+            await _jsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            return true;
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
 
     public async ValueTask DisposeAsync()
     {

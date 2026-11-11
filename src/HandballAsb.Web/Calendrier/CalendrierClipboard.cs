@@ -17,6 +17,7 @@ public sealed class CalendrierClipboard
         _browserInterop = browserInterop;
     }
 
-    public ValueTask CopyAsync(CalendrierBlock block) =>
+    /// <summary><see langword="false"/> si le navigateur refuse la copie.</summary>
+    public Task<bool> CopyAsync(CalendrierBlock block) =>
         _browserInterop.CopyToClipboardAsync(CalendrierService.BuildBlockCopyText(block));
 }

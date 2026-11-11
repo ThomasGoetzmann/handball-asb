@@ -1,3 +1,4 @@
+using HandballAsb.Web.Interop;
 using Microsoft.JSInterop;
 
 namespace HandballAsb.Web.PushNotifications;
@@ -14,6 +15,8 @@ public sealed record BrowserPushSubscription(string Endpoint, string P256dh, str
 /// </summary>
 public sealed class PushInterop : IAsyncDisposable
 {
+    private const string ModulePath = "./js/push-interop.js";
+
     private readonly IJSRuntime _jsRuntime;
     private IJSObjectReference? _module;
 
@@ -24,26 +27,56 @@ public sealed class PushInterop : IAsyncDisposable
 
     private async ValueTask<IJSObjectReference> GetModuleAsync()
     {
-        _module ??= await _jsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/push-interop.js");
-        return _module;
+        try
+        {
+            _module ??= await _jsRuntime.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            return _module;
+        }
+        catch (JSException ex)
+        {
+            throw new BrowserInteropException($"import {ModulePath}", ex);
+        }
     }
 
+    /// <summary>Un navigateur dont les API Web Push sont en erreur est traité comme sans Web Push.</summary>
     public async Task<PushCapabilities> GetCapabilitiesAsync()
     {
         var module = await GetModuleAsync();
-        return await module.InvokeAsync<PushCapabilities>("getCapabilities");
+        try
+        {
+            return await module.InvokeAsync<PushCapabilities>("getCapabilities");
+        }
+        catch (JSException)
+        {
+            return new PushCapabilities(HasServiceWorker: false, HasPushManager: false, NotificationPermission: "default");
+        }
     }
 
+    /// <summary>Un abonnement illisible est traité comme absent : le bouton propose de s'abonner.</summary>
     public async Task<BrowserPushSubscription?> GetExistingSubscriptionAsync()
     {
         var module = await GetModuleAsync();
-        return await module.InvokeAsync<BrowserPushSubscription?>("getExistingSubscription");
+        try
+        {
+            return await module.InvokeAsync<BrowserPushSubscription?>("getExistingSubscription");
+        }
+        catch (JSException)
+        {
+            return null;
+        }
     }
 
     public async Task<BrowserPushSubscription?> SubscribeAsync(string vapidPublicKey)
     {
         var module = await GetModuleAsync();
-        return await module.InvokeAsync<BrowserPushSubscription?>("subscribe", vapidPublicKey);
+        try
+        {
+            return await module.InvokeAsync<BrowserPushSubscription?>("subscribe", vapidPublicKey);
+        }
+        catch (JSException ex)
+        {
+            throw new BrowserInteropException("subscribe", ex);
+        }
     }
 
     public async ValueTask DisposeAsync()

@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using HandballAsb.Web.EdgeFunctions;
 
 namespace HandballAsb.Web.Selection;

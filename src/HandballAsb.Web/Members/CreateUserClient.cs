@@ -1,6 +1,5 @@
 using HandballAsb.Web.Caching;
 using HandballAsb.Web.EdgeFunctions;
-using System.Net.Http.Json;
 
 namespace HandballAsb.Web.Members;
 

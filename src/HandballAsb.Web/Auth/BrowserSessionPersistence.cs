@@ -12,6 +12,7 @@ namespace HandballAsb.Web.Auth;
 /// <see cref="IJSInProcessRuntime"/> (Blazor WebAssembly seulement, jamais Server),
 /// pour appeler <c>localStorage.getItem/setItem/removeItem</c> directement,
 /// sans passer par un module ES (toujours asynchrone).
+/// Un localStorage bloqué donne une session non persistée, pas une erreur au démarrage.
 /// </summary>
 public sealed class BrowserSessionPersistence : IGotrueSessionPersistence<Session>
 {
@@ -27,17 +28,40 @@ public sealed class BrowserSessionPersistence : IGotrueSessionPersistence<Sessio
     public void SaveSession(Session session)
     {
         var json = JsonConvert.SerializeObject(session);
-        _jsRuntime.InvokeVoid("localStorage.setItem", StorageKey, json);
+        try
+        {
+            _jsRuntime.InvokeVoid("localStorage.setItem", StorageKey, json);
+        }
+        catch (JSException)
+        {
+            // La session reste valable jusqu'au prochain rechargement.
+        }
     }
 
     public void DestroySession()
     {
-        _jsRuntime.InvokeVoid("localStorage.removeItem", StorageKey);
+        try
+        {
+            _jsRuntime.InvokeVoid("localStorage.removeItem", StorageKey);
+        }
+        catch (JSException)
+        {
+            // Stockage inaccessible : aucune session n'a pu y être enregistrée.
+        }
     }
 
     public Session? LoadSession()
     {
-        var json = _jsRuntime.Invoke<string?>("localStorage.getItem", StorageKey);
+        string? json;
+        try
+        {
+            json = _jsRuntime.Invoke<string?>("localStorage.getItem", StorageKey);
+        }
+        catch (JSException)
+        {
+            json = null;
+        }
+
         return json is null ? null : JsonConvert.DeserializeObject<Session>(json);
     }
 }

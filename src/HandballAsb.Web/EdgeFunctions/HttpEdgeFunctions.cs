@@ -1,5 +1,3 @@
-using System.Net.Http.Json;
-
 namespace HandballAsb.Web.EdgeFunctions;
 
 public sealed class HttpEdgeFunctions : IEdgeFunctions

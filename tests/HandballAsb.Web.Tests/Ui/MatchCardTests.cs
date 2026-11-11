@@ -2,6 +2,7 @@ using Bunit;
 using HandballAsb.Web.Components.Matches;
 using HandballAsb.Web.Matches;
 using HandballAsb.Web.Models;
+using HandballAsb.Web.Rdv;
 
 namespace HandballAsb.Web.Tests.Ui;
 
@@ -115,6 +116,43 @@ public sealed class MatchCardTests : ComponentTestContext
         // Assert
         Assert.Equal("Annulé", cut.Find(".cancelled-badge").TextContent);
     }
+
+    [Fact]
+    public void CopieDeLaSelectionAcceptee_AfficheLaConfirmation()
+    {
+        // Arrange
+        var cut = RenderCard(MatchWithSelection(), isPlayer: false, isCoachOrAdmin: true);
+        cut.Find("button.menu-trigger").Click();
+
+        // Act
+        CopySelectionButton(cut).Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Contains("Sélection copiée ✓", CopySelectionButton(cut).TextContent));
+    }
+
+    [Fact]
+    public void CopieDeLaSelectionRefusee_NAffichePasDeConfirmation()
+    {
+        // Arrange
+        JSInterop.SetupVoid("navigator.clipboard.writeText", _ => true).SetException(new Microsoft.JSInterop.JSException("NotAllowedError"));
+        var cut = RenderCard(MatchWithSelection(), isPlayer: false, isCoachOrAdmin: true);
+        cut.Find("button.menu-trigger").Click();
+
+        // Act
+        CopySelectionButton(cut).Click();
+
+        // Assert
+        Assert.Contains("Copier la Sélection", CopySelectionButton(cut).TextContent);
+    }
+
+    private static AngleSharp.Dom.IElement CopySelectionButton(IRenderedComponent<MatchCard> cut) =>
+        cut.FindAll("button.menu-item").Single(button => button.TextContent.Contains("Sélection"));
+
+    private static MatchCardViewModel MatchWithSelection() => Match() with
+    {
+        PresentPlayers = [new PresentPlayer(Guid.NewGuid(), Guid.NewGuid(), "Léa", Selected: true, SelectedAt: DateTime.UtcNow)],
+    };
 
     private IRenderedComponent<MatchCard> RenderCard(MatchCardViewModel match, bool isPlayer, bool isCoachOrAdmin) =>
         Render<MatchCard>(parameters => parameters

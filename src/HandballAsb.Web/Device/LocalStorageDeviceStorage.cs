@@ -5,6 +5,7 @@ namespace HandballAsb.Web.Device;
 /// <summary>
 /// Stockage sur <c>localStorage</c> : <see cref="IJSInProcessRuntime"/> pour un accès synchrone,
 /// disponible seulement en Blazor WebAssembly.
+/// Un <c>localStorage</c> bloqué (stockage désactivé, quota plein) se comporte comme un stockage vide.
 /// </summary>
 public sealed class LocalStorageDeviceStorage : IDeviceStorage
 {
@@ -15,7 +16,27 @@ public sealed class LocalStorageDeviceStorage : IDeviceStorage
         _jsRuntime = jsRuntime;
     }
 
-    public string? Get(string key) => _jsRuntime.Invoke<string?>("localStorage.getItem", key);
+    public string? Get(string key)
+    {
+        try
+        {
+            return _jsRuntime.Invoke<string?>("localStorage.getItem", key);
+        }
+        catch (JSException)
+        {
+            return null;
+        }
+    }
 
-    public void Set(string key, string value) => _jsRuntime.InvokeVoid("localStorage.setItem", key, value);
+    public void Set(string key, string value)
+    {
+        try
+        {
+            _jsRuntime.InvokeVoid("localStorage.setItem", key, value);
+        }
+        catch (JSException)
+        {
+            // Rien d'enregistré : la valeur par défaut s'appliquera au prochain chargement.
+        }
+    }
 }

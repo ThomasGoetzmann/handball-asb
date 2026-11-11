@@ -1,6 +1,3 @@
-using System.Net.Http.Json;
-using Microsoft.JSInterop;
-
 namespace HandballAsb.Web.AppVersion;
 
 /// <summary>
@@ -29,17 +26,7 @@ public sealed class AppVersionService
     /// <summary>Demande au service worker s'il existe une nouvelle version de l'app (issue #210).</summary>
     public async Task<UpdateCheckResult> CheckForUpdateAsync()
     {
-        bool? hasWaitingWorker;
-        try
-        {
-            hasWaitingWorker = await _appUpdateInterop.CheckForUpdateAsync();
-        }
-        catch (JSException)
-        {
-            // Hors ligne : registration.update() échoue, ce n'est pas un cas exceptionnel.
-            hasWaitingWorker = null;
-        }
-
+        var hasWaitingWorker = await _appUpdateInterop.CheckForUpdateAsync();
         if (hasWaitingWorker is null)
         {
             return new UpdateCheckResult.Unavailable();
