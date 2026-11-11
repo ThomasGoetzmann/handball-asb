@@ -34,13 +34,20 @@ public sealed class ThemePreferenceStore
     /// </summary>
     public void ApplyToDocument(ThemePreference theme)
     {
-        if (theme == ThemePreference.Auto)
+        try
         {
-            _jsRuntime.InvokeVoid("document.documentElement.removeAttribute", "data-theme");
+            if (theme == ThemePreference.Auto)
+            {
+                _jsRuntime.InvokeVoid("document.documentElement.removeAttribute", "data-theme");
+            }
+            else
+            {
+                _jsRuntime.InvokeVoid("document.documentElement.setAttribute", "data-theme", theme.ToString().ToLowerInvariant());
+            }
         }
-        else
+        catch (JSException)
         {
-            _jsRuntime.InvokeVoid("document.documentElement.setAttribute", "data-theme", theme.ToString().ToLowerInvariant());
+            // Le thème du système (prefers-color-scheme) reste appliqué.
         }
     }
 }

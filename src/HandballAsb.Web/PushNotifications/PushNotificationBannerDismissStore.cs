@@ -29,23 +29,42 @@ public sealed class PushNotificationBannerDismissStore
     public void RecordDismiss()
     {
         var count = LoadDismissCount() + 1;
-        _jsRuntime.InvokeVoid("localStorage.setItem", DismissCountKey, count.ToString());
-        _jsRuntime.InvokeVoid("localStorage.setItem", LastDismissedAtKey, DateTime.UtcNow.ToString("O"));
+        try
+        {
+            _jsRuntime.InvokeVoid("localStorage.setItem", DismissCountKey, count.ToString());
+            _jsRuntime.InvokeVoid("localStorage.setItem", LastDismissedAtKey, DateTime.UtcNow.ToString("O"));
+        }
+        catch (JSException)
+        {
+            // Stockage bloqué : le bandeau reviendra au prochain chargement.
+        }
     }
 
     private int LoadDismissCount()
     {
-        var raw = _jsRuntime.Invoke<string?>("localStorage.getItem", DismissCountKey);
+        var raw = GetItem(DismissCountKey);
         return int.TryParse(raw, out var count) ? count : 0;
     }
 
     private DateTime? LoadLastDismissedAtUtc()
     {
-        var raw = _jsRuntime.Invoke<string?>("localStorage.getItem", LastDismissedAtKey);
+        var raw = GetItem(LastDismissedAtKey);
         return DateTime.TryParse(
             raw, null, System.Globalization.DateTimeStyles.RoundtripKind, out var lastDismissedAt)
             ? lastDismissedAt
             : null;
+    }
+
+    private string? GetItem(string key)
+    {
+        try
+        {
+            return _jsRuntime.Invoke<string?>("localStorage.getItem", key);
+        }
+        catch (JSException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

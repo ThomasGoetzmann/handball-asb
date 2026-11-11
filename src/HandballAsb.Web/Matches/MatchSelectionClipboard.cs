@@ -19,7 +19,8 @@ public sealed class MatchSelectionClipboard
         _browserInterop = browserInterop;
     }
 
-    public ValueTask CopyAsync(string? opponent, DateTime startsAtUtc, string? location, IReadOnlyList<string> selectedNames)
+    /// <summary><see langword="false"/> si le navigateur refuse la copie.</summary>
+    public Task<bool> CopyAsync(string? opponent, DateTime startsAtUtc, string? location, IReadOnlyList<string> selectedNames)
     {
         var startsAtParis = ParisCalendar.FromUtc(startsAtUtc);
         var text = SelectionService.BuildSelectionCopyText(opponent, startsAtParis, location, selectedNames);

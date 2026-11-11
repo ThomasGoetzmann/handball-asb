@@ -17,7 +17,11 @@
 
     private async Task CopyAsync()
     {
-        await CalendrierClipboard.CopyAsync(Block);
+        if (!await CalendrierClipboard.CopyAsync(Block))
+        {
+            return;
+        }
+
         _copied = true;
         StateHasChanged();
         await Task.Delay(2000);

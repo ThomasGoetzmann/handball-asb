@@ -1,3 +1,4 @@
+using HandballAsb.Web.Interop;
 using Microsoft.JSInterop;
 
 namespace HandballAsb.Web.AppVersion;
@@ -8,6 +9,8 @@ namespace HandballAsb.Web.AppVersion;
 /// </summary>
 public sealed class AppUpdateInterop : IAsyncDisposable
 {
+    private const string ModulePath = "./js/app-update-interop.js";
+
     private readonly IJSRuntime _jsRuntime;
     private IJSObjectReference? _module;
 
@@ -18,22 +21,47 @@ public sealed class AppUpdateInterop : IAsyncDisposable
 
     private async ValueTask<IJSObjectReference> GetModuleAsync()
     {
-        _module ??= await _jsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/app-update-interop.js");
-        return _module;
+        try
+        {
+            _module ??= await _jsRuntime.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            return _module;
+        }
+        catch (JSException ex)
+        {
+            throw new BrowserInteropException($"import {ModulePath}", ex);
+        }
     }
 
-    /// <summary><see langword="null"/> sans service worker, sinon indique si une nouvelle version attend.</summary>
+    /// <summary>
+    /// <see langword="null"/> sans service worker ou si la vérification échoue,
+    /// sinon indique si une nouvelle version attend.
+    /// </summary>
     public async Task<bool?> CheckForUpdateAsync()
     {
         var module = await GetModuleAsync();
-        return await module.InvokeAsync<bool?>("checkForUpdate");
+        try
+        {
+            return await module.InvokeAsync<bool?>("checkForUpdate");
+        }
+        catch (JSException)
+        {
+            // Hors ligne : registration.update() échoue, ce n'est pas un cas exceptionnel.
+            return null;
+        }
     }
 
     /// <summary>Active la nouvelle version et recharge l'app (le navigateur quitte la page).</summary>
     public async Task ApplyUpdateAsync()
     {
         var module = await GetModuleAsync();
-        await module.InvokeVoidAsync("applyUpdate");
+        try
+        {
+            await module.InvokeVoidAsync("applyUpdate");
+        }
+        catch (JSException ex)
+        {
+            throw new BrowserInteropException("applyUpdate", ex);
+        }
     }
 
     public async ValueTask DisposeAsync()
