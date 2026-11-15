@@ -74,7 +74,7 @@ Rendu explicite par la migration `20261116000100_selection_notification_revoke.s
 Pas de politique de refus : sans droits sur la table, elle serait du code mort.
 L'info `rls_enabled_no_policy` reste donc affichée, et est acceptée.
 
-## 8. Politiques permissives multiples
+## 8. Politiques permissives multiples ✅ corrigé
 
 | Niveau | Table | Action | Politiques |
 |---|---|---|---|
@@ -84,13 +84,21 @@ L'info `rls_enabled_no_policy` reste donc affichée, et est acceptée.
 | WARN | `recurring_slot` | SELECT | `recurring_slot_select_member`, `recurring_slot_write_coach` |
 | WARN | `training` | INSERT | `training_insert_coach_cancel`, `training_insert_member_or_coach` |
 
-Fusionner chaque paire en une seule politique (OR) : plus rapide et plus lisible.
-À faire avec le point 9, qui touche les mêmes politiques.
+Corrigé par la migration `20261116000200_advisors_rls_policies.sql`, avec le point 9 : une politique par table et par action, condition = OR des deux.
+- `competition`, `match`, `team` : `*_select_member` supprimée, `*_select_authenticated` (`true`) suffit.
+- `recurring_slot` : `recurring_slot_write_coach` (`for all`) éclatée en `recurring_slot_insert_coach`, `_update_coach`, `_delete_coach` ; sa partie lecture rejoint `recurring_slot_select_member`.
+- `training` : `training_insert_coach_cancel` devient une branche de `training_insert_member_or_coach`.
 
-## 9. `auth.<fonction>()` réévalué à chaque ligne
+Couvert par `supabase/tests/rls_merged_policies_test.sql`, en plus de `rbac_rls_non_regression_test.sql`.
+
+## 9. `auth.<fonction>()` réévalué à chaque ligne ✅ corrigé
 
 37 warnings `auth_rls_initplan` : remplacer `auth.uid()` par `(select auth.uid())` dans les politiques.
 Changement mécanique, sans effet visible à l'échelle d'un club.
+
+Corrigé par la migration `20261116000200_advisors_rls_policies.sql`, logique inchangée.
+`competition_select_member`, `match_select_member`, `team_select_member` et `recurring_slot_write_coach` n'existent plus (point 8) ; les nouvelles politiques de `recurring_slot` utilisent aussi `(select auth.uid())`.
+Plus aucun warning `auth_rls_initplan` en local.
 
 | Table | Politiques |
 |---|---|
