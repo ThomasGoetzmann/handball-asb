@@ -1,6 +1,11 @@
 # Alertes Supabase (advisors)
 
-Relevé du projet de production `handball-asb` au 2026-11-15 : 0 erreur, 58 warnings, 10 infos.
+Relevé initial du projet de production `handball-asb` au 2026-11-15 : 0 erreur, 58 warnings, 10 infos.
+
+Après correction des points 1 à 4 et 6 à 10 (relevé du 2026-11-15) : 0 erreur, 6 warnings, 9 infos.
+- Reste : point 5 (réglage Auth du dashboard, plan Pro).
+- Acceptés : les 5 warnings `authenticated_security_definer_function_executable` (point 3), l'info `rls_enabled_no_policy` (point 7) et les 8 infos `unused_index` sur les nouveaux index (point 10).
+
 Pour le régénérer :
 
 ```bash
@@ -37,6 +42,16 @@ Aucune politique visant `anon` ne les appelle.
 Garder `authenticated` : les politiques RLS appellent ces fonctions, les révoquer casserait l'app.
 Les 5 warnings `authenticated` sont donc acceptés.
 
+Appelées directement via `/rest/v1/rpc/`, elles ne révèlent presque rien :
+- `has_active_membership` ne répond que pour l'Utilisateur connecté (`auth.uid()`).
+- `rdv_team_id`, `rdv_finished`, `response_match_team_id` demandent un uuid de Rdv ou de Réponse, impossible à deviner.
+- `has_permission` ne répond plus que pour l'Utilisateur connecté, `p_user_id` ≠ `auth.uid()` renvoie `false` (migration `20261116000400_has_permission_self_only.sql`).
+  Avant, n'importe quel Utilisateur connecté pouvait connaître les Rôles d'un autre.
+  La signature est gardée : tous les appelants passent déjà `auth.uid()`, les politiques RLS sont inchangées.
+
+Option écartée : déplacer les 4 fonctions réservées aux politiques dans un schéma `private`, non exposé par l'API.
+Cela supprimerait 4 warnings, mais demande de réécrire toutes les politiques qui les appellent, sans gain de sécurité réel.
+
 ## 4. `search_path` non figé ✅ corrigé
 
 | Niveau | Alerte | Fonctions |
@@ -55,13 +70,17 @@ Les corps étaient déjà qualifiés (`public.role`, `auth.role()`, `now()` est 
 Réglage du dashboard (Auth), vérification via HaveIBeenPwned.
 Peut ne pas être disponible sur le plan gratuit.
 
-## 6. Expiration des OTP email > 1 h
+## 6. Expiration des OTP email > 1 h ✅ corrigé
 
 | Niveau | Alerte |
 |---|---|
 | WARN | `auth_otp_long_expiry` |
 
-Réglage du dashboard (Auth) : passer à 3600 s ou moins.
+Réglage du dashboard : Authentication → Providers → Email → « Email OTP Expiration » = `300` (5 min), comme `otp_expiry` dans `supabase/config.toml`.
+Aucun email n'est envoyé : l'Edge Function `login` renvoie le jeton, que le client échange aussitôt (`LoginForm.razor`).
+5 min laissent de la marge (réseau lent, décalage d'horloge) tout en limitant l'usage d'un jeton qui fuiterait (logs).
+Ne corrige pas le compromis v1 de `login` (jeton remis sans preuve de possession de la boîte mail, ticket #34).
+Ne pas utiliser `supabase config push` : il écraserait toute la config Auth de production avec la config locale.
 
 ## 7. `selection_notification` : RLS sans politique ✅ corrigé
 
@@ -137,3 +156,6 @@ Corrigé par la migration `20261116000300_advisors_indexes.sql`.
 Un index par clé étrangère, sur sa colonne : aucune des 8 n'avait d'index qui commence par elle.
 `membership.role_id`, `role_permission.permission_id` et `user_role.role_id` sont dans un index composite, mais pas en première colonne : il ne sert pas à les chercher seules.
 `season_anonymization_season_start_date_idx` est supprimé : aucune requête ne filtre sur cette colonne, et ce n'est pas une contrainte d'unicité.
+
+En production, les 8 nouveaux index remontent en INFO `unused_index` : ils viennent d'être créés et ne servent qu'aux suppressions de lignes référencées, rares.
+Acceptés : ne pas les supprimer, sinon `unindexed_foreign_keys` revient.
