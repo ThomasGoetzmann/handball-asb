@@ -63,14 +63,16 @@ Peut ne pas être disponible sur le plan gratuit.
 
 Réglage du dashboard (Auth) : passer à 3600 s ou moins.
 
-## 7. `selection_notification` : RLS sans politique
+## 7. `selection_notification` : RLS sans politique ✅ corrigé
 
 | Niveau | Alerte |
 |---|---|
 | INFO | `rls_enabled_no_policy` |
 
-Probablement voulu si seul `service_role` y accède.
-À confirmer, puis le rendre explicite (commentaire ou politique de refus).
+Voulu : seuls l'Edge Function `notify-selection` (`service_role`) et `anonymize_season_responses` (security definer) y accèdent, jamais l'app.
+Rendu explicite par la migration `20261116000100_selection_notification_revoke.sql` : `comment on table`, et droits révoqués pour `anon` et `authenticated`.
+Pas de politique de refus : sans droits sur la table, elle serait du code mort.
+L'info `rls_enabled_no_policy` reste donc affichée, et est acceptée.
 
 ## 8. Politiques permissives multiples
 
