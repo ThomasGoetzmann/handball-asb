@@ -146,16 +146,17 @@ public sealed class TrainingScreenFixture : IAsyncLifetime
     /// utilisée par l'Edge Function send-test-reminder, issue #101) — l'écran Membres n'expose pas
     /// <c>data-user-id</c> par ligne, contrairement à l'ancien écran Équipe (retiré, issue #182).
     /// Nécessaire pour le nettoyage `DeleteUserAsync` en fin de test.
+    /// Appelée en service_role : la RPC est fermée à anon/authenticated (énumération des comptes).
     /// </summary>
-    public async Task<Guid> ResolveUserIdByEmailAsync(IPage page, string email)
+    public async Task<Guid> ResolveUserIdByEmailAsync(string email)
     {
-        var accessToken = await GetAccessTokenAsync(page);
+        var serviceRoleKey = LoadLocalServiceRoleKey();
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{_supabase.Url}/rest/v1/rpc/get_user_by_email")
         {
             Content = JsonContent.Create(new { p_email = email }),
         };
-        request.Headers.Add("Authorization", $"Bearer {accessToken}");
-        request.Headers.Add("apikey", _supabase.AnonKey);
+        request.Headers.Add("Authorization", $"Bearer {serviceRoleKey}");
+        request.Headers.Add("apikey", serviceRoleKey);
 
         using var response = await Http.SendAsync(request);
         response.EnsureSuccessStatusCode();
@@ -243,6 +244,36 @@ public sealed class TrainingScreenFixture : IAsyncLifetime
         var json = JsonDocument.Parse(stream);
         var supabase = json.RootElement.GetProperty("Supabase");
         return (supabase.GetProperty("Url").GetString()!, supabase.GetProperty("AnonKey").GetString()!);
+    }
+
+    // Clé service_role du Supabase local, lue à la volée via `supabase status` et gardée en mémoire :
+    // jamais écrite dans un fichier, surtout pas dans wwwroot (servi au navigateur).
+    // Refuse toute URL non locale, pour ne jamais utiliser une clé admin contre la prod.
+    private string LoadLocalServiceRoleKey()
+    {
+        var host = new Uri(_supabase.Url).Host;
+        if (host is not ("127.0.0.1" or "localhost"))
+        {
+            throw new InvalidOperationException($"Clé service_role refusée : Supabase non local ({host}).");
+        }
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "supabase",
+            Arguments = "status -o env",
+            WorkingDirectory = RepoRoot(),
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        using var process = Process.Start(startInfo)!;
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+
+        // Format `SERVICE_ROLE_KEY="..."`.
+        var line = output.Split('\n').FirstOrDefault(l => l.StartsWith("SERVICE_ROLE_KEY="))
+            ?? throw new InvalidOperationException("SERVICE_ROLE_KEY absent de `supabase status` : la stack locale est-elle démarrée ?");
+        return line["SERVICE_ROLE_KEY=".Length..].Trim().Trim('"');
     }
 
     // Racine du repo déduite du chemin de ce fichier source,

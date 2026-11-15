@@ -100,7 +100,7 @@ internal static class UiSteps
         await page.Locator(".member-wizard-btn-primary").ClickAsync();
 
         await Assertions.Expect(page.Locator($"tr:has-text('{displayName}')")).ToBeVisibleAsync();
-        return await fixture.ResolveUserIdByEmailAsync(page, email);
+        return await fixture.ResolveUserIdByEmailAsync(email);
     }
 
     /// <summary>Ouvre `/membres` directement, laisse la page sur la recherche/le tableau chargés.</summary>
