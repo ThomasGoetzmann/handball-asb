@@ -117,7 +117,7 @@ Plus aucun warning `auth_rls_initplan` en local.
 | `user` | `user_insert_self`, `user_update_self_or_admin` |
 | `user_role` | `user_role_insert_manager`, `user_role_delete_manager` |
 
-## 10. Index
+## 10. Index ✅ corrigé
 
 Négligeable à cette taille de données.
 
@@ -132,3 +132,8 @@ Négligeable à cette taille de données.
 | INFO | `unindexed_foreign_keys` | `training_cancellation.training_cancellation_created_by_fkey` |
 | INFO | `unindexed_foreign_keys` | `user_role.user_role_role_id_fkey` |
 | INFO | `unused_index` | `season_anonymization_season_start_date_idx` |
+
+Corrigé par la migration `20261116000300_advisors_indexes.sql`.
+Un index par clé étrangère, sur sa colonne : aucune des 8 n'avait d'index qui commence par elle.
+`membership.role_id`, `role_permission.permission_id` et `user_role.role_id` sont dans un index composite, mais pas en première colonne : il ne sert pas à les chercher seules.
+`season_anonymization_season_start_date_idx` est supprimé : aucune requête ne filtre sur cette colonne, et ce n'est pas une contrainte d'unicité.
