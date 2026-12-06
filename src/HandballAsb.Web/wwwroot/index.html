@@ -33,6 +33,13 @@
             document.getElementById("app-css").setAttribute("href", "css/app" + suffix + ".css");
         };
         try {
+            // Noël 2026 : une seule fois par appareil, on force le style Noël même si un autre style
+            // était enregistré. Le drapeau empêche de le re-forcer si l'utilisateur rechoisit ensuite
+            // Classique ou Moderne (message associé : NoticeCatalog, id "noel-2026").
+            if (localStorage.getItem("handball-asb.preferences.noel-2026-applique") === null) {
+                localStorage.setItem("handball-asb.preferences.style", "Noel");
+                localStorage.setItem("handball-asb.preferences.noel-2026-applique", "1");
+            }
             var savedStyle = localStorage.getItem("handball-asb.preferences.style");
             // Aucun choix enregistré : Noël par défaut (DevicePreferences.Style).
             if (savedStyle === null) {

@@ -83,6 +83,7 @@ public abstract class ComponentTestContext : BunitContext
         Services.AddScoped<Access>();
         Services.AddScoped<BrowserInterop>();
         Services.AddScoped<DevicePreferences>();
+        Services.AddScoped<HandballAsb.Web.Notices.NoticeStore>();
         Services.AddScoped<ThemePreferenceStore>();
         Services.AddScoped<StylePreferenceStore>();
         Services.AddScoped<PushInterop>();
