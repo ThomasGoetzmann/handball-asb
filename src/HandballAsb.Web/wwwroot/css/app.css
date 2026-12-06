@@ -552,17 +552,28 @@ a {
 
 /* Disposition de carte Match/Entraînement (docs/charte-graphique.md) : nom du club adverse
    (Match uniquement), Domicile/Extérieur, date et heure chacun sur leur propre ligne. */
+/* Adversaire : titre de la Carte Match (refonte UI moderne), police système grasse — pas Chivo,
+   jugée trop imposante à cette place (docs/charte-graphique.md). */
 .card .club-name {
-    font-size: 15px;
-    font-weight: 700;
-    margin-bottom: 4px;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -.2px;
+    line-height: 1.2;
+    margin: 2px 0 8px;
     color: var(--accent);
 }
 
+/* Domicile/Extérieur en pastille, posée entre l'adversaire et la date. */
 .card .venue {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    margin-bottom: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--soft-fill);
     font-weight: 700;
     color: var(--ink);
-    font-size: 13px;
+    font-size: 12px;
 }
 
 /* Icône Domicile/Extérieur : --ink au repos, --accent uniquement à l'extérieur (.venue.away). */
@@ -1639,7 +1650,9 @@ a {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-top: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
 }
 
 .card-menu {
@@ -2209,13 +2222,21 @@ a {
 }
 
 .card .where {
-    margin-top: 2px;
-    font-size: 12px;
+    margin-top: 6px;
+    font-size: 13px;
     color: var(--muted);
 }
 
+/* Adresse cliquable (Maps) : soulignement discret en pointillé, plein au survol. */
 .card .where a {
     color: inherit;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+}
+
+.card .where a:hover {
+    color: var(--accent);
+    text-decoration-style: solid;
 }
 
 .section-heading {
