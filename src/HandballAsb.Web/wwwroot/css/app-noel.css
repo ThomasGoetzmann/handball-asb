@@ -702,6 +702,7 @@ button,
     .login h1,
     .login::before,
     .login-logo,
+    .boot-logo,
     .loading::before,
     .settings-gear .gear-button:hover,
     .card .cancelled-badge.status-live::before,
@@ -912,4 +913,88 @@ textarea {
 
 :root {
     --check-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath d='M1.5 5.2 4.5 8 10.5 1.8' fill='none' stroke='%232a1a00' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Arrivée des listes en cascade (à la Things / Météo d'Apple) : chaque carte monte en fondu,
+   décalée de 50 ms sur la précédente (plafonné à la 8e : une longue liste n'attend pas). Joué à
+   l'insertion des cartes (premier affichage, changement de filtre), pas au défilement. Animation
+   unique : la règle 1 ms d'Arrondi suffit sous mouvement réduit. */
+.card-list > .card,
+.calendrier-list > * {
+    animation: rise-in 420ms cubic-bezier(.2, .8, .2, 1) backwards;
+}
+
+.card-list > :nth-child(2), .calendrier-list > :nth-child(2) { animation-delay: 50ms; }
+.card-list > :nth-child(3), .calendrier-list > :nth-child(3) { animation-delay: 100ms; }
+.card-list > :nth-child(4), .calendrier-list > :nth-child(4) { animation-delay: 150ms; }
+.card-list > :nth-child(5), .calendrier-list > :nth-child(5) { animation-delay: 200ms; }
+.card-list > :nth-child(6), .calendrier-list > :nth-child(6) { animation-delay: 250ms; }
+.card-list > :nth-child(7), .calendrier-list > :nth-child(7) { animation-delay: 300ms; }
+.card-list > :nth-child(n + 8), .calendrier-list > :nth-child(n + 8) { animation-delay: 350ms; }
+
+@keyframes rise-in {
+    from { opacity: 0; transform: translateY(12px) scale(.985); }
+}
+
+/* Écran de démarrage (téléchargement de l'app) : l'anneau de progression devient une couronne de
+   l'Avent — piste en perles vert sapin (tirets ronds de longueur nulle = points), progression en
+   arc doré qui luit ; le logo flotte comme à la connexion. La neige et le fond festif sont déjà
+   là (body). */
+.loading-progress circle {
+    stroke: var(--pine);
+    stroke-width: .42rem;
+    stroke-dasharray: 0 .62rem;
+}
+
+.loading-progress circle:last-child {
+    stroke: var(--gold-2);
+    /* Plus large que les perles : l'arc doré les recouvre au lieu de les laisser transparaître. */
+    stroke-width: .5rem;
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--gold-1) 80%, transparent));
+}
+
+.loading-progress-text {
+    color: var(--accent);
+}
+
+.boot-logo {
+    animation: float 4s ease-in-out infinite;
+    filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .15));
+}
+
+/* Carte Annulée/Terminée « givrée » : du givre gagne la vitre depuis les coins (voiles clairs
+   aux deux coins, fins cristaux en masque au coin haut gauche), la carte paraît gelée — en pause, pas supprimée. Rétablir reste net
+   (en dehors de l'atténuation d'Arrondi). */
+.card.muted {
+    position: relative;
+    background:
+        radial-gradient(120px 90px at 0 0, var(--frost), transparent 70%),
+        radial-gradient(140px 100px at 100% 100%, var(--frost), transparent 70%),
+        color-mix(in srgb, var(--surface) 60%, transparent);
+}
+
+.card.muted::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: var(--flake);
+    -webkit-mask: var(--frost-crystals) 0 0 / 110px 110px no-repeat;
+    mask: var(--frost-crystals) 0 0 / 110px 110px no-repeat;
+    /* Discret : les cristaux passent sur la date, ils ne doivent pas la brouiller. */
+    opacity: .4;
+}
+
+.restore-row button,
+.card .cancelled-badge.status-finished {
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, .28), transparent 60%),
+        var(--soft-fill);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent), inset 0 1px 0 rgba(255, 255, 255, .4);
+}
+
+:root {
+    /* Cristaux de givre : quelques branches fines qui partent du coin haut gauche. */
+    --frost-crystals: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160' fill='none' stroke='%23000' stroke-linecap='round'%3E%3Cpath d='M0 20 50 32 M18 24 26 12 M30 27 40 16 M18 24 24 34 M34 28 38 40' stroke-width='1.4'/%3E%3Cpath d='M22 0 30 46 M25 16 36 22 M27 28 16 34 M28 36 38 42' stroke-width='1.2'/%3E%3Cpath d='M0 52 28 60 M12 55 16 48 M12 55 18 62' stroke-width='1'/%3E%3Cpath d='M56 0 62 22 M58 10 66 8 M59 14 52 18' stroke-width='1'/%3E%3C/svg%3E");
 }

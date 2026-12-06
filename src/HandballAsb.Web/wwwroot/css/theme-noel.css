@@ -39,6 +39,8 @@
     --card-gloss: rgba(255, 255, 255, .55);
     /* Halo des ampoules de la guirlande : nul de jour (il dessinait un anneau), visible la nuit. */
     --bulb-glow: 0%;
+    /* Voile de givre des cartes Annulées/Terminées. */
+    --frost: rgba(214, 232, 242, .75);
     /* Feuille d'or du titre : base sombre lisible + reflet clair qui la traverse. */
     --foil-1: #6e4500;
     --foil-2: #e2ac2f;
@@ -67,6 +69,7 @@
     --snow-cap: #bccdc6;
     --card-gloss: rgba(255, 255, 255, .06);
     --bulb-glow: 35%;
+    --frost: rgba(190, 225, 255, .10);
     --foil-1: #e9b949;
     --foil-2: #fff4cf;
 
@@ -98,6 +101,7 @@
     --snow-cap: #bccdc6;
     --card-gloss: rgba(255, 255, 255, .06);
     --bulb-glow: 35%;
+    --frost: rgba(190, 225, 255, .10);
     --foil-1: #e9b949;
     --foil-2: #fff4cf;
 
