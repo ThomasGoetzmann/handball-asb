@@ -1,0 +1,202 @@
+/*
+ * Style Noël (Préférences > Style) : le style Arrondi (app-arrondi.css, importé tel quel) plus
+ * un habillage de fêtes — fond festif, surfaces brillantes et petits décors. Tokens de couleur dans
+ * theme-noel.css ; décisions détaillées dans docs/charte-graphique.md, section « Style Noël ».
+ *
+ * Règle de ce fichier : uniquement des ajouts visuels par-dessus Arrondi. Aucun décor ne porte
+ * d'information, aucun ne capte le clic (pointer-events: none), tous s'arrêtent avec
+ * prefers-reduced-motion (règle globale d'app-arrondi.css).
+ */
+@import url("app-arrondi.css");
+
+body {
+    background: var(--festive-bg);
+    background-attachment: fixed;
+}
+
+/* Guirlande lumineuse à la place du filet d'en-tête : un fil fin et des ampoules or/rouge/vert
+   (dégradés radiaux répétés) qui scintillent doucement. */
+.header-divider {
+    position: relative;
+    height: 14px;
+    margin: -2px 0 12px;
+    background:
+        radial-gradient(circle at 50% 70%, var(--gold-2) 0 3px, transparent 3.5px) 0 0 / 54px 14px repeat-x,
+        radial-gradient(circle at 50% 70%, var(--berry) 0 3px, transparent 3.5px) 18px 0 / 54px 14px repeat-x,
+        radial-gradient(circle at 50% 70%, var(--pine) 0 3px, transparent 3.5px) 36px 0 / 54px 14px repeat-x,
+        linear-gradient(var(--muted), var(--muted)) 0 5px / 100% 1px no-repeat;
+    border-radius: 0;
+    animation: twinkle 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes twinkle {
+    from { filter: brightness(.9) saturate(.9); }
+    to { filter: brightness(1.25) saturate(1.2) drop-shadow(0 0 3px rgba(242, 193, 78, .55)); }
+}
+
+/* Surfaces brillantes : reflet clair en haut de chaque carte (couche de dégradé sous le contenu),
+   comme un verre poli. */
+.card {
+    background:
+        linear-gradient(180deg, color-mix(in srgb, var(--snow, #fff) 55%, transparent) 0, transparent 38%) padding-box,
+        var(--surface) padding-box;
+}
+
+[data-theme="dark"] .card {
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, .06) 0, transparent 40%) padding-box,
+        var(--surface) padding-box;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .card {
+        background:
+            linear-gradient(180deg, rgba(255, 255, 255, .06) 0, transparent 40%) padding-box,
+            var(--surface) padding-box;
+    }
+}
+
+/* Onglet actif : pastille or brillante (dégradé + reflet interne) au lieu d'un simple voile. */
+.tab-bar a.active {
+    background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 55%, var(--gold-3));
+    color: var(--on-accent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 2px 8px rgba(176, 122, 16, .35);
+}
+
+/* Or brillant sur tous les fonds pleins --accent d'Arrondi (boutons primaires, puces actives,
+   pastilles) : dégradé vertical + reflet interne en haut + halo doré, façon bouton « bijou ». */
+.login button,
+.manual-training-form > button,
+.cancellation-form > button,
+.members-inscrire-button,
+.member-role-chips .chip.active,
+.member-wizard-nav .member-wizard-btn-primary,
+.info-button[aria-expanded="true"],
+.profile-panel > button,
+.selection-count-highlight,
+.selection-rank,
+.list-actions > button,
+.push-banner-actions button:not(.secondary),
+.team-selector button.active,
+.competition-selector button.active {
+    background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 55%, var(--gold-3));
+    color: var(--on-accent);
+    border-color: transparent;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -1px 0 rgba(90, 55, 0, .25),
+        0 2px 8px rgba(176, 122, 16, .30);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .35);
+}
+
+:is(.login button, .manual-training-form > button, .cancellation-form > button, .members-inscrire-button,
+    .member-wizard-nav .member-wizard-btn-primary, .profile-panel > button, .list-actions > button,
+    .push-banner-actions button:not(.secondary)):hover:not(:disabled) {
+    background: linear-gradient(180deg, #fbe39a, var(--gold-1) 45%, var(--gold-2));
+}
+
+/* Présent/Absent : mêmes teintes de statut, rendues « bonbon » (reflet haut + ombre colorée). */
+.btn-present,
+.btn-absent {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, .10));
+}
+
+.btn-present { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .30), 0 3px 10px rgba(21, 125, 18, .30); }
+.btn-absent { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .30), 0 3px 10px rgba(200, 25, 60, .30); }
+
+/* Neige : deux couches de flocons (petits rapides, gros lents) qui tombent derrière le contenu,
+   dans les marges entre les cartes. Couche fixe sous tout le reste (z-index -1). Chaque couche
+   descend d'exactement la hauteur de ses tuiles (200px/400px) : la boucle ne saute pas. */
+body::before,
+body::after {
+    content: "";
+    position: fixed;
+    inset: -400px 0 0;
+    z-index: -1;
+    pointer-events: none;
+    background-repeat: repeat;
+    opacity: .9;
+}
+
+body::before {
+    background-image:
+        radial-gradient(circle, var(--flake) 0 1.2px, transparent 1.8px),
+        radial-gradient(circle, var(--flake) 0 1px, transparent 1.6px);
+    background-size: 120px 200px, 170px 200px;
+    background-position: 10px 20px, 70px 90px;
+    animation: snowfall 14s linear infinite;
+}
+
+body::after {
+    background-image:
+        radial-gradient(circle, var(--flake) 0 2px, transparent 2.6px),
+        radial-gradient(circle, var(--flake) 0 1.6px, transparent 2.2px);
+    background-size: 230px 400px, 310px 400px;
+    background-position: 40px 0, 160px 130px;
+    animation: snowfall-slow 26s linear infinite;
+    filter: blur(.4px);
+}
+
+@keyframes snowfall {
+    to { transform: translateY(200px); }
+}
+
+@keyframes snowfall-slow {
+    to { transform: translateY(400px); }
+}
+
+/* Puces de filtre : le conteneur défile horizontalement (overflow-x), ce qui rognait le halo doré
+   de la puce active en carré. Marge intérieure compensée par une marge négative : la place pour
+   le halo, sans décaler la rangée. */
+.team-selector,
+.competition-selector {
+    padding: 6px 8px 10px;
+    margin: -6px -8px -10px;
+}
+
+/* Tab-bar en verre dépoli (à la iOS) : surface translucide floutée, la neige et les cartes
+   passent dessous en flou au défilement. Repli opaque si backdrop-filter n'est pas géré. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .tab-bar {
+        background: color-mix(in srgb, var(--surface-raised) 72%, transparent);
+        -webkit-backdrop-filter: blur(18px) saturate(1.6);
+        backdrop-filter: blur(18px) saturate(1.6);
+    }
+}
+
+/* Congère sur la tab-bar : bord de neige ondulé posé sur son arête haute (cercles blancs qui se
+   chevauchent), comme de la neige tombée sur un toit. */
+.tab-bar::before {
+    content: "";
+    position: absolute;
+    left: 18px;
+    right: 18px;
+    top: -6px;
+    height: 8px;
+    pointer-events: none;
+    /* Trois rangées de bosses de tailles et de pas différents : un profil irrégulier, pas une
+       frise régulière. Base plate alignée sur l'arête de la tab-bar. */
+    background:
+        radial-gradient(ellipse 18px 8px at 50% 100%, var(--snow-cap) 98%, transparent) 0 0 / 46px 8px repeat-x,
+        radial-gradient(ellipse 12px 6px at 50% 100%, var(--snow-cap) 98%, transparent) 19px 2px / 37px 8px repeat-x,
+        radial-gradient(ellipse 9px 4px at 50% 100%, var(--snow-cap) 98%, transparent) 8px 4px / 29px 8px repeat-x;
+    border-radius: 6px 6px 0 0;
+    filter: drop-shadow(0 -1px 1px rgba(0, 0, 0, .08));
+}
+
+/* Bonnet de Père Noël posé de travers sur le coin du losange A.S.B (SVG en ligne : pointe
+   rouge, revers et pompon blancs). */
+.brand-inline {
+    position: relative;
+}
+
+.brand-inline::before {
+    content: "";
+    position: absolute;
+    left: -2px;
+    top: -9px;
+    width: 22px;
+    height: 18px;
+    pointer-events: none;
+    transform: rotate(-18deg);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 36'%3E%3Cdefs%3E%3ClinearGradient id='r' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ef4b5f'/%3E%3Cstop offset='1' stop-color='%23a5122c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M6 28 C10 12 22 4 34 6 C38 7 40 12 38 16 C34 12 28 12 26 16 L36 28 Z' fill='url(%23r)'/%3E%3Crect x='3' y='25' width='36' height='9' rx='4.5' fill='%23fff'/%3E%3Ccircle cx='38' cy='17' r='5' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25));
+}

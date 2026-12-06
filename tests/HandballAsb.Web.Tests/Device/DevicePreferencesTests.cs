@@ -50,18 +50,20 @@ public class DevicePreferencesTests
     /// index.html lit cette clé et cette valeur en dur avant le démarrage de l'app (choix de la
     /// feuille de style) : les deux doivent rester synchronisés.
     /// </summary>
-    [Fact]
-    public void StyleArrondi_EcritLaCleEtLaValeurLuesParIndexHtml()
+    [Theory]
+    [InlineData(StylePreference.Arrondi, "Arrondi")]
+    [InlineData(StylePreference.Noel, "Noel")]
+    public void StyleChoisi_EcritLaCleEtLaValeurLuesParIndexHtml(StylePreference style, string storedValue)
     {
         // Arrange
         var storage = new InMemoryDeviceStorage();
         var preferences = new DevicePreferences(storage);
 
         // Act
-        preferences.Style = StylePreference.Arrondi;
+        preferences.Style = style;
 
         // Assert
-        Assert.Equal("Arrondi", storage.Values["handball-asb.preferences.style"]);
+        Assert.Equal(storedValue, storage.Values["handball-asb.preferences.style"]);
     }
 
     [Fact]

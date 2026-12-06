@@ -13,18 +13,20 @@
     <link rel="stylesheet" id="theme-css" href="css/theme.css" />
     <link rel="stylesheet" id="app-css" href="css/app.css" />
     <script>
-        // Style Rectangulaire (défaut : theme.css/app.css) ou Arrondi (theme-arrondi.css/
-        // app-arrondi.css), Préférences > Style. Appelée ici au chargement, avant le démarrage de
+        // Style Rectangulaire (défaut : theme.css/app.css), Arrondi (theme-arrondi.css/
+        // app-arrondi.css) ou Noël (theme-noel.css/app-noel.css), Préférences > Style. Appelée ici au chargement, avant le démarrage de
         // l'app, puis par StylePreferenceStore à chaque changement. La clé et la valeur sont celles
         // de DevicePreferences.Style ; un localStorage bloqué garde le style par défaut.
         window.applyAppStyle = function (style) {
-            var suffix = style === "arrondi" ? "-arrondi" : "";
+            var suffix = style === "arrondi" || style === "noel" ? "-" + style : "";
+            document.documentElement.setAttribute("data-style", style);
             document.getElementById("theme-css").setAttribute("href", "css/theme" + suffix + ".css");
             document.getElementById("app-css").setAttribute("href", "css/app" + suffix + ".css");
         };
         try {
-            if (localStorage.getItem("handball-asb.preferences.style") === "Arrondi") {
-                window.applyAppStyle("arrondi");
+            var savedStyle = localStorage.getItem("handball-asb.preferences.style");
+            if (savedStyle === "Arrondi" || savedStyle === "Noel") {
+                window.applyAppStyle(savedStyle.toLowerCase());
             }
         } catch (e) {
         }
