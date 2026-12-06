@@ -1238,6 +1238,19 @@ textarea {
     }
 }
 
+/* Tour 7 — Cartes Match : le liseré d'adversaire reçoit une étincelle verte ; les pastilles
+   Équipe/Compétition (étiquettes cadeau) alternent liseré rouge et vert. */
+.card-list > .card:nth-child(odd) .competition-pill { border-color: color-mix(in srgb, var(--berry) 45%, var(--gold-2)); }
+.card-list > .card:nth-child(even) .competition-pill { border-color: color-mix(in srgb, var(--pine) 50%, var(--gold-2)); }
+
+/* Tour 8 — Calendrier : les cadres Weekend alternent sucre d'orge rouge/or et vert/or (le rouge
+   seul dominait), un cadre sur deux. */
+.calendrier-weekend:nth-of-type(even)::before {
+    background:
+        linear-gradient(90deg, rgba(255, 255, 255, .45), transparent 60%, rgba(0, 0, 0, .15)),
+        repeating-linear-gradient(-45deg, var(--pine) 0 6px, var(--gold-1) 6px 12px);
+}
+
 /* Mouvement réduit (réglage système) : la règle globale d'app-arrondi.css ramène chaque animation
    à 1 ms, ce qui ferait boucler les décors infinis (neige, guirlande, dorure, boules) à toute
    vitesse — un clignotement. Ici, ils sont figés : décor présent, mais immobile. */
