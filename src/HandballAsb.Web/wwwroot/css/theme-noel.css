@@ -34,6 +34,8 @@
     /* Flocons : discrets sur la neige claire (teinte or pâle), francs sur la nuit de sapin. */
     --flake: rgba(176, 122, 16, .22);
     --snow-cap: #ffffff;
+    /* Reflet en haut des cartes : franc sur blanc, très léger sur la nuit de sapin. */
+    --card-gloss: rgba(255, 255, 255, .55);
     /* Feuille d'or du titre : base sombre lisible + reflet clair qui la traverse. */
     --foil-1: #6e4500;
     --foil-2: #e2ac2f;
@@ -58,6 +60,7 @@
     --unknown-text: #b9c4bc;
     --flake: rgba(255, 255, 255, .55);
     --snow-cap: #e9f1ee;
+    --card-gloss: rgba(255, 255, 255, .06);
     --foil-1: #e9b949;
     --foil-2: #fff4cf;
 
@@ -87,6 +90,7 @@
         --unknown-text: #b9c4bc;
         --flake: rgba(255, 255, 255, .55);
     --snow-cap: #e9f1ee;
+    --card-gloss: rgba(255, 255, 255, .06);
     --foil-1: #e9b949;
     --foil-2: #fff4cf;
 
