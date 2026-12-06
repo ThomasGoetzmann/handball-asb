@@ -207,6 +207,7 @@ a {
 }
 
 .brand-inline {
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -230,6 +231,7 @@ a {
 }
 
 .brand-title {
+    white-space: nowrap;
     font-size: 13px;
     letter-spacing: .3px;
     color: var(--ink);
@@ -237,17 +239,27 @@ a {
 
 /* Cliquable vers /profil (issue #79) : même traitement "pill" au survol/focus que .brand-inline
    (issue #67), en noir (--ink) comme le reste de l'en-tête plutôt qu'en --muted. */
+/* Nom sur une seule ligne, tronqué par « … » plutôt que de passer à la ligne et de pousser la
+   marque (refonte UI moderne) : display block (pas flex) pour que text-overflow s'applique au
+   texte, l'icône restant en ligne devant lui. */
 .user-name {
-    display: flex;
-    align-items: center;
-    gap: 4px;
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     font-size: 13px;
+    font-weight: 600;
     color: var(--ink);
     text-decoration: none;
-    border-radius: var(--radius);
-    padding: 4px 6px;
-    margin-right: -6px;
+    border-radius: var(--radius-pill);
+    padding: 7px 12px;
+    background: var(--soft-fill);
     transition: background-color 150ms ease-in-out;
+}
+
+.user-name i {
+    margin-right: 6px;
 }
 
 .user-name:hover,
@@ -701,11 +713,20 @@ a {
 .topline-right {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* Très petit écran : le logo suffit à porter la marque, le nom de l'Utilisateur garde la place. */
+@media (max-width: 360px) {
+    .brand-title {
+        display: none;
+    }
 }
 
 .settings-gear {
     position: relative;
+    flex-shrink: 0;
 }
 
 .gear-button {
