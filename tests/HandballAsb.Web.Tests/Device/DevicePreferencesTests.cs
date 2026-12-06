@@ -34,7 +34,7 @@ public class DevicePreferencesTests
     }
 
     [Fact]
-    public void StyleParDefaut_EstRectangulaire()
+    public void StyleParDefaut_EstNoel()
     {
         // Arrange
         var preferences = new DevicePreferences(new InMemoryDeviceStorage());
@@ -43,7 +43,7 @@ public class DevicePreferencesTests
         var style = preferences.Style;
 
         // Assert
-        Assert.Equal(StylePreference.Rectangulaire, style);
+        Assert.Equal(StylePreference.Noel, style);
     }
 
     /// <summary>

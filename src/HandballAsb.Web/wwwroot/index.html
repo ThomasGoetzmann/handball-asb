@@ -34,7 +34,10 @@
         };
         try {
             var savedStyle = localStorage.getItem("handball-asb.preferences.style");
-            if (savedStyle === "Arrondi" || savedStyle === "Noel") {
+            // Aucun choix enregistré : Noël par défaut (DevicePreferences.Style).
+            if (savedStyle === null) {
+                window.applyAppStyle("noel");
+            } else if (savedStyle === "Arrondi" || savedStyle === "Noel") {
                 window.applyAppStyle(savedStyle.toLowerCase());
             }
         } catch (e) {

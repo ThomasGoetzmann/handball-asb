@@ -1288,6 +1288,24 @@ textarea {
     }
 }
 
+/* Message ponctuel (NoticeBanner) : même carte que le bandeau de notifications, mais sapin à
+   gauche et baie à droite en liseré, avec un titre en feuille d'or. */
+.notice-banner {
+    border-image: linear-gradient(90deg, var(--pine), var(--gold-2) 50%, var(--berry)) 1;
+    border-width: 2px;
+    border-style: solid;
+}
+
+.notice-banner strong {
+    display: block;
+    font-size: 1.05em;
+    color: var(--berry);
+}
+
+[data-theme="dark"] .notice-banner strong {
+    color: #ff8796;
+}
+
 /* Mouvement réduit (réglage système) : la règle globale d'app-arrondi.css ramène chaque animation
    à 1 ms, ce qui ferait boucler les décors infinis (neige, guirlande, dorure, boules) à toute
    vitesse — un clignotement. Ici, ils sont figés : décor présent, mais immobile. */

@@ -1,6 +1,7 @@
 @page "/matchs"
 @layout AppLayout
 @inherits AuthenticatedPageBase
+@using HandballAsb.Web.Components
 @using HandballAsb.Web.Device
 @using HandballAsb.Web.Matches
 @using HandballAsb.Web.Components.Matches
@@ -34,6 +35,8 @@ else
         {
             <p class="error">@_actionError</p>
         }
+
+        <NoticeBanner />
 
         @* Composant instancié (donc PushSubscriptionService résolu par DI) uniquement pour un
            Utilisateur avec Adhésion Joueur active — jamais pour un Entraîneur/Admin pur, qui n'a

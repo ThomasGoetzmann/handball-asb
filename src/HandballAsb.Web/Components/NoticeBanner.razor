@@ -1,0 +1,30 @@
+@using HandballAsb.Web.Notices
+@inject NoticeStore NoticeStore
+
+@* Message ponctuel (vœux, nouveauté) en haut de l'accueil : même présentation que le bandeau
+   d'activation des notifications, affiché une seule fois par appareil (NoticeStore). *@
+@if (_notice is not null)
+{
+    <div class="push-banner notice-banner" role="status">
+        <span><strong>@_notice.Title</strong> @_notice.Text</span>
+        <div class="push-banner-actions">
+            <button type="button" @onclick="Dismiss">OK</button>
+        </div>
+    </div>
+}
+
+@code {
+    private Notice? _notice;
+
+    protected override void OnInitialized() => _notice = NoticeStore.NextUnseen(NoticeCatalog.All);
+
+    private void Dismiss()
+    {
+        if (_notice is not null)
+        {
+            NoticeStore.MarkSeen(_notice);
+        }
+
+        _notice = null;
+    }
+}
