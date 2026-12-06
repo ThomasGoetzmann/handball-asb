@@ -1251,6 +1251,43 @@ textarea {
         repeating-linear-gradient(-45deg, var(--pine) 0 6px, var(--gold-1) 6px 12px);
 }
 
+/* Tour 9 — Navigation : l'onglet inactif prend un reflet vert sapin au survol (souris) et le
+   point « actif » de la tab-bar une petite baie rouge sous l'icône. */
+@media (hover: hover) {
+    .tab-bar a:not(.active):hover {
+        background: color-mix(in srgb, var(--pine) 14%, transparent);
+        border-radius: var(--radius);
+    }
+}
+
+.tab-bar a.active::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    width: 5px;
+    height: 5px;
+    margin-left: -2.5px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ff8796, var(--berry) 60%);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--berry) 70%, transparent);
+    pointer-events: none;
+}
+
+.tab-bar a { position: relative; }
+
+/* Tour 10 — Cartes de la nuit : en thème sombre, le liseré des cartes vire du doré au vert
+   sapin lumineux, pour une nuit plus verte que brune. */
+[data-theme="dark"] {
+    --card-border: 1px solid rgba(80, 190, 125, .20);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+        --card-border: 1px solid rgba(80, 190, 125, .20);
+    }
+}
+
 /* Mouvement réduit (réglage système) : la règle globale d'app-arrondi.css ramène chaque animation
    à 1 ms, ce qui ferait boucler les décors infinis (neige, guirlande, dorure, boules) à toute
    vitesse — un clignotement. Ici, ils sont figés : décor présent, mais immobile. */
