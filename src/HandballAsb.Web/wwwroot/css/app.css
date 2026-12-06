@@ -1069,7 +1069,8 @@ a {
 /* Champs à 44px et police 16px : cible tactile confortable, pas de zoom automatique iOS. */
 .manual-training-form input,
 .manual-training-form select,
-.cancellation-form input {
+.cancellation-form input,
+.cancellation-form select {
     min-height: 44px;
     box-sizing: border-box;
     padding: 10px 12px;
@@ -1084,7 +1085,8 @@ a {
 
 .manual-training-form input:focus,
 .manual-training-form select:focus,
-.cancellation-form input:focus {
+.cancellation-form input:focus,
+.cancellation-form select:focus {
     outline: none;
     border-color: var(--accent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);

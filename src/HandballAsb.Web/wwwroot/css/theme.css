@@ -13,6 +13,9 @@
  * identiques quel que soit le thème actif.
  */
 :root, [data-theme="light"] {
+    /* Contrôles natifs (sélecteur de date, listes déroulantes, barres de défilement) dessinés par
+       le navigateur dans le thème actif — sans ça, ils restaient clairs en thème sombre. */
+    color-scheme: light;
     --accent: #ee5a0c;
     --accent-hover: #c94a00;
     --ink: #0e0c0a;
@@ -36,6 +39,7 @@
 }
 
 [data-theme="dark"] {
+    color-scheme: dark;
     --accent: #ff6a1a;
     --accent-hover: #ff8a42;
     --ink: #fbf9f6;
@@ -62,6 +66,7 @@
    doivent rester synchronisés à la main, faute de quoi Auto et Sombre forcé divergeraient. */
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme]) {
+        color-scheme: dark;
         --accent: #ff6a1a;
         --accent-hover: #ff8a42;
         --ink: #fbf9f6;
