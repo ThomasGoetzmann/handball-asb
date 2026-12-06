@@ -78,6 +78,13 @@
     </div>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
     <script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>
+    <script>/* PROTOTYPE : ← → changent de variante */
+        document.addEventListener("keydown", function (e) {
+            if (/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+            var id = e.key === "ArrowLeft" ? "proto-prev" : e.key === "ArrowRight" ? "proto-next" : null;
+            var b = id && document.getElementById(id); if (b) b.click();
+        });
+    </script>
 </body>
 
 </html>

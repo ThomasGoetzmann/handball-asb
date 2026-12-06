@@ -13,6 +13,7 @@
 @inject StylePreferenceStore StylePreferenceStore
 @inject PushSubscriptionService PushSubscriptionService
 @inject ILogger<Preferences> Logger
+@inject NavigationManager ProtoNav
 
 <PageTitle>Préférences · ASB Handball</PageTitle>
 
@@ -29,60 +30,8 @@ else
     </div>
 
     <div class="preferences-panel">
-        <span class="settings-section-title">Horizon des Matchs</span>
-        <div class="preferences-options">
-            @foreach (var horizon in HorizonOptions)
-            {
-                <button type="button" class="@(_currentHorizon == horizon.Value ? "active" : "")"
-                        @onclick="() => SetHorizon(horizon.Value)">
-                    @(_currentHorizon == horizon.Value ? "✓ " : "")@horizon.Label
-                </button>
-            }
-        </div>
-
-        <span class="settings-section-title">Cacher les rdv passés</span>
-        <div class="preferences-options">
-            @foreach (var pastVisibility in PastVisibilityOptions)
-            {
-                <button type="button" class="@(_currentPastVisibility == pastVisibility.Value ? "active" : "")"
-                        @onclick="() => SetPastVisibility(pastVisibility.Value)">
-                    @(_currentPastVisibility == pastVisibility.Value ? "✓ " : "")@pastVisibility.Label
-                </button>
-            }
-        </div>
-
-        <span class="settings-section-title">Thème</span>
-        <div class="preferences-options">
-            @foreach (var theme in ThemeOptions)
-            {
-                <button type="button" class="@(_currentTheme == theme.Value ? "active" : "")"
-                        @onclick="() => SetTheme(theme.Value)">
-                    @(_currentTheme == theme.Value ? "✓ " : "")@theme.Label
-                </button>
-            }
-        </div>
-
-        <span class="settings-section-title">Style</span>
-        <div class="preferences-options">
-            @foreach (var style in StyleOptions)
-            {
-                <button type="button" class="@(_currentStyle == style.Value ? "active" : "")"
-                        @onclick="() => SetStyle(style.Value)">
-                    @(_currentStyle == style.Value ? "✓ " : "")@style.Label
-                </button>
-            }
-        </div>
-
-        <span class="settings-section-title">Page d'accueil par défaut</span>
-        <div class="preferences-options">
-            @foreach (var homeView in HomeViewOptions)
-            {
-                <button type="button" class="@(_currentHomeView == homeView.Value ? "active" : "")"
-                        @onclick="() => SetHomeView(homeView.Value)">
-                    @(_currentHomeView == homeView.Value ? "✓ " : "")@homeView.Label
-                </button>
-            }
-        </div>
+        @* PROTOTYPE (jetable) : 5 variantes visuelles, ?variant=A..I *@
+        @CurrentFragment
 
         @if (_pushAvailability == PushAvailability.Available)
         {
@@ -107,7 +56,118 @@ else
             </div>
         }
     </div>
+
+    @if (ShowSwitcher)
+    {
+        <div class="proto-bar">
+            <button type="button" id="proto-prev" @onclick="() => Cycle(-1)">←</button>
+            <span>@CurrentVariant (@VariantNames[CurrentVariant])</span>
+            <button type="button" id="proto-next" @onclick="() => Cycle(1)">→</button>
+        </div>
+    }
 }
+
+<style>
+    .proto-bar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 1000;
+        display: flex; align-items: center; gap: 12px; background: #111; color: #fff; padding: 8px 14px;
+        border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,.4); font-size: 14px; }
+    .proto-bar button { background: #444; color: #fff; border: 0; border-radius: 50%; width: 30px; height: 30px; cursor: pointer; }
+    .pv { padding: 4px 0 70px; }
+    .pv-title { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; font-weight: 600; font-size: 14px; }
+    .pv-title i { color: var(--accent); font-size: 18px; }
+    .pv-hint { font-size: 12px; color: var(--muted); margin: -4px 0 8px; }
+    .pv button { font: inherit; color: var(--ink); cursor: pointer; }
+    .pv .a { fill: var(--accent); } .pv .m { fill: var(--line); } .pv .i { fill: var(--ink); }
+    .pv .s { fill: none; stroke: var(--ink); stroke-width: 1.5; } .pv .w { fill: #fff; } .pv .k { fill: #222; }
+
+    /* A : tuiles */
+    .pa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+    .pa-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px;
+        background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); font-size: 12px; text-align: center; }
+    .pa-tile i { font-size: 24px; color: var(--muted); }
+    .pa-tile.on { border-color: var(--accent); }
+    .pa-tile.on i { color: var(--accent); }
+    .pa-tile.on { font-weight: 600; }
+
+    /* B : segmenté + légende */
+    .pb-seg { display: flex; border: 1.5px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+    .pb-seg button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 4px;
+        background: var(--surface); border: 0; font-size: 12px; }
+    .pb-seg button + button { border-left: 1px solid var(--line); }
+    .pb-seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+    .pb-cap { margin-top: 6px; font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+
+    /* C : aperçus dessinés */
+    .pc-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+    .pc-card { flex: 0 0 96px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px;
+        background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); font-size: 12px; text-align: center; }
+    .pc-card svg { width: 80px; height: 50px; }
+    .pc-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); font-weight: 600; }
+
+    /* D : liste accordéon */
+    .pd-item { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); margin-bottom: 8px; overflow: hidden; }
+    .pd-head { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px; background: none; border: 0; text-align: left; }
+    .pd-bubble { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 17px; }
+    .pd-head .t { flex: 1; font-size: 14px; font-weight: 600; }
+    .pd-head .v { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+    .pd-opts { border-top: 1px solid var(--line); }
+    .pd-opt { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; background: none; border: 0; text-align: left; font-size: 13px; }
+    .pd-opt i:first-child { width: 20px; text-align: center; color: var(--muted); }
+    .pd-opt .grow { flex: 1; }
+    .pd-opt.on { font-weight: 600; } .pd-opt.on i { color: var(--accent); }
+
+    /* E : cartes détaillées */
+    .pe-card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 12px; margin-bottom: 12px; }
+    .pe-head { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+    .pe-head i { font-size: 30px; color: var(--accent); }
+    .pe-head b { display: block; font-size: 14px; } .pe-head small { color: var(--muted); font-size: 12px; }
+    .pe-opt { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px; background: none; border: 1.5px solid transparent;
+        border-radius: var(--radius); text-align: left; }
+    .pe-opt + .pe-opt { margin-top: 4px; }
+    .pe-opt > i { font-size: 18px; color: var(--muted); width: 22px; text-align: center; }
+    .pe-opt .grow { flex: 1; } .pe-opt .grow b { display: block; font-size: 13px; } .pe-opt .grow small { font-size: 11px; color: var(--muted); }
+    .pe-opt .radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; }
+    .pe-opt.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+    .pe-opt.on > i { color: var(--accent); }
+    .pe-opt.on .radio { border-color: var(--accent); }
+    .pe-opt.on .radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+
+    /* F : E compact */
+    .pf-card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 6px 8px; margin-bottom: 8px; }
+    .pf-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); padding: 2px 4px 4px; }
+    .pf-title i { color: var(--accent); font-size: 14px; }
+    .pf-opt { width: 100%; display: flex; align-items: center; gap: 8px; padding: 4px 6px; background: none; border: 1.5px solid transparent;
+        border-radius: var(--radius); text-align: left; font-size: 13px; line-height: 1.2; }
+    .pf-opt > i { width: 18px; text-align: center; color: var(--muted); }
+    .pf-opt small { flex: 1; color: var(--muted); font-size: 11px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pf-opt.on { border-color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+    .pf-opt.on > i { color: var(--accent); }
+
+    /* G : segments illustrés (aperçu dans chaque segment) */
+    .pg-seg { display: flex; border: 1.5px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+    .pg-seg button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 6px;
+        background: none; border: 0; font-size: 11px; }
+    .pg-seg button + button { border-left: 1px solid var(--line); }
+    .pg-seg svg { width: 100%; max-width: 64px; height: 34px; }
+    .pg-seg button.on { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 -3px 0 var(--accent); font-weight: 600; }
+
+    /* H : segmenté + grand aperçu de l'option choisie */
+    .ph-box { border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+    .ph-box .pb-seg { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+    .ph-prev { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+    .ph-prev svg { width: 110px; height: 68px; flex: none; }
+    .ph-prev b { display: block; font-size: 13px; } .ph-prev span { font-size: 12px; color: var(--muted); }
+
+    /* I : vignettes en grille avec pastille de sélection */
+    .pi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+    .pi-th { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px;
+        background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); font-size: 11px; }
+    .pi-th svg { width: 100%; height: 40px; }
+    .pi-th .chk { position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--accent);
+        color: #fff; font-size: 11px; display: none; place-items: center; }
+    .pi-th.on { border-color: var(--accent); font-weight: 600; }
+    .pi-th.on .chk { display: grid; }
+</style>
 
 @code {
     private MatchDisplayHorizon _currentHorizon;
@@ -233,4 +293,288 @@ else
         _currentHomeView = homeView;
         DevicePreferences.HomeView = homeView;
     }
+
+    // ───────── PROTOTYPE (jetable) : variantes visuelles ─────────
+    [SupplyParameterFromQuery(Name = "variant")] public string? Variant { get; set; }
+
+    private static readonly bool ShowSwitcher =
+#if DEBUG
+        true;
+#else
+        false;
+#endif
+
+    private static readonly string[] VariantKeys = ["A", "B", "C", "D", "E", "F", "G", "H", "I"];
+    private static readonly Dictionary<string, string> VariantNames = new()
+    {
+        ["A"] = "Tuiles", ["B"] = "Segmenté", ["C"] = "Aperçus", ["D"] = "Liste", ["E"] = "Détaillé", ["F"] = "Détaillé compact", ["G"] = "Segments illustrés",
+        ["H"] = "Segmenté + aperçu", ["I"] = "Vignettes",
+    };
+
+    private string CurrentVariant => Variant is { } v && VariantNames.ContainsKey(v.ToUpperInvariant()) ? v.ToUpperInvariant() : "A";
+    private readonly HashSet<string> _open = [];
+
+    private RenderFragment CurrentFragment => CurrentVariant switch
+    {
+        "B" => VariantB(),
+        "C" => VariantC(),
+        "D" => VariantD(),
+        "E" => VariantE(),
+        "F" => VariantF(),
+        "G" => VariantG(),
+        "H" => VariantH(),
+        "I" => VariantI(),
+        _ => VariantA(),
+    };
+
+    private void Cycle(int delta)
+    {
+        var i = Array.IndexOf(VariantKeys, CurrentVariant);
+        var next = VariantKeys[(i + delta + VariantKeys.Length) % VariantKeys.Length];
+        ProtoNav.NavigateTo(ProtoNav.GetUriWithQueryParameter("variant", next), replace: true);
+    }
+
+    private sealed record Opt(string Label, string Icon, string Desc, bool On, Action Select, string Svg);
+    private sealed record Sec(string Key, string Title, string Icon, string Hint, Opt[] Options)
+    {
+        public Opt Current => Options.First(o => o.On);
+    }
+
+    private static MarkupString Svg(string inner) =>
+        new($"<svg viewBox=\"0 0 64 40\" xmlns=\"http://www.w3.org/2000/svg\">{inner}</svg>");
+
+    private static string Bars(int on)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (var i = 0; i < 12; i++)
+        {
+            sb.Append($"<rect class=\"{(i < on ? "a" : "m")}\" x=\"{2 + i * 5}\" y=\"12\" width=\"4\" height=\"16\" rx=\"1\"/>");
+        }
+        return sb.ToString();
+    }
+
+    private static string Marker(int x) =>
+        $"<rect class=\"m\" x=\"4\" y=\"19\" width=\"56\" height=\"3\"/><rect class=\"a\" x=\"4\" y=\"19\" width=\"{x - 4}\" height=\"3\"/><circle class=\"a\" cx=\"{x}\" cy=\"20.5\" r=\"5\"/>";
+
+    private static string Screen(string fill, string inner) =>
+        $"<rect class=\"{fill}\" x=\"16\" y=\"2\" width=\"32\" height=\"36\" rx=\"4\" stroke=\"#888\" stroke-width=\"1\"/>{inner}";
+
+    private Sec[] Sections() =>
+    [
+        new("h", "Horizon des Matchs", "bi-calendar-range", "Jusqu'où afficher les matchs à venir.",
+        [
+            new("1 mois", "bi-calendar-event", "Matchs des 30 prochains jours", _currentHorizon == MatchDisplayHorizon.OneMonth, () => SetHorizon(MatchDisplayHorizon.OneMonth), Bars(1)),
+            new("3 mois", "bi-calendar3", "Matchs des 3 prochains mois", _currentHorizon == MatchDisplayHorizon.ThreeMonths, () => SetHorizon(MatchDisplayHorizon.ThreeMonths), Bars(3)),
+            new("Toute la saison", "bi-calendar-range", "Tous les matchs jusqu'à la fin de saison", _currentHorizon == MatchDisplayHorizon.WholeSeason, () => SetHorizon(MatchDisplayHorizon.WholeSeason), Bars(12)),
+        ]),
+        new("p", "Cacher les rdv passés", "bi-eye-slash", "Quand un rdv passé disparaît des listes.",
+        [
+            new("Dès le lendemain", "bi-1-circle", "Masqué dès J+1", _currentPastVisibility == PastRdvVisibilityPreference.NextDay, () => SetPastVisibility(PastRdvVisibilityPreference.NextDay), Marker(10)),
+            new("Après 1 jour", "bi-2-circle", "Masqué à J+2", _currentPastVisibility == PastRdvVisibilityPreference.OneDayLater, () => SetPastVisibility(PastRdvVisibilityPreference.OneDayLater), Marker(20)),
+            new("Après une semaine", "bi-calendar-week", "Masqué à J+7", _currentPastVisibility == PastRdvVisibilityPreference.OneWeekLater, () => SetPastVisibility(PastRdvVisibilityPreference.OneWeekLater), Marker(34)),
+            new("Après un mois", "bi-calendar-month", "Masqué à J+30", _currentPastVisibility == PastRdvVisibilityPreference.OneMonthLater, () => SetPastVisibility(PastRdvVisibilityPreference.OneMonthLater), Marker(48)),
+            new("Jamais", "bi-infinity", "Jamais masqué", _currentPastVisibility == PastRdvVisibilityPreference.Never, () => SetPastVisibility(PastRdvVisibilityPreference.Never), Marker(60)),
+        ]),
+        new("t", "Thème", "bi-palette", "Clair, sombre, ou selon ton téléphone.",
+        [
+            new("Auto", "bi-circle-half", "Suit le réglage de l'appareil", _currentTheme == ThemePreference.Auto, () => SetTheme(ThemePreference.Auto),
+                "<rect class=\"w\" x=\"16\" y=\"2\" width=\"16\" height=\"36\" rx=\"4\"/><rect class=\"k\" x=\"32\" y=\"2\" width=\"16\" height=\"36\" rx=\"4\"/><rect class=\"s\" x=\"16\" y=\"2\" width=\"32\" height=\"36\" rx=\"4\"/>"),
+            new("Clair", "bi-sun", "Fond clair", _currentTheme == ThemePreference.Light, () => SetTheme(ThemePreference.Light),
+                Screen("w", "<rect class=\"m\" x=\"20\" y=\"8\" width=\"24\" height=\"5\" rx=\"1\"/><rect class=\"a\" x=\"20\" y=\"17\" width=\"24\" height=\"5\" rx=\"1\"/><rect class=\"m\" x=\"20\" y=\"26\" width=\"24\" height=\"5\" rx=\"1\"/>")),
+            new("Sombre", "bi-moon-stars", "Fond sombre, repose les yeux", _currentTheme == ThemePreference.Dark, () => SetTheme(ThemePreference.Dark),
+                Screen("k", "<rect fill=\"#444\" x=\"20\" y=\"8\" width=\"24\" height=\"5\" rx=\"1\"/><rect class=\"a\" x=\"20\" y=\"17\" width=\"24\" height=\"5\" rx=\"1\"/><rect fill=\"#444\" x=\"20\" y=\"26\" width=\"24\" height=\"5\" rx=\"1\"/>")),
+        ]),
+        new("s", "Style", "bi-brush", "La forme des boutons et des cartes.",
+        [
+            new("Classique", "bi-square", "Angles droits, style d'origine", _currentStyle == StylePreference.Rectangulaire, () => SetStyle(StylePreference.Rectangulaire),
+                "<rect class=\"s\" x=\"8\" y=\"6\" width=\"48\" height=\"28\"/><rect class=\"a\" x=\"14\" y=\"22\" width=\"20\" height=\"8\"/>"),
+            new("Moderne", "bi-app", "Coins arrondis, plus doux", _currentStyle == StylePreference.Arrondi, () => SetStyle(StylePreference.Arrondi),
+                "<rect class=\"s\" x=\"8\" y=\"6\" width=\"48\" height=\"28\" rx=\"9\"/><rect class=\"a\" x=\"14\" y=\"22\" width=\"20\" height=\"8\" rx=\"4\"/>"),
+            new("Noël", "bi-snow2", "Moderne, habillé pour les fêtes", _currentStyle == StylePreference.Noel, () => SetStyle(StylePreference.Noel),
+                "<rect class=\"s\" x=\"8\" y=\"6\" width=\"48\" height=\"28\" rx=\"9\"/><rect class=\"a\" x=\"14\" y=\"22\" width=\"20\" height=\"8\" rx=\"4\"/><text x=\"42\" y=\"20\" font-size=\"11\">❄</text><text x=\"12\" y=\"17\" font-size=\"9\">🎄</text>"),
+        ]),
+        new("v", "Page d'accueil par défaut", "bi-house", "L'onglet ouvert au démarrage.",
+        [
+            new("Entraînement", "bi-stopwatch", "Liste des entraînements", _currentHomeView == HomeViewPreference.Trainings, () => SetHomeView(HomeViewPreference.Trainings),
+                Screen("w", "<rect class=\"a\" x=\"20\" y=\"7\" width=\"24\" height=\"5\" rx=\"1\"/><rect class=\"m\" x=\"20\" y=\"16\" width=\"24\" height=\"5\" rx=\"1\"/><rect class=\"m\" x=\"20\" y=\"25\" width=\"24\" height=\"5\" rx=\"1\"/>")),
+            new("Match", "bi-trophy", "Liste des matchs", _currentHomeView == HomeViewPreference.Matches, () => SetHomeView(HomeViewPreference.Matches),
+                Screen("w", "<rect class=\"m\" x=\"20\" y=\"8\" width=\"10\" height=\"10\" rx=\"2\"/><rect class=\"a\" x=\"34\" y=\"8\" width=\"10\" height=\"10\" rx=\"2\"/><rect class=\"m\" x=\"20\" y=\"23\" width=\"24\" height=\"8\" rx=\"1\"/>")),
+            new("Calendrier", "bi-calendar-week", "Vue calendrier du mois", _currentHomeView == HomeViewPreference.Calendrier, () => SetHomeView(HomeViewPreference.Calendrier),
+                Screen("w", string.Concat(Enumerable.Range(0, 12).Select(i => $"<rect class=\"{(i == 5 ? "a" : "m")}\" x=\"{20 + i % 4 * 7}\" y=\"{8 + i / 4 * 9}\" width=\"5\" height=\"6\" rx=\"1\"/>")))),
+        ]),
+    ];
+
+    // A : tuiles — icône au-dessus du libellé
+    private RenderFragment VariantA() => @<div class="pv">
+        @foreach (var sec in Sections())
+        {
+            <div class="pv-title"><i class="bi @sec.Icon"></i>@sec.Title</div>
+            <div class="pa-grid">
+                @foreach (var o in sec.Options)
+                {
+                    <button type="button" class="pa-tile @(o.On ? "on" : "")" @onclick="o.Select">
+                        <i class="bi @o.Icon"></i>@o.Label
+                    </button>
+                }
+            </div>
+        }
+    </div>;
+
+    // B : contrôle segmenté + légende explicative de l'option choisie
+    private RenderFragment VariantB() => @<div class="pv">
+        @foreach (var sec in Sections())
+        {
+            <div class="pv-title"><i class="bi @sec.Icon"></i>@sec.Title</div>
+            <div class="pb-seg">
+                @foreach (var o in sec.Options)
+                {
+                    <button type="button" class="@(o.On ? "on" : "")" @onclick="o.Select" title="@o.Label">
+                        <i class="bi @o.Icon"></i>@(sec.Options.Length > 3 && !o.On ? "" : o.Label)
+                    </button>
+                }
+            </div>
+            <div class="pb-cap"><i class="bi bi-info-circle"></i>@sec.Current.Desc</div>
+        }
+    </div>;
+
+    // C : mini-illustrations dessinées de ce que fait chaque choix
+    private RenderFragment VariantC() => @<div class="pv">
+        @foreach (var sec in Sections())
+        {
+            <div class="pv-title"><i class="bi @sec.Icon"></i>@sec.Title</div>
+            <div class="pc-row">
+                @foreach (var o in sec.Options)
+                {
+                    <button type="button" class="pc-card @(o.On ? "on" : "")" @onclick="o.Select">
+                        @Svg(o.Svg)
+                        @o.Label
+                    </button>
+                }
+            </div>
+        }
+    </div>;
+
+    // D : lignes repliables — valeur courante visible, choix déroulés avec icônes
+    private RenderFragment VariantD() => @<div class="pv">
+        @foreach (var sec in Sections())
+        {
+            var open = _open.Contains(sec.Key);
+            <div class="pd-item">
+                <button type="button" class="pd-head" @onclick="() => { if (!_open.Remove(sec.Key)) _open.Add(sec.Key); }">
+                    <span class="pd-bubble"><i class="bi @sec.Icon"></i></span>
+                    <span class="t">@sec.Title</span>
+                    <span class="v"><i class="bi @sec.Current.Icon"></i>@sec.Current.Label</span>
+                    <i class="bi @(open ? "bi-chevron-up" : "bi-chevron-down")"></i>
+                </button>
+                @if (open)
+                {
+                    <div class="pd-opts">
+                        @foreach (var o in sec.Options)
+                        {
+                            <button type="button" class="pd-opt @(o.On ? "on" : "")" @onclick="o.Select">
+                                <i class="bi @o.Icon"></i><span class="grow">@o.Label</span>
+                                @if (o.On) { <i class="bi bi-check-lg"></i> }
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>;
+
+    // E : carte par réglage — grand pictogramme, aide, radios avec description
+    private RenderFragment VariantE() => @<div class="pv">
+        @foreach (var sec in Sections())
+        {
+            <div class="pe-card">
+                <div class="pe-head">
+                    <i class="bi @sec.Icon"></i>
+                    <div><b>@sec.Title</b><small>@sec.Hint</small></div>
+                </div>
+                @foreach (var o in sec.Options)
+                {
+                    <button type="button" class="pe-opt @(o.On ? "on" : "")" @onclick="o.Select">
+                        <i class="bi @o.Icon"></i>
+                        <span class="grow"><b>@o.Label</b><small>@o.Desc</small></span>
+                        <span class="radio"></span>
+                    </button>
+                }
+            </div>
+        }
+    </div>;
+
+    // F : E en plus dense — une ligne par choix, description raccourcie à droite
+    private RenderFragment VariantF() => @<div class="pv">
+        @foreach (var sec in Sections())
+        {
+            <div class="pf-card">
+                <div class="pf-title"><i class="bi @sec.Icon"></i>@sec.Title</div>
+                @foreach (var o in sec.Options)
+                {
+                    <button type="button" class="pf-opt @(o.On ? "on" : "")" @onclick="o.Select">
+                        <i class="bi @o.Icon"></i>@o.Label<small>@o.Desc</small>
+                        @if (o.On) { <i class="bi bi-check-lg" style="color: var(--accent)"></i> }
+                    </button>
+                }
+            </div>
+        }
+    </div>;
+
+    // G : segmenté (B) dont chaque segment porte l'aperçu dessiné (C)
+    private RenderFragment VariantG() => @<div class="pv">
+        @foreach (var sec in Sections())
+        {
+            <div class="pv-title"><i class="bi @sec.Icon"></i>@sec.Title</div>
+            <div class="pg-seg">
+                @foreach (var o in sec.Options)
+                {
+                    <button type="button" class="@(o.On ? "on" : "")" @onclick="o.Select">
+                        @Svg(o.Svg)
+                        <span>@o.Label</span>
+                    </button>
+                }
+            </div>
+        }
+    </div>;
+
+    // H : segmenté (B) + grand aperçu et description de l'option choisie (C)
+    private RenderFragment VariantH() => @<div class="pv">
+        @foreach (var sec in Sections())
+        {
+            <div class="pv-title"><i class="bi @sec.Icon"></i>@sec.Title</div>
+            <div class="ph-box">
+                <div class="pb-seg">
+                    @foreach (var o in sec.Options)
+                    {
+                        <button type="button" class="@(o.On ? "on" : "")" @onclick="o.Select" title="@o.Label">
+                            <i class="bi @o.Icon"></i>@(sec.Options.Length > 3 && !o.On ? "" : o.Label)
+                        </button>
+                    }
+                </div>
+                <div class="ph-prev">
+                    @Svg(sec.Current.Svg)
+                    <div><b>@sec.Current.Label</b><span>@sec.Current.Desc</span></div>
+                </div>
+            </div>
+        }
+    </div>;
+
+    // I : vignettes d'aperçu en grille (C), pastille ✓ et légende de l'option choisie (B)
+    private RenderFragment VariantI() => @<div class="pv">
+        @foreach (var sec in Sections())
+        {
+            <div class="pv-title"><i class="bi @sec.Icon"></i>@sec.Title</div>
+            <div class="pi-grid">
+                @foreach (var o in sec.Options)
+                {
+                    <button type="button" class="pi-th @(o.On ? "on" : "")" @onclick="o.Select">
+                        <span class="chk"><i class="bi bi-check"></i></span>
+                        @Svg(o.Svg)
+                        @o.Label
+                    </button>
+                }
+            </div>
+            <div class="pb-cap"><i class="bi bi-info-circle"></i>@sec.Current.Desc</div>
+        }
+    </div>;
 }
