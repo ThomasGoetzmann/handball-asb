@@ -261,59 +261,45 @@ body {
     gap: 14px;
 }
 
-/* Écran Calendrier (issue #190) : liste plate en-tête/lignes, plus légère qu'une .card-list —
-   lecture seule, aucune action ni breakdown de Réponses à afficher par ligne. Un jour de semaine
-   isolé (Lundi-Jeudi, hors weekend) garde ce traitement plat ci-dessous ; les jours Vendredi/
-   Samedi/Dimanche d'un même weekend et "À confirmer" ont leur propre traitement plus bas
-   (issue #194 : regroupement visuel du weekend et hiérarchie weekend/jour/match). */
+/* Écran Calendrier (issue #190, refonte UI moderne) : chaque bloc (weekend, jour isolé) devient
+   une carte. Le weekend garde la hiérarchie de #194 (plusieurs jours dans une même carte, marqués
+   par un liseré --accent à gauche) ; le jour de semaine isolé est une carte plate, sans ombre.
+   "À confirmer" reste hors carte, atténué, en fin de liste. */
 .calendrier-list {
     display: flex;
     flex-direction: column;
+    gap: 12px;
 }
 
-.calendrier-section-header {
-    padding: 14px 0 6px;
-    font-weight: 700;
-    border-bottom: 1px solid var(--line);
-}
-
-.calendrier-row {
-    padding: 8px 0;
-    border-bottom: 1px solid var(--line);
-}
-
-/* Weekend (Vendredi/Samedi/Dimanche consécutifs, éventuellement un seul de ces jours) : une carte
-   commune (même traitement --card-border/--card-shadow que Match/Entraînement, #66) plutôt qu'un
-   en-tête "Weekend" littéral, exclu par #190. Le jour reste en gras système (pas de majuscules
-   Chivo, jugé trop appuyé à ce niveau après comparaison des prototypes) ; le Match est plus petit et
-   atténué pour marquer sa place sous le jour dans la hiérarchie. */
-.calendrier-weekend {
-    position: relative;
-    border: var(--card-border);
-    box-shadow: var(--card-shadow);
-    background: var(--surface);
-    border-radius: var(--radius-lg);
-    padding: 10px 12px;
-    margin: 10px 0;
-}
-
-/* Wrapper du cadre SoloDay (issue #199) : uniquement pour ancrer l'icône de copie en haut à droite,
-   sans reprendre le traitement carte de .calendrier-weekend (jour de semaine isolé, volontairement
-   resté "plat", voir commentaire plus haut). */
+.calendrier-weekend,
 .calendrier-solo-day {
     position: relative;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px 10px;
 }
 
-/* Icône de copie d'un cadre Weekend/SoloDay (issue #199) : toujours visible (pas de hover-only,
-   compat mobile), en haut à droite du cadre — état "copié" porté par l'icône elle-même
-   (bi-clipboard-check + --accent) plutôt qu'un texte, pour ne pas décaler la mise en page. */
+.calendrier-weekend {
+    border: var(--card-border);
+    border-left: 4px solid var(--accent);
+    box-shadow: var(--card-shadow);
+}
+
+.calendrier-solo-day {
+    border: 1px solid var(--line);
+}
+
+/* Icône de copie d'un cadre Weekend/SoloDay (issue #199) : bouton rond fantôme toujours visible
+   (pas de hover-only, compat mobile), état "copié" porté par l'icône (--accent). */
 .calendrier-copy {
     position: absolute;
-    top: 8px;
-    right: 8px;
-    padding: 4px;
+    top: 10px;
+    right: 10px;
+    width: 32px;
+    height: 32px;
     border: none;
-    background: none;
+    border-radius: var(--radius-pill);
+    background: var(--soft-fill);
     color: var(--muted);
     cursor: pointer;
     line-height: 1;
@@ -323,24 +309,34 @@ body {
     color: var(--accent);
 }
 
+.calendrier-section-header,
 .calendrier-day {
-    font-weight: 700;
-    padding: 8px 0 2px;
+    font-weight: 800;
+    font-size: 15px;
+    padding: 10px 40px 4px 0;
 }
 
-.calendrier-weekend .calendrier-day:first-child {
-    padding-top: 0;
+.calendrier-section-header,
+.calendrier-day:first-of-type {
+    padding-top: 4px;
 }
 
+.calendrier-row,
 .calendrier-match {
-    padding: 3px 0 3px 10px;
+    padding: 7px 0;
+    font-size: 14px;
     color: var(--muted);
-    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    border-top: 1px solid var(--line);
 }
 
-/* Équipe-Compétition en gras, Adversaire en accent (docs/charte-graphique.md : même règle déjà
-   décidée pour le nom du club adverse sur une Carte Match) — voir MatchupLine.razor. Appliqué aussi
-   dans .calendrier-row/.calendrier-tail-row ci-dessous, pas seulement dans une carte weekend. */
+.calendrier-day + .calendrier-match,
+.calendrier-section-header + .calendrier-row {
+    border-top: none;
+}
+
+/* Équipe-Compétition en gras, Adversaire en accent (docs/charte-graphique.md) — voir
+   MatchupLine.razor. */
 .calendrier-club {
     font-weight: 700;
     color: var(--ink);
@@ -351,18 +347,19 @@ body {
     color: var(--accent);
 }
 
-/* "À confirmer" (issue #194) : aucune date, jamais rattachée à un weekend — reste plate et atténuée,
-   nettement après le dernier bloc weekend/jour, hors de la hiérarchie weekend/jour/match. */
 .calendrier-tail-header {
-    margin-top: 16px;
-    padding: 10px 0 4px;
+    margin-top: 8px;
+    padding: 0 4px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .6px;
+    text-transform: uppercase;
     color: var(--muted);
-    font-weight: 700;
-    border-top: 1px solid var(--line);
 }
 
 .calendrier-tail-row {
-    padding: 6px 0;
+    padding: 4px;
+    font-size: 14px;
     color: var(--muted);
 }
 
