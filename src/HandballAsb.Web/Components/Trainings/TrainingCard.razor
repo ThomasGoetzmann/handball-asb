@@ -72,51 +72,6 @@
         </div>
     }
 
-    @* Menu secondaire (Entraîneur/Admin), à l'écart du chevron pour éviter les clics accidentels
-       (issue #71). "Modifier" toujours visible, même sur une occurrence encore virtuelle (issue
-       #85) — la correction matérialise/fait basculer la ligne en source=manual (voir
-       TrainingService.ApplyManualUpdate/BuildManualTraining). "Supprimer" reste réservé aux
-       Entraînements manuels. *@
-    @if (!Occurrence.Cancelled && IsCoachOrAdmin)
-    {
-        <div class="card-menu">
-            <button type="button" class="menu-trigger" @onclick="() => _menuOpen = !_menuOpen" title="Actions">
-                <i class="bi bi-three-dots"></i>
-            </button>
-            @if (_menuOpen)
-            {
-                <div class="menu-backdrop" @onclick="CloseMenu"></div>
-                @if (_confirmingDelete && Occurrence.TrainingId is { } confirmTrainingId)
-                {
-                    <div class="menu-dropdown menu-confirm">
-                        <p>Supprimer définitivement cet Entraînement ?</p>
-                        <div class="menu-confirm-actions">
-                            <button type="button" disabled="@_sending" @onclick="() => DeleteAsync(confirmTrainingId)">Confirmer</button>
-                            <button type="button" @onclick="() => _confirmingDelete = false">Annuler</button>
-                        </div>
-                    </div>
-                }
-                else
-                {
-                    <div class="menu-dropdown">
-                        <button type="button" class="menu-item" @onclick="EditAsync">
-                            <i class="bi bi-pencil"></i> Modifier cet Entraînement
-                        </button>
-                        <button type="button" class="menu-item icon-x" disabled="@_sending" @onclick="CancelViaMenuAsync">
-                            <i class="bi bi-x-lg"></i> Annuler cet Entraînement
-                        </button>
-                        @if (TrainingSource.IsCreatedManually(Occurrence.Source))
-                        {
-                            <button type="button" class="menu-item danger" @onclick="() => _confirmingDelete = true">
-                                <i class="bi bi-trash"></i> Supprimer cet Entraînement
-                            </button>
-                        }
-                    </div>
-                }
-            }
-        </div>
-    }
-
     @if (!Occurrence.Cancelled)
     {
         @if (IsPlayer)
@@ -150,6 +105,55 @@
     {
         <div class="restore-row">
             <button type="button" class="restore" disabled="@_sending" @onclick="() => RestoreAsync(trainingId)">Rétablir l'Entraînement</button>
+        </div>
+    }
+
+    @* Menu secondaire (Entraîneur/Admin), à l'écart du chevron pour éviter les clics accidentels
+       (issue #71). En bas de carte, dans une rangée .card-actions comme sur MatchCard (refonte UI
+       moderne) : il s'intercalait avant entre le résumé et les boutons Présent/Absent. "Modifier"
+       toujours visible, même sur une occurrence encore virtuelle (issue #85) — la correction
+       matérialise/fait basculer la ligne en source=manual (voir
+       TrainingService.ApplyManualUpdate/BuildManualTraining). "Supprimer" reste réservé aux
+       Entraînements manuels. *@
+    @if (!Occurrence.Cancelled && IsCoachOrAdmin)
+    {
+        <div class="card-actions">
+            <div class="card-menu">
+                <button type="button" class="menu-trigger" @onclick="() => _menuOpen = !_menuOpen" title="Actions">
+                    <i class="bi bi-three-dots"></i>
+                </button>
+                @if (_menuOpen)
+                {
+                    <div class="menu-backdrop" @onclick="CloseMenu"></div>
+                    @if (_confirmingDelete && Occurrence.TrainingId is { } confirmTrainingId)
+                    {
+                        <div class="menu-dropdown menu-confirm">
+                            <p>Supprimer définitivement cet Entraînement ?</p>
+                            <div class="menu-confirm-actions">
+                                <button type="button" disabled="@_sending" @onclick="() => DeleteAsync(confirmTrainingId)">Confirmer</button>
+                                <button type="button" @onclick="() => _confirmingDelete = false">Annuler</button>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="menu-dropdown">
+                            <button type="button" class="menu-item" @onclick="EditAsync">
+                                <i class="bi bi-pencil"></i> Modifier cet Entraînement
+                            </button>
+                            <button type="button" class="menu-item icon-x" disabled="@_sending" @onclick="CancelViaMenuAsync">
+                                <i class="bi bi-x-lg"></i> Annuler cet Entraînement
+                            </button>
+                            @if (TrainingSource.IsCreatedManually(Occurrence.Source))
+                            {
+                                <button type="button" class="menu-item danger" @onclick="() => _confirmingDelete = true">
+                                    <i class="bi bi-trash"></i> Supprimer cet Entraînement
+                                </button>
+                            }
+                        </div>
+                    }
+                }
+            </div>
         </div>
     }
 </div>
