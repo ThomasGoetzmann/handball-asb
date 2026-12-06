@@ -103,8 +103,10 @@ body {
 .btn-absent { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .30), 0 3px 10px rgba(200, 25, 60, .30); }
 
 /* Neige : deux couches de flocons (petits rapides, gros lents) qui tombent derrière le contenu,
-   dans les marges entre les cartes. Couche fixe sous tout le reste (z-index -1). Chaque couche
-   descend d'exactement la hauteur de ses tuiles (200px/400px) : la boucle ne saute pas. */
+   dans les marges entre les cartes. Flocons semés au hasard dans une tuile SVG (taille et opacité
+   variées, pour éviter l'effet de grille d'un motif régulier), utilisée en masque : leur couleur
+   reste --flake, qui suit le thème. Couche fixe sous tout le reste (z-index -1). Chaque couche
+   descend d'exactement la hauteur de sa tuile (200px/400px) : la boucle ne saute pas. */
 body::before,
 body::after {
     content: "";
@@ -112,27 +114,20 @@ body::after {
     inset: -400px 0 0;
     z-index: -1;
     pointer-events: none;
-    background-repeat: repeat;
-    opacity: .9;
+    background: var(--flake);
 }
 
 body::before {
-    background-image:
-        radial-gradient(circle, var(--flake) 0 1.2px, transparent 1.8px),
-        radial-gradient(circle, var(--flake) 0 1px, transparent 1.6px);
-    background-size: 120px 200px, 170px 200px;
-    background-position: 10px 20px, 70px 90px;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Ccircle cx='142' cy='168' r='0.9' fill-opacity='1.00'/%3E%3Ccircle cx='39' cy='134' r='0.9' fill-opacity='0.84'/%3E%3Ccircle cx='30' cy='141' r='1.4' fill-opacity='0.85'/%3E%3Ccircle cx='88' cy='173' r='1.6' fill-opacity='0.43'/%3E%3Ccircle cx='103' cy='192' r='1.4' fill-opacity='0.64'/%3E%3Ccircle cx='61' cy='191' r='0.9' fill-opacity='0.84'/%3E%3Ccircle cx='169' cy='32' r='1.1' fill-opacity='0.55'/%3E%3Ccircle cx='108' cy='73' r='1.5' fill-opacity='0.95'/%3E%3Ccircle cx='63' cy='179' r='0.9' fill-opacity='0.41'/%3E%3Ccircle cx='133' cy='160' r='1.5' fill-opacity='0.99'/%3E%3Ccircle cx='172' cy='53' r='1.4' fill-opacity='0.95'/%3E%3Ccircle cx='19' cy='99' r='0.9' fill-opacity='0.44'/%3E%3Ccircle cx='96' cy='134' r='1.6' fill-opacity='0.44'/%3E%3Ccircle cx='101' cy='199' r='1.4' fill-opacity='0.70'/%3E%3Ccircle cx='49' cy='126' r='1.0' fill-opacity='0.77'/%3E%3Ccircle cx='130' cy='78' r='1.4' fill-opacity='0.61'/%3E%3C/svg%3E") 0 0 / 200px 200px repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Ccircle cx='142' cy='168' r='0.9' fill-opacity='1.00'/%3E%3Ccircle cx='39' cy='134' r='0.9' fill-opacity='0.84'/%3E%3Ccircle cx='30' cy='141' r='1.4' fill-opacity='0.85'/%3E%3Ccircle cx='88' cy='173' r='1.6' fill-opacity='0.43'/%3E%3Ccircle cx='103' cy='192' r='1.4' fill-opacity='0.64'/%3E%3Ccircle cx='61' cy='191' r='0.9' fill-opacity='0.84'/%3E%3Ccircle cx='169' cy='32' r='1.1' fill-opacity='0.55'/%3E%3Ccircle cx='108' cy='73' r='1.5' fill-opacity='0.95'/%3E%3Ccircle cx='63' cy='179' r='0.9' fill-opacity='0.41'/%3E%3Ccircle cx='133' cy='160' r='1.5' fill-opacity='0.99'/%3E%3Ccircle cx='172' cy='53' r='1.4' fill-opacity='0.95'/%3E%3Ccircle cx='19' cy='99' r='0.9' fill-opacity='0.44'/%3E%3Ccircle cx='96' cy='134' r='1.6' fill-opacity='0.44'/%3E%3Ccircle cx='101' cy='199' r='1.4' fill-opacity='0.70'/%3E%3Ccircle cx='49' cy='126' r='1.0' fill-opacity='0.77'/%3E%3Ccircle cx='130' cy='78' r='1.4' fill-opacity='0.61'/%3E%3C/svg%3E") 0 0 / 200px 200px repeat;
     animation: snowfall 14s linear infinite;
 }
 
 body::after {
-    background-image:
-        radial-gradient(circle, var(--flake) 0 2px, transparent 2.6px),
-        radial-gradient(circle, var(--flake) 0 1.6px, transparent 2.2px);
-    background-size: 230px 400px, 310px 400px;
-    background-position: 40px 0, 160px 130px;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Ccircle cx='188' cy='333' r='2.1' fill-opacity='0.47'/%3E%3Ccircle cx='230' cy='174' r='2.8' fill-opacity='0.51'/%3E%3Ccircle cx='149' cy='23' r='2.3' fill-opacity='0.55'/%3E%3Ccircle cx='179' cy='306' r='1.8' fill-opacity='0.99'/%3E%3Ccircle cx='285' cy='325' r='2.4' fill-opacity='0.72'/%3E%3Ccircle cx='164' cy='158' r='2.1' fill-opacity='0.55'/%3E%3Ccircle cx='118' cy='134' r='2.9' fill-opacity='0.87'/%3E%3Ccircle cx='256' cy='7' r='2.1' fill-opacity='0.70'/%3E%3Ccircle cx='277' cy='168' r='2.6' fill-opacity='0.94'/%3E%3C/svg%3E") 60px 0 / 400px 400px repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Ccircle cx='188' cy='333' r='2.1' fill-opacity='0.47'/%3E%3Ccircle cx='230' cy='174' r='2.8' fill-opacity='0.51'/%3E%3Ccircle cx='149' cy='23' r='2.3' fill-opacity='0.55'/%3E%3Ccircle cx='179' cy='306' r='1.8' fill-opacity='0.99'/%3E%3Ccircle cx='285' cy='325' r='2.4' fill-opacity='0.72'/%3E%3Ccircle cx='164' cy='158' r='2.1' fill-opacity='0.55'/%3E%3Ccircle cx='118' cy='134' r='2.9' fill-opacity='0.87'/%3E%3Ccircle cx='256' cy='7' r='2.1' fill-opacity='0.70'/%3E%3Ccircle cx='277' cy='168' r='2.6' fill-opacity='0.94'/%3E%3C/svg%3E") 60px 0 / 400px 400px repeat;
     animation: snowfall-slow 26s linear infinite;
-    filter: blur(.4px);
+    filter: blur(.5px);
 }
 
 @keyframes snowfall {
@@ -296,7 +291,8 @@ button,
 /* Titre « ASB Handball » en feuille d'or : dégradé or appliqué au texte (background-clip),
    traversé toutes les 7 s par un reflet clair, comme une dorure qui accroche la lumière. Teintes
    sombres en clair pour rester lisible sur la neige. */
-.brand-title {
+.brand-title,
+.login h1 {
     background: linear-gradient(100deg, var(--foil-1) 0 40%, var(--foil-2) 50%, var(--foil-1) 60% 100%)
         0 0 / 250% 100%;
     -webkit-background-clip: text;
@@ -308,4 +304,116 @@ button,
 @keyframes foil {
     0%, 70% { background-position: 100% 0; }
     100% { background-position: 0 0; }
+}
+
+/* Écran de connexion, la première chose que chacun voit : trois boules suspendues au bord haut
+   de l'écran (fils de longueurs différentes, balancement décalé) et une lisière de sapins
+   enneigés posée en bas, derrière le formulaire. */
+.login::before,
+.login::after {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    z-index: -1;
+    pointer-events: none;
+}
+
+.login::before {
+    top: 0;
+    height: 120px;
+    background:
+        var(--ornament-red) calc(50% - 130px) 0 / 30px 100px no-repeat,
+        var(--ornament-gold) calc(50% + 120px) 0 / 26px 70px no-repeat,
+        var(--ornament-green) calc(50% + 165px) 0 / 22px 115px no-repeat;
+    animation: sway-soft 5s ease-in-out infinite alternate;
+    transform-origin: 50% 0;
+}
+
+@keyframes sway-soft {
+    from { transform: rotate(-.6deg); }
+    to { transform: rotate(.6deg); }
+}
+
+.login::after {
+    bottom: 0;
+    height: 120px;
+    background: var(--forest) center bottom / auto 100% repeat-x;
+    opacity: var(--forest-opacity);
+}
+
+.login-logo {
+    animation: float 4s ease-in-out infinite;
+    filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .15));
+}
+
+@keyframes float {
+    50% { transform: translateY(-5px); }
+}
+
+/* Formulaire en carte de verre, liseré doré. */
+.login form {
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border: 1px solid color-mix(in srgb, var(--gold-2) 35%, transparent);
+}
+
+:root {
+    /* Boule suspendue : fil fin + sphère brillante, en SVG étiré verticalement (le fil s'allonge,
+       la sphère reste ronde grâce à preserveAspectRatio sur une boîte haute). */
+    --ornament-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 100'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3' r='.75'%3E%3Cstop offset='0' stop-color='%23ff8796'/%3E%3Cstop offset='.5' stop-color='%23c4243f'/%3E%3Cstop offset='1' stop-color='%236e0b1e'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M15 0v72' stroke='%23b07a10' stroke-width='1'/%3E%3Crect x='11' y='70' width='8' height='5' rx='1' fill='%23e2ac2f'/%3E%3Ccircle cx='15' cy='86' r='13' fill='url(%23g)'/%3E%3Cellipse cx='10.5' cy='80.5' rx='3.5' ry='2.4' fill='%23fff' fill-opacity='.6'/%3E%3C/svg%3E");
+    --ornament-gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 70'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3' r='.75'%3E%3Cstop offset='0' stop-color='%23fff1c2'/%3E%3Cstop offset='.5' stop-color='%23e2ac2f'/%3E%3Cstop offset='1' stop-color='%23855a00'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M13 0v45' stroke='%23b07a10' stroke-width='1'/%3E%3Crect x='9.5' y='43' width='7' height='4.5' rx='1' fill='%23b07a10'/%3E%3Ccircle cx='13' cy='58' r='11' fill='url(%23g)'/%3E%3Cellipse cx='9' cy='53.5' rx='3' ry='2' fill='%23fff' fill-opacity='.7'/%3E%3C/svg%3E");
+    --ornament-green: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 115'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3' r='.75'%3E%3Cstop offset='0' stop-color='%237fd6a2'/%3E%3Cstop offset='.5' stop-color='%231f6b45'/%3E%3Cstop offset='1' stop-color='%230b3020'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M11 0v94' stroke='%23b07a10' stroke-width='1'/%3E%3Crect x='8' y='92' width='6' height='4' rx='1' fill='%23e2ac2f'/%3E%3Ccircle cx='11' cy='105' r='9.5' fill='url(%23g)'/%3E%3Cellipse cx='7.6' cy='101' rx='2.6' ry='1.7' fill='%23fff' fill-opacity='.6'/%3E%3C/svg%3E");
+    /* Lisière de sapins enneigés (motif de 240px répété) : silhouettes vert sapin, cimes et
+       branches blanchies, sur une congère. */
+    --forest: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 120'%3E%3Cg fill='%231f6b45'%3E%3Cpath d='M40 20 62 60H52L72 92H8L28 60H18Z'/%3E%3Cpath d='M120 40 136 70H129L144 96H96L111 70H104Z' fill-opacity='.75'/%3E%3Cpath d='M190 8 216 54H204L228 94H152L176 54H164Z'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Cpath d='M40 20 48 34 40 31 32 34Z'/%3E%3Cpath d='M190 8 199 24 190 21 181 24Z'/%3E%3Cpath d='M120 40 126 51 120 49 114 51Z'/%3E%3Cpath d='M0 104C40 90 80 98 120 100S200 88 240 104V120H0Z'/%3E%3C/g%3E%3C/svg%3E");
+    --forest-opacity: .9;
+}
+
+/* Menus flottants (⚙, ⋯) en verre dépoli à liseré doré, qui « poussent » depuis leur bouton
+   avec un léger ressort (à la macOS/iOS) au lieu d'un simple fondu. */
+.settings-menu,
+.menu-dropdown {
+    background: color-mix(in srgb, var(--surface-raised) 80%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+    border: 1px solid color-mix(in srgb, var(--gold-2) 40%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 14px 36px rgba(0, 0, 0, .22);
+    animation: pop-in 260ms cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.settings-menu {
+    transform-origin: top right;
+}
+
+.menu-dropdown {
+    transform-origin: top left;
+}
+
+@keyframes pop-in {
+    from { opacity: 0; transform: scale(.85) translateY(-4px); }
+}
+
+/* Feuille modale : même verre, arête haute dorée ; sa poignée devient un brin de houx (même
+   place, dans la feuille : son overflow rognerait un décor qui dépasse). */
+.modal-panel {
+    background: color-mix(in srgb, var(--surface-raised) 88%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+    backdrop-filter: blur(24px) saturate(1.5);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gold-2) 70%, transparent), 0 -12px 40px rgba(0, 0, 0, .25);
+}
+
+.modal-panel::before {
+    width: 44px;
+    height: 26px;
+    margin: 0 auto 8px;
+    border-radius: 0;
+    background: var(--holly) center / contain no-repeat;
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .25));
+}
+
+:root {
+    /* Brin de houx : deux feuilles vert sapin dentelées, trois baies rouges brillantes. */
+    --holly: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 26'%3E%3Cdefs%3E%3ClinearGradient id='l' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%2346a370'/%3E%3Cstop offset='1' stop-color='%23154d31'/%3E%3C/linearGradient%3E%3CradialGradient id='b' cx='.35' cy='.3' r='.7'%3E%3Cstop offset='0' stop-color='%23ff8796'/%3E%3Cstop offset='.6' stop-color='%23c4243f'/%3E%3Cstop offset='1' stop-color='%237a0c22'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M22 15 C18 8 10 4 2 6 L5 9 L2 12 L6 13 L4 17 C10 19 17 18 22 15Z' fill='url(%23l)'/%3E%3Cpath d='M22 15 C26 8 34 4 42 6 L39 9 L42 12 L38 13 L40 17 C34 19 27 18 22 15Z' fill='url(%23l)'/%3E%3Ccircle cx='18' cy='18' r='4' fill='url(%23b)'/%3E%3Ccircle cx='26' cy='18' r='4' fill='url(%23b)'/%3E%3Ccircle cx='22' cy='13.5' r='4' fill='url(%23b)'/%3E%3C/svg%3E");
 }
