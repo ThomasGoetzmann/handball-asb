@@ -425,15 +425,15 @@ body {
 
 .card .chevron {
     float: right;
-    border: 1px solid var(--muted);
-    border-radius: var(--radius);
-    width: 22px;
-    height: 22px;
+    border: none;
+    border-radius: var(--radius-pill);
+    width: 32px;
+    height: 32px;
     text-align: center;
-    line-height: 20px;
+    line-height: 32px;
     cursor: pointer;
     font-size: 12px;
-    background: var(--bg);
+    background: var(--soft-fill);
     color: var(--ink);
 }
 
@@ -460,23 +460,19 @@ body {
     color: var(--unknown-text);
 }
 
+/* Trois tuiles séparées (refonte UI moderne) plutôt qu'un bloc cloisonné de traits --ink. */
 .breakdown {
     display: flex;
-    border: 1px solid var(--ink);
-    border-radius: var(--radius);
-    overflow: hidden;
-    margin-top: 8px;
+    gap: 6px;
+    margin-top: 12px;
 }
 
 .breakdown > div {
     flex: 1;
-    padding: 6px;
-    font-size: 11px;
-    border-right: 1px solid var(--ink);
-}
-
-.breakdown > div:last-child {
-    border-right: none;
+    min-width: 0;
+    padding: 8px;
+    font-size: 12px;
+    border-radius: var(--radius);
 }
 
 /* Fond plein --present/--absent : texte --on-present/--on-absent, pas --present-text/--absent-text
@@ -517,16 +513,29 @@ body {
 .respond-row {
     display: flex;
     gap: 8px;
-    margin-top: 8px;
+    margin-top: 12px;
 }
 
+/* Hauteur ≥ 44px : cible tactile recommandée, c'est l'action la plus fréquente de l'app. */
 .respond-row button {
     flex: 1;
+    min-height: 44px;
     border-radius: var(--radius);
-    border: 1px solid var(--ink);
-    padding: 8px 0;
-    font-weight: 600;
+    border: none;
+    padding: 10px 0;
+    font-size: 15px;
+    font-weight: 700;
     cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+    transition: transform 100ms ease, filter 150ms ease;
+}
+
+.respond-row button:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+.respond-row button:active:not(:disabled) {
+    transform: scale(.97);
 }
 
 .btn-present {
@@ -548,11 +557,11 @@ body {
 }
 
 .responded-row button {
-    border: 1px solid var(--line);
-    background: var(--bg);
-    border-radius: var(--radius);
-    width: 28px;
-    height: 28px;
+    border: none;
+    background: var(--soft-fill);
+    border-radius: var(--radius-pill);
+    width: 32px;
+    height: 32px;
     cursor: pointer;
     color: var(--ink);
 }
@@ -1170,27 +1179,28 @@ body {
     display: flex;
     align-items: center;
     gap: 6px;
-    border: 1px solid var(--muted);
-    border-radius: var(--radius);
-    padding: 0 10px;
-    height: 28px;
+    border: none;
+    border-radius: var(--radius-pill);
+    padding: 0 14px;
+    height: 32px;
     font-size: 13px;
-    background: var(--bg);
+    font-weight: 600;
+    background: var(--soft-fill);
     color: var(--ink);
     text-decoration: none;
     cursor: pointer;
 }
 
 .card .menu-trigger {
-    border: 1px solid var(--muted);
-    border-radius: var(--radius);
-    width: 28px;
-    height: 28px;
+    border: none;
+    border-radius: var(--radius-pill);
+    width: 32px;
+    height: 32px;
     text-align: center;
-    line-height: 26px;
+    line-height: 32px;
     cursor: pointer;
-    font-size: 14px;
-    background: var(--bg);
+    font-size: 16px;
+    background: var(--soft-fill);
     color: var(--ink);
 }
 

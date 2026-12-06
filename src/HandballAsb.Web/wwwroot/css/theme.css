@@ -90,4 +90,8 @@
     --radius-lg: 14px;
     --radius: 10px;
     --radius-pill: 999px;
+
+    /* Fond des boutons-icônes "fantômes" (chevron, ⋯, crayon) : teinte de --ink, donc lisible
+       sur --surface quel que soit le thème. */
+    --soft-fill: color-mix(in srgb, var(--ink) 7%, transparent);
 }
