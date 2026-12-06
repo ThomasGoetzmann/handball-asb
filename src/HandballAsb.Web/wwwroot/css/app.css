@@ -286,7 +286,7 @@ body {
     border: var(--card-border);
     box-shadow: var(--card-shadow);
     background: var(--surface);
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg);
     padding: 10px 12px;
     margin: 10px 0;
 }
@@ -362,8 +362,8 @@ body {
 
 .card {
     border: var(--card-border);
-    border-radius: var(--radius);
-    padding: 10px 12px;
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
     background: var(--surface);
     box-shadow: var(--card-shadow);
 }
@@ -1197,7 +1197,7 @@ body {
     left: 0;
     background: var(--surface);
     border: var(--card-border);
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg);
     box-shadow: var(--card-shadow);
     z-index: 10;
     min-width: 220px;
@@ -1351,7 +1351,7 @@ body {
     margin-top: 4px;
     background: var(--surface);
     border: var(--card-border);
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg);
     box-shadow: var(--card-shadow);
     padding: 8px 12px;
     min-width: 180px;
@@ -1478,7 +1478,7 @@ body {
     gap: 10px;
     flex-wrap: wrap;
     border: var(--card-border);
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg);
     padding: 10px 12px;
     background: var(--surface);
     box-shadow: var(--card-shadow);
@@ -1574,7 +1574,7 @@ body {
 .modal-panel {
     background: var(--surface);
     border: var(--card-border);
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg);
     padding: 14px;
     width: 100%;
     max-width: 420px;
