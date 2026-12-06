@@ -20,6 +20,11 @@
         window.applyAppStyle = function (style) {
             var suffix = style === "arrondi" || style === "noel" ? "-" + style : "";
             document.documentElement.setAttribute("data-style", style);
+            // Veille et jour de Noël (24-25 décembre, heure de l'appareil) en style Noël : petit
+            // extra visuel (app-noel.css, [data-noel-jour]). Aucune donnée, purement décoratif.
+            var today = new Date();
+            var noelDay = style === "noel" && today.getMonth() === 11 && (today.getDate() === 24 || today.getDate() === 25);
+            document.documentElement.toggleAttribute("data-noel-jour", noelDay);
             // Barre d'état du téléphone (PWA) : vert sapin profond en Noël, quel que soit le thème
             // (cadre festif, lisible avec des icônes blanches), orange du club sinon.
             document.querySelector('meta[name="theme-color"]')

@@ -1101,6 +1101,50 @@ textarea {
     -webkit-text-fill-color: var(--gold-2);
 }
 
+/* Veille et jour de Noël (24-25 décembre, attribut posé par applyAppStyle dans index.html) :
+   la neige devient dorée et un petit fanion « Joyeux Noël ! » pend sous la guirlande. Le reste de
+   l'année, ce bloc ne s'applique pas. */
+[data-noel-jour] {
+    --flake: color-mix(in srgb, var(--gold-1) 80%, transparent);
+}
+
+/* Place réservée sous la guirlande pour le fanion : il ne recouvre jamais le contenu. */
+[data-noel-jour] .header-divider {
+    margin-bottom: 34px;
+}
+
+[data-noel-jour] .header-divider::after {
+    content: "Joyeux Noël !";
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 3px 12px 4px;
+    border-radius: 0 0 var(--radius) var(--radius);
+    background: linear-gradient(180deg, #e0435a, var(--berry) 60%, #9b1530);
+    color: #fff;
+    font-family: 'Chivo', -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: 0 3px 8px rgba(120, 10, 30, .35);
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* Changement d'onglet : l'icône de l'onglet qui devient actif fait un petit bond (à la
+   Duolingo). Joué une fois, quand la classe active arrive sur l'onglet. */
+.tab-bar a.active i {
+    animation: tab-pop 420ms cubic-bezier(.34, 1.56, .64, 1);
+}
+
+@keyframes tab-pop {
+    0% { transform: scale(.7) translateY(3px); }
+    60% { transform: scale(1.15) translateY(-2px); }
+}
+
 /* Mouvement réduit (réglage système) : la règle globale d'app-arrondi.css ramène chaque animation
    à 1 ms, ce qui ferait boucler les décors infinis (neige, guirlande, dorure, boules) à toute
    vitesse — un clignotement. Ici, ils sont figés : décor présent, mais immobile. */

@@ -183,3 +183,5 @@ Règles communes : purement visuels (aucune information portée), `pointer-event
 | Titres | Brin de houx devant les titres d'écran/section ; poignée de la feuille modale en houx |
 
 La barre d'état du téléphone (`meta theme-color`) passe en vert sapin `#0f2a1d` en Noël (`applyAppStyle`).
+
+**Veille et jour de Noël** (24-25 décembre, date de l'appareil) : `applyAppStyle` pose l'attribut `data-noel-jour` sur `<html>` (style Noël uniquement, retiré dans les autres styles). La neige devient dorée et un fanion « Joyeux Noël ! » pend sous la guirlande, dans une place réservée sous l'en-tête (il ne recouvre jamais le contenu).
