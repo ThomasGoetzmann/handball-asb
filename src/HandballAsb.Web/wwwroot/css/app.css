@@ -1330,13 +1330,14 @@ a {
 }
 
 .block-toggle {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--bg);
+    border: none;
+    border-radius: var(--radius-pill);
+    background: var(--soft-fill);
     color: var(--ink);
     cursor: pointer;
-    padding: 6px 10px;
-    font-size: 12px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 600;
 }
 
 /* Profil (issue #60) : nom d'affichage self-service, même structure de formulaire que
@@ -1344,22 +1345,36 @@ a {
 .profile-panel {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
 }
 
 .profile-panel label {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    font-size: 12px;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
     color: var(--muted);
 }
 
+/* Même champ que .manual-training-form (44px, 16px, anneau de focus --accent). */
 .profile-panel input {
-    padding: 8px;
-    font-size: 14px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    font-size: 16px;
+    font-weight: 400;
     border-radius: var(--radius);
     border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.profile-panel input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
 .profile-panel > button {
@@ -1376,8 +1391,9 @@ a {
 
 /* Email : même position qu'un champ de formulaire, mais texte simple (jamais modifiable, spec #56). */
 .profile-readonly span {
-    padding: 8px 0;
-    font-size: 14px;
+    padding: 4px 0;
+    font-size: 16px;
+    font-weight: 400;
     color: var(--ink);
 }
 
@@ -1395,17 +1411,37 @@ a {
 
 /* Première utilisation d'un <table> dans l'app (spec #56) : pas de convention existante à reprendre
    au-delà des tokens de thème. */
+/* Même carte que .members-table (refonte UI moderne). */
 .memberships-table {
     width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 14px;
+    background: var(--surface);
+    border: var(--card-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
 }
 
 .memberships-table th,
 .memberships-table td {
-    padding: 8px 10px;
+    padding: 12px;
     border-bottom: 1px solid var(--line);
     text-align: left;
+}
+
+.memberships-table th {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: var(--soft-fill);
+}
+
+.memberships-table tbody tr:last-child td {
+    border-bottom: none;
 }
 
 .memberships-table th:not(:first-child),
@@ -1415,6 +1451,7 @@ a {
 
 .memberships-table .role-held {
     color: var(--accent);
+    font-size: 16px;
     font-weight: 700;
 }
 
@@ -2009,8 +2046,8 @@ a {
 }
 
 .section-heading {
-    margin: 18px 0 8px;
-    font-size: 13px;
+    margin: 28px 0 10px;
+    font-size: 14px;
     color: var(--muted);
 }
 
