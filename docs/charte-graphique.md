@@ -148,3 +148,38 @@ Garde l'identité v1 (orange `--accent`, noir quasi pur, Chivo 900 en titres, po
 - **Grand écran** (≥ 900px) : listes de cartes Entraînement/Match sur deux colonnes ; les autres écrans gardent la colonne de lecture.
 - **Mouvement** : transitions courtes (≤ 220ms) ; toutes neutralisées sous `prefers-reduced-motion`.
 - **Focus clavier** : anneau `--accent` sur tout élément interactif via `:focus-visible` (jamais au clic).
+
+## Style Noël
+
+**Style optionnel « Noël »**, à choisir dans Préférences > Style (valeur stockée `Noel`). Contrairement à Rectangulaire et Arrondi, ce n'est **pas** une paire de feuilles complètes : `theme-noel.css` et `app-noel.css` importent `theme-arrondi.css`/`app-arrondi.css` (`@import`) et n'ajoutent que l'habillage. Une évolution d'Arrondi profite donc automatiquement à Noël ; seules les règles propres aux fêtes vivent dans les fichiers `-noel`.
+
+### Palette (`theme-noel.css`)
+
+- **Accent Or**, ni rouge ni vert : rouge et vert restent réservés aux statuts Absent/Présent, qu'un accent de la même teinte rendrait ambigus. Clair `#946000` (4,8:1 sur `--bg`, 5,3:1 sur blanc), sombre `#f2c14e`. `--on-accent` passe en brun très sombre (`#2a1a00`) : le blanc sur or n'est pas lisible.
+- **Fonds** : neige chaude en clair (`#f7f2eb`), nuit de sapin en sombre (`#08150f`, surfaces `#10241a`/`#173226`), avec deux lueurs (rouge baie, vert sapin ou or) en arrière-plan (`--festive-bg`).
+- **Tokens propres au style** (jamais utilisés pour un statut) : `--gold-1/2/3` (dégradé de l'or brillant), `--berry`, `--pine`, `--flake` (neige), `--snow-cap` (congères), `--foil-1/2` (dorure du texte), `--card-gloss` (reflet haut des cartes), `--bulb-glow` (halo des ampoules, nul de jour).
+
+### Brillant
+
+- Reflet clair en haut des cartes, cadres Calendrier, formulaires et en-têtes de tableau (`--card-gloss`).
+- Or « bijou » (dégradé + reflet interne + halo) sur tous les fonds pleins `--accent` d'Arrondi : boutons primaires, puces actives, onglet actif, pastilles.
+- Verre (reflet haut, liseré clair) sur les boutons fantômes ; verre dépoli (`backdrop-filter`) sur la tab-bar, les menus ⚙/⋯, la feuille modale et la carte de connexion.
+- Présent/Absent gardent leurs couleurs de statut, rendues « bonbon » (reflet + ombre colorée).
+
+### Décors
+
+Règles communes : purement visuels (aucune information portée), `pointer-events: none`, et **figés** sous `prefers-reduced-motion` (bloc dédié en fin d'`app-noel.css` : la règle globale d'Arrondi à 1 ms ferait boucler les animations infinies à toute vitesse). Aucun décor sur un message d'erreur.
+
+| Où | Décor |
+|----|-------|
+| En-tête | Guirlande chenillard à la place du filet ; bonnet sur le losange A.S.B ; titre en feuille d'or traversé d'un reflet ; ⚙ en boule de Noël qui se balance au survol |
+| Fond | Neige en deux couches (tuiles SVG aléatoires en masque, boucle sans saut) |
+| Tab-bar | Congère sur l'arête haute |
+| Listes | Prochain Rdv (première carte active) emballé : ruban + nœud ; adversaire en dorure ; pastilles Équipe/Compétition en étiquettes de cadeau ; « En cours » en ampoule verte |
+| Calendrier | Liseré sucre d'orge sur les cadres Weekend ; étoile dorée devant chaque jour |
+| Connexion | Boules suspendues, lisière de sapins enneigés, logo qui flotte |
+| Interactions | « Squish » à l'appui ; gerbe de paillettes au relâchement de « Présent » ; menus qui s'ouvrent avec un ressort |
+| États | Chargement : flocon doré ; vide : bonhomme de neige ; confirmation : cadeau + confettis ; Notifications : clochette qui tinte |
+| Titres | Brin de houx devant les titres d'écran/section ; poignée de la feuille modale en houx |
+
+La barre d'état du téléphone (`meta theme-color`) passe en vert sapin `#0f2a1d` en Noël (`applyAppStyle`).

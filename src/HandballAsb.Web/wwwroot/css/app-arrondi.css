@@ -3,6 +3,7 @@
  * app.css (style Rectangulaire, par défaut) avec theme-arrondi.css — voir applyAppStyle dans
  * index.html et docs/charte-graphique.md, section « Refonte UI moderne (v2) ». Les deux styles
  * sont des feuilles complètes et indépendantes : une évolution commune se reporte dans les deux.
+ * Le style Noël (app-noel.css) importe ce fichier : toute modification ici s'y applique aussi.
  */
 /* Base minimale du scaffold (issue #19). Écran Entraînement (#20) plus bas. */
 body {
