@@ -60,8 +60,7 @@ a {
     text-transform: uppercase;
 }
 
-.login,
-.home {
+.login {
     max-width: 400px;
     margin: 14vh auto 0;
     padding: 0 16px;
@@ -100,8 +99,7 @@ a {
 }
 
 .login input,
-.login button,
-.home button {
+.login button {
     min-height: 48px;
     padding: 12px 14px;
     font-size: 16px;
@@ -122,8 +120,7 @@ a {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
-.login button,
-.home button {
+.login button {
     background: var(--accent);
     color: var(--on-accent);
     border-color: var(--accent);
@@ -132,8 +129,7 @@ a {
     transition: background-color 150ms ease;
 }
 
-.login button:hover:not(:disabled),
-.home button:hover:not(:disabled) {
+.login button:hover:not(:disabled) {
     background: var(--accent-hover);
 }
 
@@ -144,44 +140,6 @@ a {
 
 .login .error {
     color: var(--absent-text);
-}
-
-.login input[type="text"][readonly] {
-    width: 100%;
-    box-sizing: border-box;
-    font-family: monospace;
-    font-size: 12px;
-    background: var(--surface);
-}
-
-.login .link-actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 8px;
-}
-
-.login .link-actions a {
-    display: flex;
-    align-items: center;
-    padding: 10px 12px;
-    border-radius: var(--radius);
-    border: 1px solid var(--accent);
-    color: var(--accent);
-    text-decoration: none;
-    font-size: 14px;
-}
-
-/* Pas de ".login" en préfixe : réutilisé tel quel par AppShell (bouton "Se déconnecter"). */
-.link-back {
-    background: none;
-    border: none;
-    color: var(--muted);
-    text-decoration: underline;
-    cursor: pointer;
-}
-
-.login .link-back {
-    margin-top: 12px;
 }
 
 /*
@@ -2404,16 +2362,3 @@ a {
     .loading-progress-text:after {
         content: var(--blazor-load-percentage-text, "");
     }
-
-code {
-    color: #c02d76;
-}
-
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-    color: var(--bs-secondary-color);
-    text-align: end;
-}
-
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-    text-align: start;
-}
