@@ -34,6 +34,9 @@
     /* Flocons : discrets sur la neige claire (teinte or pâle), francs sur la nuit de sapin. */
     --flake: rgba(176, 122, 16, .22);
     --snow-cap: #ffffff;
+    /* Feuille d'or du titre : base sombre lisible + reflet clair qui la traverse. */
+    --foil-1: #6e4500;
+    --foil-2: #e2ac2f;
     --festive-bg:
         radial-gradient(1200px 500px at 110% -10%, rgba(196, 36, 63, .10), transparent 60%),
         radial-gradient(900px 500px at -10% 0%, rgba(31, 107, 69, .10), transparent 60%),
@@ -55,6 +58,8 @@
     --unknown-text: #b9c4bc;
     --flake: rgba(255, 255, 255, .55);
     --snow-cap: #e9f1ee;
+    --foil-1: #e9b949;
+    --foil-2: #fff4cf;
 
     --card-border: 1px solid rgba(242, 193, 78, .12);
     --card-shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px rgba(0, 0, 0, .40);
@@ -82,6 +87,8 @@
         --unknown-text: #b9c4bc;
         --flake: rgba(255, 255, 255, .55);
     --snow-cap: #e9f1ee;
+    --foil-1: #e9b949;
+    --foil-2: #fff4cf;
 
         --card-border: 1px solid rgba(242, 193, 78, .12);
         --card-shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px rgba(0, 0, 0, .40);
