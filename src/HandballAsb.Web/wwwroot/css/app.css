@@ -125,7 +125,7 @@ a {
 .login button,
 .home button {
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     border-color: var(--accent);
     font-weight: 700;
     cursor: pointer;
@@ -900,7 +900,7 @@ a {
 
 .settings-menu button:hover,
 .preferences-options button:hover {
-    background: var(--bg);
+    background: var(--soft-fill);
 }
 
 .settings-menu button.active,
@@ -1147,7 +1147,7 @@ a {
     border-radius: var(--radius);
     border: none;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-size: 15px;
     font-weight: 700;
     cursor: pointer;
@@ -1311,7 +1311,7 @@ a {
     border-radius: var(--radius);
     border: none;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-size: 15px;
     font-weight: 700;
     cursor: pointer;
@@ -1359,7 +1359,7 @@ a {
 .member-role-chips .chip.active {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
 }
 
 .member-role-chips .chip.active::before {
@@ -1394,7 +1394,7 @@ a {
 .member-wizard-nav .member-wizard-btn-primary {
     border: none;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
 }
 
 .member-wizard-nav .member-wizard-btn-secondary {
@@ -1455,24 +1455,28 @@ a {
     vertical-align: middle;
 }
 
+/* « ? » d'aide : pastille ronde teintée --accent, même famille que les autres pastilles (refonte
+   UI moderne) — remplace le cercle cerclé de 15px en serif italique. */
 .info-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: .95rem;
-    height: .95rem;
+    width: 20px;
+    height: 20px;
     padding: 0;
-    border: 1px solid var(--accent);
+    border: none;
     border-radius: 50%;
-    background: none;
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
     color: var(--accent);
-    font: italic 700 .65rem/1 serif;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
     cursor: pointer;
 }
 
 .info-button[aria-expanded="true"] {
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
 }
 
 /* Un tap en dehors de l'infobulle la referme. */
@@ -1617,7 +1621,7 @@ a {
     border-radius: var(--radius);
     border: none;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-size: 15px;
     font-weight: 700;
     cursor: pointer;
@@ -1830,9 +1834,9 @@ a {
 .selection-count-highlight {
     display: inline-block;
     padding: 2px 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-weight: 700;
 }
 
@@ -1998,9 +2002,9 @@ a {
     height: 22px;
     box-sizing: border-box;
     padding: 0 4px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-size: 11px;
     font-weight: 700;
 }
@@ -2069,7 +2073,7 @@ a {
     border-radius: var(--radius-pill);
     border: none;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-weight: 700;
     font-size: 14px;
     cursor: pointer;
@@ -2127,7 +2131,7 @@ a {
 
 .push-banner-actions button:not(.secondary) {
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
 }
 
 .push-banner-actions button.secondary {
@@ -2165,7 +2169,7 @@ a {
 .competition-selector button.active {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-weight: 600;
 }
 
@@ -2295,16 +2299,20 @@ a {
     color: var(--muted);
 }
 
+/* Validation des formulaires Blazor (gabarit), aux couleurs des statuts de l'app plutôt que vert et
+   rouge purs. */
 .valid.modified:not([type=checkbox]) {
-    outline: 1px solid #26b050;
+    border-color: var(--present);
 }
 
 .invalid {
-    outline: 1px solid red;
+    border-color: var(--absent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--absent) 20%, transparent);
 }
 
 .validation-message {
-    color: red;
+    color: var(--absent-text);
+    font-size: 13px;
 }
 
 /* Bandeau d'erreur non gérée (gabarit Blazor) en toast flottant aux couleurs de l'app. */

@@ -94,6 +94,8 @@
     --absent: #c8193c;
     --on-present: #fff;
     --on-absent: #fff;
+    /* Texte posé sur un fond plein --accent (boutons primaires, puces actives, pastilles de rang). */
+    --on-accent: #fff;
 
     /* Rayons (refonte UI moderne) : --radius-lg pour les cartes et panneaux, --radius pour les
        boutons et champs, --radius-pill pour les pastilles et puces entièrement arrondies. */
