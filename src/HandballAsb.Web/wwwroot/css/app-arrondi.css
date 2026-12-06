@@ -1,0 +1,2370 @@
+/*
+ * Style Arrondi (refonte UI moderne), choisi dans Préférences > Style ; chargé à la place de
+ * app.css (style Rectangulaire, par défaut) avec theme-arrondi.css — voir applyAppStyle dans
+ * index.html et docs/charte-graphique.md, section « Refonte UI moderne (v2) ». Les deux styles
+ * sont des feuilles complètes et indépendantes : une évolution commune se reporte dans les deux.
+ */
+/* Base minimale du scaffold (issue #19). Écran Entraînement (#20) plus bas. */
+body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+}
+
+/* Retours d'interaction communs (refonte UI moderne) : anneau de focus clavier --accent sur tout
+   élément interactif (jamais au clic/tap, grâce à :focus-visible), pas de flash gris au tap sur
+   mobile, et transition douce des fonds/couleurs au survol. */
+html {
+    -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+input,
+select {
+    font-family: inherit;
+}
+
+button,
+a {
+    transition: background-color 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Détail d'une carte (breakdown) : apparition en fondu glissé au dépliage, au lieu d'un saut. */
+.breakdown {
+    animation: reveal 180ms ease-out;
+}
+
+@keyframes reveal {
+    from { opacity: 0; transform: translateY(-4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 1ms !important;
+        transition-duration: 1ms !important;
+    }
+}
+
+/* Titres (en-tête de l'app, intitulés de section) : Chivo 900 majuscules (charte graphique #43),
+   avec repli sur la police système tant que la police custom n'est pas chargée. */
+.login h1,
+.section-heading,
+.panel-header b,
+.brand-title,
+.logo-mark .label {
+    font-family: 'Chivo', -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.login {
+    max-width: 400px;
+    margin: 14vh auto 0;
+    padding: 0 16px;
+    text-align: center;
+}
+
+/* Écran de connexion (refonte UI moderne) : logo, titre Chivo, sous-titre, puis formulaire en
+   carte. */
+.login-logo {
+    width: 96px;
+    height: 50px;
+    display: block;
+    margin: 0 auto 14px;
+}
+
+.login h1 {
+    font-size: 26px;
+    margin: 0;
+}
+
+.login-subtitle {
+    margin: 6px 0 24px;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.login form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 20px;
+    background: var(--surface);
+    border: var(--card-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--card-shadow);
+}
+
+.login input,
+.login button {
+    min-height: 48px;
+    padding: 12px 14px;
+    font-size: 16px;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    box-sizing: border-box;
+}
+
+.login input {
+    background: var(--bg);
+    color: var(--ink);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.login input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.login button {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: var(--accent);
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 150ms ease;
+}
+
+.login button:hover:not(:disabled) {
+    background: var(--accent-hover);
+}
+
+.login button:disabled {
+    opacity: .6;
+    cursor: progress;
+}
+
+.login .error {
+    color: var(--absent-text);
+}
+
+/*
+ * Écran Entraînement (#20) — disposition retenue dans l'issue #6, reprise de son prototype
+ * (variante A : prototypes/issue-6-ui-par-role/index.html), sans le cadre "téléphone" du
+ * prototype (artifice de démo, pas une disposition à conserver).
+ */
+.app-shell {
+    max-width: 480px;
+    margin: 0 auto;
+    /* Bas : hauteur de la tab-bar flottante + sa marge + la zone sûre (encoche/barre iOS). */
+    padding: 12px 12px calc(96px + env(safe-area-inset-bottom));
+    min-height: 100vh;
+    box-sizing: border-box;
+}
+
+.app-shell .topline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 10px;
+}
+
+.brand-inline {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    cursor: pointer;
+    border-radius: var(--radius);
+    padding: 4px 6px;
+    margin-left: -6px;
+    transition: background-color 150ms ease-in-out;
+}
+
+.brand-inline:hover,
+.brand-inline:focus {
+    background-color: var(--surface);
+    outline: none;
+}
+
+.brand-inline:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.brand-title {
+    white-space: nowrap;
+    font-size: 13px;
+    letter-spacing: .3px;
+    color: var(--ink);
+}
+
+/* Cliquable vers /profil (issue #79) : même traitement "pill" au survol/focus que .brand-inline
+   (issue #67), en noir (--ink) comme le reste de l'en-tête plutôt qu'en --muted. */
+/* Nom sur une seule ligne, tronqué par « … » plutôt que de passer à la ligne et de pousser la
+   marque (refonte UI moderne) : display block (pas flex) pour que text-overflow s'applique au
+   texte, l'icône restant en ligne devant lui. */
+.user-name {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration: none;
+    border-radius: var(--radius-pill);
+    padding: 7px 12px;
+    background: var(--soft-fill);
+    transition: background-color 150ms ease-in-out;
+}
+
+.user-name i {
+    margin-right: 6px;
+}
+
+.user-name:hover,
+.user-name:focus {
+    background-color: var(--surface);
+    outline: none;
+}
+
+.user-name:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Filet qui clôt l'en-tête (issue #55, refonte UI moderne) : barre fine et arrondie, en --ink
+   pour garder le marquage franc de #55 sans l'aspect "trait de règle" de l'ancienne ligne. */
+.header-divider {
+    height: 3px;
+    border-radius: var(--radius-pill);
+    background: var(--ink);
+    margin: 0 0 14px;
+}
+
+/* Marque du club : losange "A.S.B" (issue #62), asset SVG (wwwroot/img/logo-asb.svg) — remplace
+   l'ancienne reproduction en CSS pur (clip-path + mix-blend-mode, issue #55) par un vrai fichier
+   vectoriel, réutilisé aussi pour générer les icônes PWA (voir manifest.webmanifest). */
+.logo-mark {
+    width: 42px;
+    height: 22px;
+    flex-shrink: 0;
+    display: block;
+}
+
+.app-shell .empty {
+    color: var(--muted);
+    text-align: center;
+    margin-top: 24px;
+}
+
+.app-shell .error {
+    color: var(--absent-text);
+    text-align: center;
+}
+
+.app-shell .confirmation {
+    color: var(--present-text);
+    text-align: center;
+}
+
+/* États de page (refonte UI moderne), au premier niveau de @Body uniquement — un .empty ou .error
+   imbriqué (cellule de tableau, formulaire) garde son traitement texte ci-dessus.
+   - Vide : encart en pointillés avec une icône Bootstrap Icons (bi-inbox) en grand.
+   - Erreur / confirmation : bandeau teinté de la couleur du statut.
+   - Chargement (.loading, aussi hors .app-shell : écran de connexion) : indicateur rotatif. */
+.app-shell > p.empty {
+    margin: 24px 0 0;
+    padding: 32px 20px;
+    border: 2px dashed var(--line);
+    border-radius: var(--radius-lg);
+    font-size: 15px;
+}
+
+.app-shell > p.empty::before {
+    content: "\f42d";
+    display: block;
+    margin-bottom: 10px;
+    font-family: bootstrap-icons;
+    font-size: 32px;
+    line-height: 1;
+    opacity: .7;
+}
+
+.app-shell > p.error,
+.app-shell > p.confirmation {
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.app-shell > p.error {
+    background: color-mix(in srgb, var(--absent) 12%, transparent);
+}
+
+.app-shell > p.confirmation {
+    background: color-mix(in srgb, var(--present) 12%, transparent);
+}
+
+.loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 48px;
+    color: var(--muted);
+}
+
+.loading::before {
+    content: "";
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--line);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Tab-bar flottante (refonte UI moderne) : dock arrondi détaché du bord, icône au-dessus du
+   libellé, onglet actif en pastille teintée --accent (remplace le liseré trois côtés). */
+.tab-bar {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    max-width: 456px;
+    box-sizing: border-box;
+    margin: 0 auto;
+    display: flex;
+    gap: 4px;
+    padding: 6px;
+    border: var(--card-border);
+    border-radius: var(--radius-lg);
+    background: var(--surface-raised);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .16);
+    z-index: 10;
+}
+
+/* Onglets sous forme de vrais liens (routes #74), pas de <button>. */
+.tab-bar a {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 7px 0 6px;
+    border-radius: var(--radius);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    color: var(--muted);
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+.tab-bar a.active {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+}
+
+.tab-bar a i {
+    font-size: 19px;
+    line-height: 1;
+}
+
+.tab-bar a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+/* Grand écran (tablette paysage, ordinateur) : les listes de cartes Entraînement/Match passent
+   sur deux colonnes plutôt qu'une bande étroite au milieu de l'écran. Limité aux pages qui ont une
+   .card-list (:has) : formulaires, Préférences ou Calendrier gardent la colonne de lecture. */
+@media (min-width: 900px) {
+    .app-shell:has(.card-list) {
+        max-width: 900px;
+    }
+
+    .card-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+    }
+}
+
+/* Écran Calendrier (issue #190, refonte UI moderne) : chaque bloc (weekend, jour isolé) devient
+   une carte. Le weekend garde la hiérarchie de #194 (plusieurs jours dans une même carte, marqués
+   par un liseré --accent à gauche) ; le jour de semaine isolé est une carte plate, sans ombre.
+   "À confirmer" reste hors carte, atténué, en fin de liste. */
+.calendrier-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.calendrier-weekend,
+.calendrier-solo-day {
+    position: relative;
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px 10px;
+}
+
+.calendrier-weekend {
+    border: var(--card-border);
+    border-left: 4px solid var(--accent);
+    box-shadow: var(--card-shadow);
+}
+
+.calendrier-solo-day {
+    border: 1px solid var(--line);
+}
+
+/* Icône de copie d'un cadre Weekend/SoloDay (issue #199) : bouton rond fantôme toujours visible
+   (pas de hover-only, compat mobile), état "copié" porté par l'icône (--accent). */
+.calendrier-copy {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: var(--radius-pill);
+    background: var(--soft-fill);
+    color: var(--muted);
+    cursor: pointer;
+    line-height: 1;
+}
+
+.calendrier-copy .copied {
+    color: var(--accent);
+}
+
+.calendrier-section-header,
+.calendrier-day {
+    font-weight: 800;
+    font-size: 15px;
+    padding: 10px 40px 4px 0;
+}
+
+.calendrier-section-header,
+.calendrier-day:first-of-type {
+    padding-top: 4px;
+}
+
+.calendrier-row,
+.calendrier-match {
+    padding: 7px 0;
+    font-size: 14px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    border-top: 1px solid var(--line);
+}
+
+.calendrier-day + .calendrier-match,
+.calendrier-section-header + .calendrier-row {
+    border-top: none;
+}
+
+/* Équipe-Compétition en gras, Adversaire en accent (docs/charte-graphique.md) — voir
+   MatchupLine.razor. */
+.calendrier-club {
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.calendrier-opponent {
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.calendrier-tail-header {
+    margin-top: 8px;
+    padding: 0 4px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.calendrier-tail-row {
+    padding: 4px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.card {
+    border: var(--card-border);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+}
+
+/* Carte Annulée/Terminée : contenu atténué, mais pas « Rétablir l'Entraînement », seule action
+   encore offerte sur une carte annulée, qui doit rester lisible et visiblement cliquable. La carte
+   elle-même passe à plat (sans ombre) pour reculer dans la liste. */
+.card.muted {
+    box-shadow: none;
+    background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+
+.card.muted > :not(.restore-row) {
+    opacity: .55;
+}
+
+/* Disposition de carte Match/Entraînement (docs/charte-graphique.md) : nom du club adverse
+   (Match uniquement), Domicile/Extérieur, date et heure chacun sur leur propre ligne. */
+/* Adversaire : titre de la Carte Match (refonte UI moderne), police système grasse — pas Chivo,
+   jugée trop imposante à cette place (docs/charte-graphique.md). */
+.card .club-name {
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -.2px;
+    line-height: 1.2;
+    margin: 2px 0 8px;
+    color: var(--accent);
+}
+
+/* Domicile/Extérieur en pastille, posée entre l'adversaire et la date. */
+.card .venue {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    margin-bottom: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--soft-fill);
+    font-weight: 700;
+    color: var(--ink);
+    font-size: 12px;
+}
+
+/* Icône Domicile/Extérieur : --ink au repos, --accent uniquement à l'extérieur (.venue.away). */
+.card .venue i {
+    margin-right: 5px;
+    color: var(--ink);
+}
+
+.card .venue.away i {
+    color: var(--accent);
+}
+
+.card .when-date {
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: -.1px;
+    margin-top: 2px;
+}
+
+.card .when-time {
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--muted);
+    margin-top: 3px;
+}
+
+/* Icônes date/heure à la même taille, même si les deux lignes n'ont pas la même taille de texte. */
+.card .when-date i,
+.card .when-time i {
+    font-size: 13px;
+    margin-right: 4px;
+    color: var(--muted);
+}
+
+.card .chevron {
+    float: right;
+    border: none;
+    border-radius: var(--radius-pill);
+    width: 32px;
+    height: 32px;
+    text-align: center;
+    line-height: 32px;
+    cursor: pointer;
+    font-size: 12px;
+    background: var(--soft-fill);
+    color: var(--ink);
+}
+
+/* Statut d'un Rdv en pastille (refonte UI moderne) : Annulé en --absent teinté (classe seule),
+   Terminé en neutre (.status-finished), En cours en --present avec un point pulsé (.status-live). */
+.card .cancelled-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--absent) 12%, transparent);
+    font-size: 12px;
+    color: var(--absent-text);
+    font-weight: 700;
+}
+
+.card .cancelled-badge.status-finished {
+    background: var(--soft-fill);
+    color: var(--muted);
+}
+
+.card .cancelled-badge.status-live {
+    background: color-mix(in srgb, var(--present) 14%, transparent);
+    color: var(--present-text);
+}
+
+.card .cancelled-badge.status-live::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    50% { opacity: .3; }
+}
+
+/* Résumé replié en puces à pastille de couleur (refonte UI moderne). font-size: 0 masque les
+   virgules séparatrices du balisage (TrainingCard/MatchCard) sans toucher au texte des puces. */
+.summary-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+    font-size: 0;
+}
+
+.summary-line > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--soft-fill);
+}
+
+.summary-line > span::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.present-text {
+    color: var(--present-text);
+}
+
+.absent-text {
+    color: var(--absent-text);
+}
+
+.unknown-text {
+    color: var(--unknown-text);
+}
+
+/* Trois tuiles séparées (refonte UI moderne) plutôt qu'un bloc cloisonné de traits --ink. */
+.breakdown {
+    display: flex;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.breakdown > div {
+    flex: 1;
+    min-width: 0;
+    padding: 8px;
+    font-size: 12px;
+    border-radius: var(--radius);
+}
+
+/* Fond plein --present/--absent : texte --on-present/--on-absent, pas --present-text/--absent-text
+   (docs/charte-graphique.md) — ces derniers sont réservés au texte sur --bg/--surface. */
+.breakdown .present {
+    background: var(--present);
+    color: var(--on-present);
+}
+
+.breakdown .absent {
+    background: var(--absent);
+    color: var(--on-absent);
+}
+
+.breakdown .unknown {
+    background: var(--unknown);
+    color: var(--unknown-text);
+}
+
+.breakdown .count {
+    font-weight: 700;
+    display: block;
+    margin-bottom: 2px;
+}
+
+.breakdown ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.breakdown li {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.respond-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+/* Hauteur ≥ 44px : cible tactile recommandée, c'est l'action la plus fréquente de l'app. */
+.respond-row button {
+    flex: 1;
+    min-height: 44px;
+    border-radius: var(--radius);
+    border: none;
+    padding: 10px 0;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+    transition: transform 100ms ease, filter 150ms ease;
+}
+
+.respond-row button:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+.respond-row button:active:not(:disabled) {
+    transform: scale(.97);
+}
+
+.btn-present {
+    background: var(--present);
+    color: var(--on-present);
+}
+
+.btn-absent {
+    background: var(--absent);
+    color: var(--on-absent);
+}
+
+.responded-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 13px;
+}
+
+.responded-row button {
+    border: none;
+    background: var(--soft-fill);
+    border-radius: var(--radius-pill);
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    color: var(--ink);
+}
+
+/* bi-x-lg n'a pas de variante pleine dans Bootstrap Icons (contrairement à bi-pencil-fill) :
+   "faux gras" par double-trait, partagé par Annuler ma réponse (.responded-row) et Annuler cet
+   Entraînement (.menu-item.danger). */
+.icon-x i {
+    text-shadow: 0.5px 0 currentColor, -0.5px 0 currentColor;
+}
+
+/* Icône ⚙ (issue #6) et son menu déroulant — voir prototype issue #6, .settings-menu. */
+.topline-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* Très petit écran : le logo suffit à porter la marque, le nom de l'Utilisateur garde la place. */
+@media (max-width: 360px) {
+    .brand-title {
+        display: none;
+    }
+}
+
+.settings-gear {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.gear-button {
+    border: var(--card-border);
+    border-radius: var(--radius-pill);
+    width: 34px;
+    height: 34px;
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+    cursor: pointer;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink);
+}
+
+/* Largeur ajustée au contenu (issue #79) plutôt qu'un min-width fixe : "Annuler des
+   Entraînements", l'entrée la plus longue, doit tenir sur une seule ligne. */
+.settings-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    background: var(--surface-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+    padding: 6px;
+    width: max-content;
+    z-index: 20;
+    overflow: hidden;
+}
+
+/* Boutons de choix : entrées du sous-menu ⚙ (Équipe, Annuler des Entraînements, Préférences,
+   Se déconnecter — issue #79) et, même apparence, options horizon/thème listées dans
+   PreferencesPanel (issue #60). Icône + libellé alignés uniquement dans .settings-menu :
+   .preferences-options n'a pas d'icônes, reste en texte seul. */
+.settings-menu button,
+.preferences-options button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    padding: 9px 12px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.settings-menu button:hover,
+.preferences-options button:hover {
+    background: var(--soft-fill);
+}
+
+.settings-menu button.active,
+.preferences-options button.active {
+    font-weight: 600;
+}
+
+/* Icône + libellé (issue #79) : surcharge le display:block partagé ci-dessus pour ces boutons
+   précisément, sans toucher .preferences-options (pas d'icône). Largeur en max-content côté
+   .settings-menu : pas de retour à la ligne à autoriser. */
+.settings-menu button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    white-space: nowrap;
+    border-radius: var(--radius);
+    padding: 10px 12px;
+}
+
+.settings-menu button i {
+    width: 16px;
+    text-align: center;
+    color: var(--muted);
+}
+
+/* Horizon des Matchs (Préférences ⚙, issue #6) — premier item, en tête du menu. */
+.settings-section-title {
+    display: block;
+    padding: 9px 12px 2px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+/* Intitulé de groupe posé au-dessus d'une liste .preferences-options (pas dans le menu ⚙). */
+.preferences-panel .settings-section-title {
+    padding: 4px 16px 8px;
+}
+
+/* Sous-parties de « Fonctionnalités » (À propos, issue #115) : Joueurs/Entraîneurs/Autres — même
+   traitement que .settings-section-title mais sans majuscules, pour rester subordonné au titre de
+   section au-dessus. */
+.settings-subsection-title {
+    display: block;
+    padding: 6px 12px 2px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+/* Page Préférences (issue #60, remplace les contrôles horizon/thème auparavant inline dans
+   .settings-menu) : chaque groupe d'options a le même cadre que .settings-menu, mais posé en flux
+   plutôt qu'en popover. */
+/* Liste groupée façon réglages mobiles (refonte UI moderne) : carte arrondie, lignes de 46px
+   séparées par un filet, option active en --accent. */
+.preferences-options {
+    background: var(--surface);
+    border: var(--card-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+    margin-bottom: 22px;
+}
+
+.preferences-options button {
+    min-height: 46px;
+    padding: 12px 16px;
+    font-size: 15px;
+}
+
+.preferences-options button + button {
+    border-top: 1px solid var(--line);
+}
+
+.preferences-options button.active {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+/* Contenu texte statique (page À propos, issue #115) : même retrait et même taille que les
+   boutons pour rester posé dans le cadre .preferences-options, sans le fond/hover propres aux
+   boutons. Sans ce font-size explicite, p/ul/.version-info héritent de la taille par défaut du
+   navigateur (16px), très visible face au reste de l'app (13px). */
+.preferences-options p,
+.preferences-options ul,
+.version-info {
+    margin: 0;
+    padding: 12px 16px;
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+.preferences-options p + p {
+    padding-top: 0;
+}
+
+.preferences-options ul {
+    padding-left: 28px;
+}
+
+.preferences-options li + li {
+    margin-top: 4px;
+}
+
+/* En-tête d'un panneau plein écran (ex. Annuler des Entraînements) — reprend .prefs-row du
+   prototype issue #6, remplace la liste centrale le temps d'être ouvert. */
+/* Grille 1fr/auto/1fr (refonte UI moderne) : le titre reste centré sur l'écran quelle que soit la
+   largeur du bouton Retour à gauche (avant, space-between le décalait vers la droite). */
+.panel-header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.panel-header > :first-child {
+    justify-self: start;
+}
+
+.panel-header > :last-child {
+    justify-self: end;
+}
+
+.panel-header b {
+    font-size: 18px;
+    text-align: center;
+}
+
+/* « ← Retour » en pastille fantôme (même famille que les boutons-icônes des cartes). */
+.panel-header button.back,
+.panel-header a.back {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 0 12px;
+    border: none;
+    border-radius: var(--radius-pill);
+    background: var(--soft-fill);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    color: var(--ink);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.panel-header button.back:hover,
+.panel-header a.back:hover {
+    color: var(--accent);
+}
+
+/* ✕ de fermeture d'une modale : bouton rond fantôme, comme les autres boutons-icônes. */
+.modal-panel .panel-header button.back {
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: var(--radius-pill);
+    background: var(--soft-fill);
+    color: var(--ink);
+}
+
+/* Création manuelle d'Entraînement (#27) et annulation (#21), réservées Entraîneur/Admin —
+   même structure de formulaire. */
+.manual-training-form,
+.cancellation-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    background: var(--surface);
+    border: var(--card-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--card-shadow);
+}
+
+/* Dans une modale, le panneau sert déjà de cadre : pas de second cadre autour du formulaire. */
+.modal-panel .manual-training-form {
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+}
+
+.manual-training-form label,
+.cancellation-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+/* Champs à 44px et police 16px : cible tactile confortable, pas de zoom automatique iOS. */
+.manual-training-form input,
+.manual-training-form select,
+.cancellation-form input,
+.cancellation-form select {
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    font-size: 16px;
+    font-weight: 400;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.manual-training-form input:focus,
+.manual-training-form select:focus,
+.cancellation-form input:focus,
+.cancellation-form select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.manual-training-form label.checkbox-row input {
+    min-height: 0;
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent);
+}
+
+/* Case "Date à confirmer" du formulaire de création manuelle de Match (#27) : ligne inversée
+   (case avant libellé), contrairement aux autres champs de .manual-training-form. */
+.manual-training-form label.checkbox-row {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+}
+
+.manual-training-form > button,
+.cancellation-form > button {
+    min-height: 48px;
+    margin-top: 4px;
+    padding: 12px 0;
+    border-radius: var(--radius);
+    border: none;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 150ms ease;
+}
+
+.manual-training-form > button:hover:not(:disabled),
+.cancellation-form > button:hover:not(:disabled) {
+    background: var(--accent-hover);
+}
+
+/* Tableau en carte (refonte UI moderne) : border-collapse: separate pour que le rayon de la carte
+   s'applique, filets de ligne seulement entre les lignes du corps. Pas d'overflow: hidden (il
+   rognerait les infobulles des en-têtes, écran Statistiques) : les coins sont arrondis sur les
+   cellules d'angle elles-mêmes. */
+.members-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 14px;
+    background: var(--surface);
+    border: var(--card-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--card-shadow);
+}
+
+.members-table thead tr:first-child th:first-child {
+    border-top-left-radius: var(--radius-lg);
+}
+
+.members-table thead tr:first-child th:last-child {
+    border-top-right-radius: var(--radius-lg);
+}
+
+.members-table tbody tr:last-child td:first-child {
+    border-bottom-left-radius: var(--radius-lg);
+}
+
+.members-table tbody tr:last-child td:last-child {
+    border-bottom-right-radius: var(--radius-lg);
+}
+
+.members-table th,
+.members-table td {
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+    text-align: center;
+    vertical-align: middle;
+}
+
+.members-table th {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: var(--soft-fill);
+}
+
+.members-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.members-table tbody tr:hover {
+    background: var(--soft-fill);
+}
+
+.members-table th:first-child,
+.members-table td:first-child {
+    text-align: left;
+}
+
+/* Écran Membres (issue #180) : recherche par nom + filtre Équipe au-dessus du tableau. */
+.members-list-search-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 10px;
+}
+
+.members-list-search-bar input {
+    width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    font-size: 16px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+}
+
+.members-list-search-count {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.members-list-team-filter {
+    margin: 0 0 14px;
+}
+
+.members-list-team-filter label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.members-list-team-filter select {
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+}
+
+/* Nom du Membre (issue #180) : ouvre sa fiche d'édition (issue #181, MemberEditForm). */
+.members-list-name-link {
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.members-list-name-link:hover {
+    color: var(--accent);
+}
+
+/* Reste une vraie cellule (pas de display: flex sur un <td>, qui la sort du tableau et décale
+   les filets de ligne) : les badges s'enchaînent en inline-block. */
+.members-list-roles-cell .admin-badge {
+    display: inline-block;
+    margin: 2px;
+}
+
+.members-list-no-role {
+    color: var(--muted);
+}
+
+.members-list-teams-summary {
+    font-size: 12px;
+    white-space: normal;
+}
+
+/* Parcours Inscrire et fiche Membre (résolutions #175/#177, issue #181) : même modèle
+   puces+accordéon+récapitulatif, prototypé sur les branches research/prototype-inscrire-175 et
+   research/prototype-fiche-membre-177 (classes proto-* renommées member-wizard-* et member-role-*). */
+/* Même gabarit que .cancellation-form > button (ex. "Relancer l'import FFHB", Administration.razor) :
+   pleine largeur, mêmes couleurs/bordure/rayon — pas un style propre à cet écran. */
+.members-inscrire-button {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    margin: 0 0 16px;
+    padding: 12px 0;
+    border-radius: var(--radius);
+    border: none;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.member-wizard-form {
+    margin-bottom: 16px;
+}
+
+.app-shell .member-wizard-error-banner {
+    text-align: left;
+    padding: 12px 14px;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--absent) 12%, transparent);
+    font-size: 14px;
+}
+
+.member-wizard-error-banner ul {
+    margin: 0.3rem 0 0;
+    padding-left: 1.2rem;
+}
+
+.member-role-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 4px 0;
+}
+
+/* Puce de Rôle/Équipe à bascule : coche devant le libellé une fois active, en plus du fond
+   --accent, pour ne pas reposer sur la seule couleur. */
+.member-role-chips .chip {
+    min-height: 38px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 8px 14px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.member-role-chips .chip.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+}
+
+.member-role-chips .chip.active::before {
+    content: "✓ ";
+}
+
+.member-role-accordion {
+    padding: 12px;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+    font-size: 14px;
+}
+
+.member-wizard-nav {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+/* Même gabarit que .cancellation-form > button, pour que Confirmer matche visuellement les autres
+   boutons d'action primaires ; Modifier reprend le gabarit neutre de .block-toggle. */
+.member-wizard-nav button {
+    flex: 1;
+    min-height: 48px;
+    padding: 12px 0;
+    border-radius: var(--radius);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.member-wizard-nav .member-wizard-btn-primary {
+    border: none;
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.member-wizard-nav .member-wizard-btn-secondary {
+    border: none;
+    background: var(--soft-fill);
+    color: var(--ink);
+}
+
+.member-wizard-summary p {
+    margin: 0;
+    padding: 10px 0;
+    font-size: 14px;
+}
+
+.member-wizard-summary p + p {
+    border-top: 1px solid var(--line);
+}
+
+.member-wizard-confirmed {
+    margin: 0 0 8px;
+}
+
+.member-wizard-return-link {
+    display: block;
+    margin: 8px 0 16px;
+    color: var(--accent);
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.member-block-section {
+    margin: 0 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Boutons de tri des colonnes (écran Statistiques, issue #121) : rendu comme un simple en-tête
+   cliquable, pas comme un bouton classique. */
+.sort-button {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-weight: inherit;
+    color: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+/* Bouton (i) d'aide des en-têtes de colonne : un tap ouvre/ferme une infobulle flottante
+   (hors flux, pour ne pas décaler les colonnes), sans dépendre du survol. */
+.info-wrap {
+    position: relative;
+    display: inline-block;
+    margin-right: .3rem;
+    vertical-align: middle;
+}
+
+/* « ? » d'aide : pastille ronde teintée --accent, même famille que les autres pastilles (refonte
+   UI moderne) — remplace le cercle cerclé de 15px en serif italique. */
+.info-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.info-button[aria-expanded="true"] {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+/* Un tap en dehors de l'infobulle la referme. */
+.info-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+}
+
+.info-text {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 11;
+    width: max-content;
+    max-width: min(16rem, calc(100vw - 2rem));
+    margin-top: .3rem;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-raised);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+    line-height: 1.4;
+    text-align: left;
+    white-space: normal;
+}
+
+/* Écran Statistiques (issue #121) : colonnes resserrées sur leur contenu (le nom le plus long,
+   des en-têtes courts) plutôt qu'étirées sur toute la largeur comme .members-table par défaut. */
+.attendance-stats-table {
+    width: auto;
+}
+
+/* Sur mobile le tableau dépasse souvent la largeur d'écran (une colonne par Compétition) : il
+   défile horizontalement dans sa carte plutôt que de déborder de la page. */
+@media (max-width: 600px) {
+    .attendance-stats-table {
+        display: block;
+        max-width: 100%;
+        width: fit-content;
+        overflow-x: auto;
+    }
+}
+
+.attendance-stats-table th,
+.attendance-stats-table td {
+    white-space: nowrap;
+}
+
+.attendance-stats-table td:not(:first-child) {
+    font-variant-numeric: tabular-nums;
+}
+
+.stats-start-month {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.stats-start-month select {
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+}
+
+.blocked-badge {
+    align-self: flex-start;
+    padding: 3px 10px;
+    border-radius: var(--radius);
+    border: 1px solid var(--absent-text);
+    color: var(--absent-text);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    margin-left: 6px;
+}
+
+.block-toggle {
+    border: none;
+    border-radius: var(--radius-pill);
+    background: var(--soft-fill);
+    color: var(--ink);
+    cursor: pointer;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* Profil (issue #60) : nom d'affichage self-service, même structure de formulaire que
+   .cancellation-form, plus email en lecture seule, badge Admin et tableau des Adhésions actives. */
+.profile-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.profile-panel label {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+/* Même champ que .manual-training-form (44px, 16px, anneau de focus --accent). */
+.profile-panel input {
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    font-size: 16px;
+    font-weight: 400;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.profile-panel input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.profile-panel > button {
+    min-height: 48px;
+    padding: 12px 0;
+    border-radius: var(--radius);
+    border: none;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* Email : même position qu'un champ de formulaire, mais texte simple (jamais modifiable, spec #56). */
+.profile-readonly span {
+    padding: 4px 0;
+    font-size: 16px;
+    font-weight: 400;
+    color: var(--ink);
+}
+
+.admin-badge {
+    align-self: flex-start;
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--soft-fill);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    text-transform: uppercase;
+}
+
+/* Première utilisation d'un <table> dans l'app (spec #56) : pas de convention existante à reprendre
+   au-delà des tokens de thème. */
+/* Même carte que .members-table (refonte UI moderne). */
+.memberships-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 14px;
+    background: var(--surface);
+    border: var(--card-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+}
+
+.memberships-table th,
+.memberships-table td {
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+}
+
+.memberships-table th {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: var(--soft-fill);
+}
+
+.memberships-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.memberships-table th:not(:first-child),
+.memberships-table td:not(:first-child) {
+    text-align: center;
+}
+
+.memberships-table .role-held {
+    color: var(--accent);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.memberships-table .role-missing {
+    color: var(--muted);
+}
+
+/* Menu secondaire (Entraîneur/Admin) sur une carte Entraînement non annulée : à l'écart du
+   chevron pour éviter les clics accidentels (issue #71). Prototype des 3 placements comparés
+   sur la branche prototype/issue-71-cancel-button-placement. */
+.card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+}
+
+.card-menu {
+    position: relative;
+}
+
+/* "Sélectionner les joueurs" (#118/#119) : bouton à part, à gauche du menu ⋯, pas une entrée du
+   menu — assez fréquent pour mériter un accès direct depuis la carte. */
+.select-players-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: none;
+    border-radius: var(--radius-pill);
+    padding: 0 14px;
+    height: 32px;
+    font-size: 13px;
+    font-weight: 600;
+    background: var(--soft-fill);
+    color: var(--ink);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.card .menu-trigger {
+    border: none;
+    border-radius: var(--radius-pill);
+    width: 32px;
+    height: 32px;
+    text-align: center;
+    line-height: 32px;
+    cursor: pointer;
+    font-size: 16px;
+    background: var(--soft-fill);
+    color: var(--ink);
+}
+
+/* Calque transparent plein écran : un clic hors du menu le referme, sans JS interop. */
+.menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9;
+}
+
+.menu-dropdown {
+    position: absolute;
+    top: 38px;
+    left: 0;
+    padding: 6px;
+    background: var(--surface-raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+    z-index: 10;
+    min-width: 240px;
+    animation: fade-in 120ms ease-out;
+}
+
+.menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 11px 12px;
+    border: none;
+    border-radius: var(--radius);
+    background: none;
+    text-align: left;
+    font-size: 14px;
+    cursor: pointer;
+    color: var(--ink);
+}
+
+.menu-item:hover:not(:disabled) {
+    background: var(--soft-fill);
+}
+
+.menu-item.danger {
+    color: var(--absent-text);
+}
+
+.restore-row {
+    margin-top: 8px;
+}
+
+/* Sous-scission Sélectionnés / non-sélectionnés du breakdown "Présents" (#118), dès qu'une
+   Sélection existe pour le Match — voir MatchCard.razor. Marge plus large avant le second groupe
+   (plutôt qu'entre les deux <ul>) pour bien les distinguer visuellement d'un coup d'œil. */
+.selected-group {
+    margin-top: 4px;
+}
+
+.not-selected-group {
+    margin-top: 14px;
+}
+
+.breakdown .subcount {
+    font-weight: 700;
+    display: block;
+    margin-bottom: 2px;
+}
+
+/* Noms légèrement en retrait avec une icône (#118), plutôt qu'une liste de texte brut. */
+.breakdown .present li {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-left: 6px;
+}
+
+.breakdown .present li i {
+    font-size: 10px;
+    color: var(--muted);
+}
+
+/* Écran de Sélection routé (/matchs/{id}/selection, #118). */
+.selection-count {
+    margin: 0 0 12px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+/* Même traitement que .selection-rank (fond --accent) pour rattacher visuellement le compte au
+   nombre de Sélectionnés déjà mis en évidence joueur par joueur. */
+.selection-count-highlight {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 700;
+}
+
+.selection-readonly {
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: var(--muted);
+    font-style: italic;
+}
+
+.selection-notify-result {
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+/* Liste groupée en carte (refonte UI moderne), même gabarit que .preferences-options : lignes de
+   48px, toute la ligne cliquable (label en flex: 1), ligne sélectionnée teintée --accent. */
+.selection-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--surface);
+    border: var(--card-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--card-shadow);
+}
+
+.selection-list li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 14px;
+    font-size: 15px;
+    transition: background-color 150ms ease;
+}
+
+.selection-list li + li {
+    border-top: 1px solid var(--line);
+}
+
+.selection-list li:first-child {
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.selection-list li:last-child {
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.selection-list li:has(input:checked) {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    font-weight: 600;
+}
+
+.selection-list label {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    align-self: stretch;
+    cursor: pointer;
+}
+
+.selection-list input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+/* Double sélection (issue #170) : icône cliquable/tapable (pas de survol, usage mobile) à côté du
+   nom. Le détail (.double-selection-dropdown) s'ancre verticalement sur la ligne (.selection-list
+   li, position: relative) mais se centre horizontalement sur sa pleine largeur plutôt que sur
+   l'icône elle-même — sur mobile l'icône est proche du bord droit, l'ancrer directement dessus
+   déborderait l'écran selon les joueurs. */
+.double-selection-wrap {
+    display: inline-flex;
+    margin-left: 4px;
+}
+
+.double-selection-trigger {
+    border: none;
+    background: none;
+    padding: 0;
+    line-height: 1;
+    cursor: pointer;
+    color: var(--accent);
+    font-size: 15px;
+}
+
+/* Calque transparent plein écran : un clic hors du détail le referme, sans JS interop (même
+   pattern que .menu-backdrop). */
+.double-selection-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9;
+}
+
+/* Ancré sur la ligne (.selection-list li, position: relative), pas sur l'icône : top: 100% place
+   le détail juste sous la ligne, left: 50% + translateX(-50%) le centre sur la pleine largeur de
+   la ligne (≈ largeur de l'écran en mobile) plutôt que sur la position de l'icône dans la ligne. */
+.double-selection-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-top: 4px;
+    background: var(--surface-raised);
+    border: var(--card-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--card-shadow);
+    padding: 8px 12px;
+    min-width: 180px;
+    max-width: calc(100vw - 32px);
+    z-index: 10;
+}
+
+.double-selection-title {
+    margin: 0 0 4px;
+    font-weight: 700;
+}
+
+.double-selection-line {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.selection-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.selection-actions button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: var(--radius-pill);
+    border: none;
+    background: var(--soft-fill);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.selection-actions button:disabled {
+    opacity: .45;
+    cursor: default;
+}
+
+/* Pastille de rang (#119) : le combientième Joueur sélectionné, entre la case et le nom. */
+.selection-rank {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    box-sizing: border-box;
+    padding: 0 4px;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.restore-row button {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 0;
+    border-radius: var(--radius);
+    border: none;
+    background: var(--soft-fill);
+    color: var(--ink);
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* Confirmation de suppression inline dans le menu secondaire (#27) : remplace les items normaux
+   plutôt qu'un window.confirm() JS, pour rester dans le même style que le reste du menu. */
+.menu-confirm {
+    padding: 10px 12px;
+    font-size: 13px;
+}
+
+.menu-confirm p {
+    margin: 0 0 8px;
+    color: var(--absent-text);
+}
+
+.menu-confirm .menu-confirm-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.menu-confirm .menu-confirm-actions button {
+    flex: 1;
+    min-height: 40px;
+    padding: 8px 0;
+    border: none;
+    border-radius: var(--radius);
+    background: var(--soft-fill);
+    color: var(--ink);
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* Premier bouton = « Confirmer » la suppression : action destructrice, en --absent plein. */
+.menu-confirm .menu-confirm-actions button:first-child {
+    background: var(--absent);
+    color: var(--on-absent);
+}
+
+/* Bouton "Créer un Entraînement/Match" en haut de liste (Entraîneur/Admin, issue #27) — remplace
+   l'entrée du menu ⚙, retour utilisateur : plus visible et à portée directe sur l'écran concerné. */
+.list-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.list-actions > button {
+    padding: 9px 16px;
+    border-radius: var(--radius-pill);
+    border: none;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
+    transition: background-color 150ms ease, transform 100ms ease;
+}
+
+.list-actions > button:hover {
+    background: var(--accent-hover);
+}
+
+.list-actions > button:active {
+    transform: scale(.97);
+}
+
+/* Écran Entraînement (issue #159) et Match (issue #160, retour Thomas) : le filtre (Équipe ou
+   Compétition) et le bouton "+ Créer" empilés, tous deux alignés à gauche, plutôt que côte à côte. */
+.list-actions--stacked {
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+    justify-content: flex-start;
+}
+
+/* Bandeau d'incitation aux notifications push (issue #188), en tête de liste Entraînement/Match. */
+.push-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    border: var(--card-border);
+    border-radius: var(--radius-lg);
+    padding: 10px 12px;
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+    margin-bottom: 12px;
+    font-size: 14px;
+}
+
+.push-banner-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.push-banner-actions button {
+    padding: 8px 14px;
+    border: none;
+    border-radius: var(--radius-pill);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.push-banner-actions button:not(.secondary) {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.push-banner-actions button.secondary {
+    background: var(--soft-fill);
+    color: var(--ink);
+}
+
+/* Chips de filtre Équipe (Entraînement, issue #159) et Compétition (Match, issue #160), Variante B
+   actée sur le prototype #147 — max-width borne la largeur au conteneur (empilé sous le bouton) pour
+   que le défilement horizontal reste possible plutôt que de déborder, si beaucoup d'Équipes/Compétitions. */
+.team-selector,
+.competition-selector {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    max-width: 100%;
+}
+
+.team-selector button,
+.competition-selector button {
+    flex-shrink: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 14px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.team-selector button.active,
+.competition-selector button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+}
+
+/* Pastille d'Équipe sur la carte Entraînement (issue #159, vue combinée multi-Équipe uniquement) —
+   même traitement que .competition-pill sur MatchCard (#22). */
+.team-pill {
+    float: right;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
+    border-radius: var(--radius-pill);
+    padding: 3px 9px;
+    margin: 6px 6px 0 0;
+}
+
+/* Modale de création/modification de Rdv manuel (#27) — remplace la page dédiée d'origine, retour
+   utilisateur : la fenêtre reste au-dessus de la liste plutôt qu'une navigation à part. */
+/* Modale en "bottom sheet" sur mobile (refonte UI moderne) : panneau ancré en bas, à portée du
+   pouce, qui glisse vers le haut ; centrée classiquement dès que l'écran est assez large. */
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .45);
+    backdrop-filter: blur(3px);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 100;
+    animation: fade-in 150ms ease-out;
+}
+
+.modal-panel {
+    background: var(--surface-raised);
+    border: var(--card-border);
+    border-radius: 20px 20px 0 0;
+    padding: 8px 18px calc(20px + env(safe-area-inset-bottom));
+    width: 100%;
+    max-width: 480px;
+    box-sizing: border-box;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    box-shadow: 0 -8px 30px rgba(0, 0, 0, .2);
+    animation: sheet-up 220ms cubic-bezier(.2, .8, .2, 1);
+}
+
+/* Poignée de la feuille : simple repère visuel, pas de geste de glisser. */
+.modal-panel::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 0 auto 12px;
+    border-radius: var(--radius-pill);
+    background: var(--line);
+}
+
+@media (min-width: 600px) {
+    .modal-backdrop {
+        align-items: center;
+        padding: 16px;
+    }
+
+    .modal-panel {
+        border-radius: var(--radius-lg);
+        padding: 18px;
+        max-width: 440px;
+    }
+
+    .modal-panel::before {
+        display: none;
+    }
+}
+
+@keyframes fade-in {
+    from { opacity: 0; }
+}
+
+@keyframes sheet-up {
+    from { transform: translateY(40px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal-backdrop,
+    .modal-panel {
+        animation: none;
+    }
+}
+
+/* Carte Match (#22) : pastille de Compétition, adversaire, adresse en lien Maps.
+   Pastille de compétition en --accent (docs/charte-graphique.md) — reste en --radius-pill,
+   nettement plus arrondie que le reste (ton général de la charte). */
+.competition-pill {
+    float: right;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
+    border-radius: var(--radius-pill);
+    padding: 3px 9px;
+    margin: 6px 6px 0 0;
+}
+
+.card .where {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+/* Adresse cliquable (Maps) : soulignement discret en pointillé, plein au survol. */
+.card .where a {
+    color: inherit;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+}
+
+.card .where a:hover {
+    color: var(--accent);
+    text-decoration-style: solid;
+}
+
+.section-heading {
+    margin: 28px 0 10px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+/* Validation des formulaires Blazor (gabarit), aux couleurs des statuts de l'app plutôt que vert et
+   rouge purs. */
+.valid.modified:not([type=checkbox]) {
+    border-color: var(--present);
+}
+
+.invalid {
+    border-color: var(--absent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--absent) 20%, transparent);
+}
+
+.validation-message {
+    color: var(--absent-text);
+    font-size: 13px;
+}
+
+/* Bandeau d'erreur non gérée (gabarit Blazor) en toast flottant aux couleurs de l'app. */
+#blazor-error-ui {
+    background: var(--absent);
+    color: var(--on-absent);
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: 12px;
+    right: 12px;
+    max-width: 456px;
+    margin: 0 auto;
+    border-radius: var(--radius-lg);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .25);
+    box-sizing: border-box;
+    display: none;
+    padding: 14px 44px 14px 16px;
+    position: fixed;
+    font-size: 14px;
+    font-weight: 600;
+    z-index: 1000;
+}
+
+    #blazor-error-ui .reload {
+        color: inherit;
+        margin-left: 6px;
+    }
+
+    #blazor-error-ui .dismiss {
+        cursor: pointer;
+        position: absolute;
+        right: 0.75rem;
+        top: 50%;
+        transform: translateY(-50%);
+    }
+
+.blazor-error-boundary {
+    background: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYiIGhlaWdodD0iNDkiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIG92ZXJmbG93PSJoaWRkZW4iPjxkZWZzPjxjbGlwUGF0aCBpZD0iY2xpcDAiPjxyZWN0IHg9IjIzNSIgeT0iNTEiIHdpZHRoPSI1NiIgaGVpZ2h0PSI0OSIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwMCkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMzUgLTUxKSI+PHBhdGggZD0iTTI2My41MDYgNTFDMjY0LjcxNyA1MSAyNjUuODEzIDUxLjQ4MzcgMjY2LjYwNiA1Mi4yNjU4TDI2Ny4wNTIgNTIuNzk4NyAyNjcuNTM5IDUzLjYyODMgMjkwLjE4NSA5Mi4xODMxIDI5MC41NDUgOTIuNzk1IDI5MC42NTYgOTIuOTk2QzI5MC44NzcgOTMuNTEzIDI5MSA5NC4wODE1IDI5MSA5NC42NzgyIDI5MSA5Ny4wNjUxIDI4OS4wMzggOTkgMjg2LjYxNyA5OUwyNDAuMzgzIDk5QzIzNy45NjMgOTkgMjM2IDk3LjA2NTEgMjM2IDk0LjY3ODIgMjM2IDk0LjM3OTkgMjM2LjAzMSA5NC4wODg2IDIzNi4wODkgOTMuODA3MkwyMzYuMzM4IDkzLjAxNjIgMjM2Ljg1OCA5Mi4xMzE0IDI1OS40NzMgNTMuNjI5NCAyNTkuOTYxIDUyLjc5ODUgMjYwLjQwNyA1Mi4yNjU4QzI2MS4yIDUxLjQ4MzcgMjYyLjI5NiA1MSAyNjMuNTA2IDUxWk0yNjMuNTg2IDY2LjAxODNDMjYwLjczNyA2Ni4wMTgzIDI1OS4zMTMgNjcuMTI0NSAyNTkuMzEzIDY5LjMzNyAyNTkuMzEzIDY5LjYxMDIgMjU5LjMzMiA2OS44NjA4IDI1OS4zNzEgNzAuMDg4N0wyNjEuNzk1IDg0LjAxNjEgMjY1LjM4IDg0LjAxNjEgMjY3LjgyMSA2OS43NDc1QzI2Ny44NiA2OS43MzA5IDI2Ny44NzkgNjkuNTg3NyAyNjcuODc5IDY5LjMxNzkgMjY3Ljg3OSA2Ny4xMTgyIDI2Ni40NDggNjYuMDE4MyAyNjMuNTg2IDY2LjAxODNaTTI2My41NzYgODYuMDU0N0MyNjEuMDQ5IDg2LjA1NDcgMjU5Ljc4NiA4Ny4zMDA1IDI1OS43ODYgODkuNzkyMSAyNTkuNzg2IDkyLjI4MzcgMjYxLjA0OSA5My41Mjk1IDI2My41NzYgOTMuNTI5NSAyNjYuMTE2IDkzLjUyOTUgMjY3LjM4NyA5Mi4yODM3IDI2Ny4zODcgODkuNzkyMSAyNjcuMzg3IDg3LjMwMDUgMjY2LjExNiA4Ni4wNTQ3IDI2My41NzYgODYuMDU0N1oiIGZpbGw9IiNGRkU1MDAiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48L3N2Zz4=) no-repeat 1rem/1.8rem, #b32121;
+    padding: 1rem 1rem 1rem 3.7rem;
+    color: white;
+}
+
+    .blazor-error-boundary::after {
+        content: "An error has occurred."
+    }
+
+.boot-logo {
+    position: absolute;
+    inset: calc(20vh - 70px) 0 auto 0;
+    width: 96px;
+    height: 50px;
+    margin: 0 auto;
+}
+
+/* Progression du chargement WebAssembly (gabarit Blazor), aux couleurs de l'app : anneau fin
+   --accent sur piste --line, pourcentage en --muted. */
+.loading-progress {
+    position: absolute;
+    display: block;
+    width: 4.5rem;
+    height: 4.5rem;
+    inset: 20vh 0 auto 0;
+    margin: 0 auto 0 auto;
+}
+
+    .loading-progress circle {
+        fill: none;
+        stroke: var(--line);
+        stroke-width: 0.3rem;
+        stroke-linecap: round;
+        transform-origin: 50% 50%;
+        transform: rotate(-90deg);
+    }
+
+        .loading-progress circle:last-child {
+            stroke: var(--accent);
+            stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
+            transition: stroke-dasharray 0.05s ease-in-out;
+        }
+
+.loading-progress-text {
+    position: absolute;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    inset: calc(20vh + 1.65rem) 0 auto 0;
+}
+
+    .loading-progress-text:after {
+        content: var(--blazor-load-percentage-text, "");
+    }

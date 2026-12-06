@@ -3,14 +3,32 @@
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>handball-asb</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#ee5a0c" />
+    <title>ASB Handball</title>
     <base href="/" />
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="lib/bootstrap-icons/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="css/fonts.css" />
-    <link rel="stylesheet" href="css/theme.css" />
-    <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" id="theme-css" href="css/theme.css" />
+    <link rel="stylesheet" id="app-css" href="css/app.css" />
+    <script>
+        // Style Rectangulaire (défaut : theme.css/app.css) ou Arrondi (theme-arrondi.css/
+        // app-arrondi.css), Préférences > Style. Appelée ici au chargement, avant le démarrage de
+        // l'app, puis par StylePreferenceStore à chaque changement. La clé et la valeur sont celles
+        // de DevicePreferences.Style ; un localStorage bloqué garde le style par défaut.
+        window.applyAppStyle = function (style) {
+            var suffix = style === "arrondi" ? "-arrondi" : "";
+            document.getElementById("theme-css").setAttribute("href", "css/theme" + suffix + ".css");
+            document.getElementById("app-css").setAttribute("href", "css/app" + suffix + ".css");
+        };
+        try {
+            if (localStorage.getItem("handball-asb.preferences.style") === "Arrondi") {
+                window.applyAppStyle("arrondi");
+            }
+        } catch (e) {
+        }
+    </script>
     <!-- If you add any scoped CSS files, uncomment the following to load them
     <link href="HandballAsb.Web.styles.css" rel="stylesheet" /> -->
     <link href="manifest.webmanifest" rel="manifest" />
@@ -22,6 +40,9 @@
 
 <body>
     <div id="app">
+        <!-- Écran de démarrage (refonte UI moderne) : logo du club au-dessus de la progression du
+             chargement WebAssembly ; remplacé par l'app dès son premier rendu. -->
+        <img class="boot-logo" src="img/logo-asb.svg" alt="A.S.B" />
         <svg class="loading-progress">
             <circle r="40%" cx="50%" cy="50%" />
             <circle r="40%" cx="50%" cy="50%" />
@@ -30,9 +51,9 @@
     </div>
 
     <div id="blazor-error-ui">
-        An unhandled error has occurred.
-        <a href="." class="reload">Reload</a>
-        <span class="dismiss">🗙</span>
+        Une erreur inattendue s'est produite.
+        <a href="." class="reload">Recharger</a>
+        <span class="dismiss">✕</span>
     </div>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
     <script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>

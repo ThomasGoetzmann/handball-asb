@@ -84,6 +84,7 @@ public abstract class ComponentTestContext : BunitContext
         Services.AddScoped<BrowserInterop>();
         Services.AddScoped<DevicePreferences>();
         Services.AddScoped<ThemePreferenceStore>();
+        Services.AddScoped<StylePreferenceStore>();
         Services.AddScoped<PushInterop>();
         Services.AddScoped(sp => new PushSubscriptionService(sp.GetRequiredService<Supabase.Client>(), sp.GetRequiredService<PushInterop>(), "vapid-public-key"));
         Services.AddScoped<AppUpdateInterop>();

@@ -6,9 +6,11 @@
 @inject AppVersionService AppVersionService
 @inject AppFeaturesService AppFeaturesService
 
+<PageTitle>À propos · ASB Handball</PageTitle>
+
 @if (Authenticated is null)
 {
-    <p>Chargement…</p>
+    <p class="loading">Chargement…</p>
 }
 else
 {

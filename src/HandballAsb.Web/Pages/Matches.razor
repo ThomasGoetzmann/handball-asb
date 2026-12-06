@@ -12,15 +12,17 @@
 @inject Access Access
 @inject DevicePreferences DevicePreferences
 
+<PageTitle>Matchs · ASB Handball</PageTitle>
+
 @if (Authenticated is null)
 {
-    <p>Chargement…</p>
+    <p class="loading">Chargement…</p>
 }
 else
 {
     @if (_loading)
     {
-        <p>Chargement…</p>
+        <p class="loading">Chargement…</p>
     }
     else if (_error is not null)
     {

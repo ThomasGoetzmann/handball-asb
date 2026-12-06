@@ -6,7 +6,7 @@ using HandballAsb.Web.Pages;
 namespace HandballAsb.Web.Tests.Ui;
 
 /// <summary>
-/// Page Préférences : horizon des Matchs et page d'accueil par défaut.
+/// Page Préférences : horizon des Matchs, style Rectangulaire/Arrondi et page d'accueil par défaut.
 /// « Recharger » revient ici à afficher une nouvelle instance sur le même stockage de l'appareil.
 /// </summary>
 public sealed class PreferencesPageTests : ComponentTestContext
@@ -75,6 +75,31 @@ public sealed class PreferencesPageTests : ComponentTestContext
 
         // Assert
         Assert.True(IsActive(OptionButton(cut, "Match")));
+    }
+
+    [Fact]
+    public void StyleParDefaut_EstRectangulaire()
+    {
+        // Act
+        var cut = Render<Preferences>();
+
+        // Assert
+        Assert.True(IsActive(OptionButton(cut, "Rectangulaire")));
+    }
+
+    [Fact]
+    public void ChoisirArrondi_BasculeLesFeuillesDeStyleEtEstRetenu()
+    {
+        // Arrange
+        OptionButton(Render<Preferences>(), "Arrondi").Click();
+
+        // Act
+        var cut = Render<Preferences>();
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.True(IsActive(OptionButton(cut, "Arrondi"))),
+            () => Assert.Contains(JSInterop.Invocations["applyAppStyle"], invocation => Equals(invocation.Arguments[0], "arrondi")));
     }
 
     // Libellé exact, coche « ✓ » de l'option active retirée.

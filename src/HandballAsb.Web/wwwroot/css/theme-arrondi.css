@@ -1,0 +1,107 @@
+/*
+ * Tokens de thème (issue #6) : couleurs/rayons remplaçables sans toucher à la disposition.
+ * Charte graphique décidée dans l'issue #43, modernisée par la refonte UI (v2) — voir
+ * docs/charte-graphique.md pour le détail de chaque décision (palette, typographie, iconographie,
+ * rayons, surfaces). Ce fichier ne fait que poser les valeurs ; app.css les câble.
+ *
+ * Changent entre thème clair et sombre : textes et fonds (--ink, --muted, --accent, --*-text, --bg,
+ * --surface, --surface-raised) et le contraste carte/fond (--card-border, --card-shadow).
+ * Indépendants du thème : fonds pleins de statut (--present, --absent), textes posés dessus
+ * (--on-present, --on-absent, --on-accent) et rayons (--radius*) — un badge plein ou un rayon doit
+ * rester identique quel que soit le thème actif. --soft-fill dérive de --ink, donc suit le thème.
+ */
+:root, [data-theme="light"] {
+    /* Contrôles natifs (sélecteur de date, listes déroulantes, barres de défilement) dessinés par
+       le navigateur dans le thème actif — sans ça, ils restaient clairs en thème sombre. */
+    color-scheme: light;
+    --accent: #ee5a0c;
+    --accent-hover: #c94a00;
+    --ink: #0e0c0a;
+    --muted: #4a453f;
+    --line: #e7e3df;
+    --bg: #f4f2ef;
+    --surface: #ffffff;
+    /* Surface "posée au-dessus" (menus, modales, tab-bar, infobulles) : en clair, l'ombre suffit ;
+       en sombre, un cran plus clair que --surface, l'ombre n'y étant presque pas visible. */
+    --surface-raised: #ffffff;
+
+    --present-text: #256b18;
+    --absent-text: #9c1f3d;
+    --unknown: #eceae7;
+    --unknown-text: #4a453f;
+
+    /* Contraste carte/fond (refonte UI moderne, remplace #66) : liseré très léger + ombre douce
+       en deux couches (contact + diffusion) plutôt qu'un cadre --ink épais. */
+    --card-border: 1px solid rgba(14, 12, 10, .06);
+    --card-shadow: 0 1px 2px rgba(14, 12, 10, .06), 0 4px 14px rgba(14, 12, 10, .06);
+}
+
+[data-theme="dark"] {
+    color-scheme: dark;
+    --accent: #ff6a1a;
+    --accent-hover: #ff8a42;
+    --ink: #fbf9f6;
+    --muted: #bfb9b1;
+    --line: #34302d;
+    --bg: #121110;
+    --surface: #1e1c1b;
+    --surface-raised: #2a2725;
+
+    --present-text: #8fe070;
+    --absent-text: #ff6e8e;
+    --unknown: #2c2a28;
+    --unknown-text: #bfb9b1;
+
+    /* Contraste carte/fond (refonte UI moderne, remplace #66) : liseré clair translucide qui
+       dessine l'arête de la carte, plutôt qu'une bordure --accent sur chaque carte. */
+    --card-border: 1px solid rgba(255, 255, 255, .07);
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 6px 18px rgba(0, 0, 0, .35);
+}
+
+/* Thème Auto (issue #109) : aucun data-theme posé sur <html> tant que Clair/Sombre ne sont pas
+   forcés explicitement (voir ThemePreferenceStore.ApplyToDocument) — ce bloc suit alors la
+   préférence système. Reprend les mêmes valeurs que [data-theme="dark"] ci-dessus : les deux
+   doivent rester synchronisés à la main, faute de quoi Auto et Sombre forcé divergeraient. */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+        color-scheme: dark;
+        --accent: #ff6a1a;
+        --accent-hover: #ff8a42;
+        --ink: #fbf9f6;
+        --muted: #bfb9b1;
+        --line: #34302d;
+        --bg: #121110;
+        --surface: #1e1c1b;
+        --surface-raised: #2a2725;
+
+        --present-text: #8fe070;
+        --absent-text: #ff6e8e;
+        --unknown: #2c2a28;
+        --unknown-text: #bfb9b1;
+
+        --card-border: 1px solid rgba(255, 255, 255, .07);
+        --card-shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 6px 18px rgba(0, 0, 0, .35);
+    }
+}
+
+:root {
+    /* Fond plein des badges/boutons Présent/Absent (palette Basilic/Groseille, #43) — le texte
+       dessus est --on-present/--on-absent, jamais --present-text/--absent-text (réservés au texte
+       sur --bg/--surface : résumé replié, "Répondu :"). */
+    --present: #157d12;
+    --absent: #c8193c;
+    --on-present: #fff;
+    --on-absent: #fff;
+    /* Texte posé sur un fond plein --accent (boutons primaires, puces actives, pastilles de rang). */
+    --on-accent: #fff;
+
+    /* Rayons (refonte UI moderne) : --radius-lg pour les cartes et panneaux, --radius pour les
+       boutons et champs, --radius-pill pour les pastilles et puces entièrement arrondies. */
+    --radius-lg: 14px;
+    --radius: 10px;
+    --radius-pill: 999px;
+
+    /* Fond des boutons-icônes "fantômes" (chevron, ⋯, crayon) : teinte de --ink, donc lisible
+       sur --surface quel que soit le thème. */
+    --soft-fill: color-mix(in srgb, var(--ink) 7%, transparent);
+}

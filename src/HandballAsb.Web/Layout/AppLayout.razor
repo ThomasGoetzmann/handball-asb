@@ -62,7 +62,7 @@
 
     @if (AuthSession.Current is not AuthSessionState.Authenticated)
     {
-        <p>Chargement…</p>
+        <p class="loading">Chargement…</p>
     }
     else if (!_hasAnyTeam && !_isCalendrierTab)
     {

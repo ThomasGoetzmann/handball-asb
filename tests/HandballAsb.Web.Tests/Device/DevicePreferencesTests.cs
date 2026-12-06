@@ -34,6 +34,37 @@ public class DevicePreferencesTests
     }
 
     [Fact]
+    public void StyleParDefaut_EstRectangulaire()
+    {
+        // Arrange
+        var preferences = new DevicePreferences(new InMemoryDeviceStorage());
+
+        // Act
+        var style = preferences.Style;
+
+        // Assert
+        Assert.Equal(StylePreference.Rectangulaire, style);
+    }
+
+    /// <summary>
+    /// index.html lit cette clé et cette valeur en dur avant le démarrage de l'app (choix de la
+    /// feuille de style) : les deux doivent rester synchronisés.
+    /// </summary>
+    [Fact]
+    public void StyleArrondi_EcritLaCleEtLaValeurLuesParIndexHtml()
+    {
+        // Arrange
+        var storage = new InMemoryDeviceStorage();
+        var preferences = new DevicePreferences(storage);
+
+        // Act
+        preferences.Style = StylePreference.Arrondi;
+
+        // Assert
+        Assert.Equal("Arrondi", storage.Values["handball-asb.preferences.style"]);
+    }
+
+    [Fact]
     public void EcritSousLesClesEtFormatsHistoriques()
     {
         // Arrange

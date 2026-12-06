@@ -1701,3 +1701,24 @@ code {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+
+/*
+ * Style Rectangulaire : compatibilité avec le balisage ajouté pour le style Arrondi (refonte UI).
+ * Le reste de ce fichier est le style d'origine, inchangé ; le style Arrondi vit dans
+ * app-arrondi.css/theme-arrondi.css (bascule : Préférences > Style, voir StylePreferenceStore).
+ * Ces règles ne font que neutraliser les éléments que le style d'origine ne connaît pas.
+ */
+
+/* Logo de l'écran de démarrage et logo/sous-titre de l'écran de connexion : absents du style
+   d'origine, masqués pour le retrouver tel quel. */
+.boot-logo,
+.login-logo,
+.login-subtitle {
+    display: none;
+}
+
+/* index.html déclare viewport-fit=cover (nécessaire au style Arrondi) : la page s'étend alors
+   sous la barre d'accueil iOS. La tab-bar collée en bas réserve cette zone. */
+.tab-bar {
+    padding-bottom: env(safe-area-inset-bottom);
+}

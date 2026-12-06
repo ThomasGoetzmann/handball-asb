@@ -106,6 +106,20 @@ public sealed class JSInteropFallbackTests : IDisposable
     }
 
     [Fact]
+    public void DocumentInaccessible_StyleIgnoreSansErreur()
+    {
+        // Arrange
+        _context.JSInterop.SetupVoid("applyAppStyle", _ => true).SetException(Blocked);
+        var store = new StylePreferenceStore(new DevicePreferences(new Tests.Device.InMemoryDeviceStorage()), JSRuntime);
+
+        // Act
+        var exception = Record.Exception(() => store.ApplyToDocument(StylePreference.Arrondi));
+
+        // Assert
+        Assert.Null(exception);
+    }
+
+    [Fact]
     public async Task PressePapierRefuse_RenvoieFalse()
     {
         // Arrange

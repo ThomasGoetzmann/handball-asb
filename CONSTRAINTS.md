@@ -59,11 +59,11 @@ Constaté le 2026-10-11, hors règles : deux cycles de dépendances entre dossie
 
 On enregistre l'état actuel et on interdit de le dégrader, avec une tolérance de 0.5 point. Quand une valeur s'améliore, on met la ligne à jour ; quand elle baisse, c'est un constat à traiter.
 
-Mesuré le 2026-11-11, rapport cobertura, lignes, **en configuration Debug** (celle du hook et de la CI : en Release, l'optimiseur réduit les lignes mesurables et donne d'autres taux, 35.9 % pour Web et 70.7 % pour Scraper) :
+Mesuré le 2026-12-06, rapport cobertura, lignes, **en configuration Debug** (celle du hook et de la CI : en Release, l'optimiseur réduit les lignes mesurables et donne d'autres taux, 35.9 % pour Web et 70.7 % pour Scraper) :
 
 | Métrique | Aujourd'hui | Plancher | Direction |
 |----------|-------------|----------|-----------|
-| Couverture `HandballAsb.Web` | 42.6 % | ≥ 42.1 % | ne doit pas baisser |
+| Couverture `HandballAsb.Web` | 43.0 % | ≥ 42.4 % | ne doit pas baisser |
 | Couverture `HandballAsb.Scraper` | 80.4 % | ≥ 79.9 % | ne doit pas baisser |
 
 Le chiffre Web est bas parce que `Pages/` (14.9 %) et `Components/` (15.4 %) sont surtout exercés par les tests Playwright, que ni la CI ni cette mesure ne comptent. C'est un repère de non-régression, pas une évaluation de la protection réelle.

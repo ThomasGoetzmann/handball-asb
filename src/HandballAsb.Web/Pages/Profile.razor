@@ -4,9 +4,11 @@
 @using HandballAsb.Web.Profile
 @inject ProfileService ProfileService
 
+<PageTitle>Profil · ASB Handball</PageTitle>
+
 @if (Authenticated is not { } authenticated)
 {
-    <p>Chargement…</p>
+    <p class="loading">Chargement…</p>
 }
 else
 {

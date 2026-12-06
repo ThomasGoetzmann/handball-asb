@@ -8,9 +8,11 @@
 @inject MembersService MembersService
 @inject Access Access
 
+<PageTitle>Membres · ASB Handball</PageTitle>
+
 @if (_rows is null)
 {
-    <p>Chargement…</p>
+    <p class="loading">Chargement…</p>
 }
 else
 {

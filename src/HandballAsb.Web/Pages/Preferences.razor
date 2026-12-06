@@ -10,12 +10,15 @@
 @using HandballAsb.Web.Theme
 @inject DevicePreferences DevicePreferences
 @inject ThemePreferenceStore ThemePreferenceStore
+@inject StylePreferenceStore StylePreferenceStore
 @inject PushSubscriptionService PushSubscriptionService
 @inject ILogger<Preferences> Logger
 
+<PageTitle>Préférences · ASB Handball</PageTitle>
+
 @if (Authenticated is null)
 {
-    <p>Chargement…</p>
+    <p class="loading">Chargement…</p>
 }
 else
 {
@@ -55,6 +58,17 @@ else
                 <button type="button" class="@(_currentTheme == theme.Value ? "active" : "")"
                         @onclick="() => SetTheme(theme.Value)">
                     @(_currentTheme == theme.Value ? "✓ " : "")@theme.Label
+                </button>
+            }
+        </div>
+
+        <span class="settings-section-title">Style</span>
+        <div class="preferences-options">
+            @foreach (var style in StyleOptions)
+            {
+                <button type="button" class="@(_currentStyle == style.Value ? "active" : "")"
+                        @onclick="() => SetStyle(style.Value)">
+                    @(_currentStyle == style.Value ? "✓ " : "")@style.Label
                 </button>
             }
         </div>
@@ -99,6 +113,7 @@ else
     private MatchDisplayHorizon _currentHorizon;
     private PastRdvVisibilityPreference _currentPastVisibility;
     private ThemePreference _currentTheme;
+    private StylePreference _currentStyle;
     private HomeViewPreference _currentHomeView;
     private PushAvailability _pushAvailability;
     private bool _pushSubscribed;
@@ -128,6 +143,12 @@ else
         (ThemePreference.Dark, "Sombre"),
     ];
 
+    private static readonly (StylePreference Value, string Label)[] StyleOptions =
+    [
+        (StylePreference.Rectangulaire, "Rectangulaire"),
+        (StylePreference.Arrondi, "Arrondi"),
+    ];
+
     private static readonly (HomeViewPreference Value, string Label)[] HomeViewOptions =
     [
         (HomeViewPreference.Trainings, "Entraînement"),
@@ -140,6 +161,7 @@ else
         _currentHorizon = DevicePreferences.MatchHorizon;
         _currentPastVisibility = DevicePreferences.PastRdvVisibility;
         _currentTheme = ThemePreferenceStore.Load();
+        _currentStyle = StylePreferenceStore.Load();
         _currentHomeView = DevicePreferences.HomeView;
     }
 
@@ -197,6 +219,12 @@ else
         _currentTheme = theme;
         ThemePreferenceStore.Save(theme);
         ThemePreferenceStore.ApplyToDocument(theme);
+    }
+
+    private void SetStyle(StylePreference style)
+    {
+        _currentStyle = style;
+        StylePreferenceStore.Save(style);
     }
 
     private void SetHomeView(HomeViewPreference homeView)

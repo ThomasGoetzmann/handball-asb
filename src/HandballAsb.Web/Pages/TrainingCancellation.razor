@@ -5,13 +5,15 @@
 @inject TrainingService TrainingService
 @inject Access Access
 
+<PageTitle>Annuler des Entraînements · ASB Handball</PageTitle>
+
 @if (Authenticated is null)
 {
-    <p>Chargement…</p>
+    <p class="loading">Chargement…</p>
 }
 else if (_coachableTeams.Count == 0)
 {
-    <p>Aucune Équipe trouvée.</p>
+    <p class="empty">Aucune Équipe trouvée.</p>
 }
 else
 {
