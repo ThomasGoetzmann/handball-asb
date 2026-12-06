@@ -809,33 +809,72 @@ body {
     text-decoration: none;
 }
 
+/* ✕ de fermeture d'une modale : bouton rond fantôme, comme les autres boutons-icônes. */
+.modal-panel .panel-header button.back {
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-pill);
+    background: var(--soft-fill);
+    color: var(--ink);
+}
+
 /* Création manuelle d'Entraînement (#27) et annulation (#21), réservées Entraîneur/Admin —
    même structure de formulaire. */
 .manual-training-form,
 .cancellation-form {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 10px 12px;
+    gap: 12px;
+    padding: 14px 16px;
     border: 1px solid var(--line);
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg);
+}
+
+/* Dans une modale, le panneau sert déjà de cadre : pas de second cadre autour du formulaire. */
+.modal-panel .manual-training-form {
+    padding: 0;
+    border: none;
 }
 
 .manual-training-form label,
 .cancellation-form label {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    font-size: 12px;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
     color: var(--muted);
 }
 
+/* Champs à 44px et police 16px : cible tactile confortable, pas de zoom automatique iOS. */
 .manual-training-form input,
+.manual-training-form select,
 .cancellation-form input {
-    padding: 8px;
-    font-size: 14px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    font-size: 16px;
+    font-weight: 400;
     border-radius: var(--radius);
     border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.manual-training-form input:focus,
+.manual-training-form select:focus,
+.cancellation-form input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.manual-training-form label.checkbox-row input {
+    min-height: 0;
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent);
 }
 
 /* Case "Date à confirmer" du formulaire de création manuelle de Match (#27) : ligne inversée
@@ -848,13 +887,22 @@ body {
 
 .manual-training-form > button,
 .cancellation-form > button {
-    padding: 8px 0;
+    min-height: 48px;
+    margin-top: 4px;
+    padding: 12px 0;
     border-radius: var(--radius);
-    border: 1px solid var(--ink);
+    border: none;
     background: var(--accent);
     color: #fff;
-    font-weight: 600;
+    font-size: 15px;
+    font-weight: 700;
     cursor: pointer;
+    transition: background-color 150ms ease;
+}
+
+.manual-training-form > button:hover:not(:disabled),
+.cancellation-form > button:hover:not(:disabled) {
+    background: var(--accent-hover);
 }
 
 .members-table {
@@ -1287,28 +1335,35 @@ body {
 
 .menu-dropdown {
     position: absolute;
-    top: 32px;
+    top: 38px;
     left: 0;
+    padding: 6px;
     background: var(--surface);
-    border: var(--card-border);
+    border: 1px solid var(--line);
     border-radius: var(--radius-lg);
-    box-shadow: var(--card-shadow);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
     z-index: 10;
-    min-width: 220px;
+    min-width: 240px;
+    animation: fade-in 120ms ease-out;
 }
 
 .menu-item {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     width: 100%;
-    padding: 10px 12px;
+    padding: 11px 12px;
     border: none;
+    border-radius: var(--radius);
     background: none;
     text-align: left;
     font-size: 14px;
     cursor: pointer;
     color: var(--ink);
+}
+
+.menu-item:hover:not(:disabled) {
+    background: var(--soft-fill);
 }
 
 .menu-item.danger {
@@ -1667,26 +1722,75 @@ body {
 
 /* Modale de création/modification de Rdv manuel (#27) — remplace la page dédiée d'origine, retour
    utilisateur : la fenêtre reste au-dessus de la liste plutôt qu'une navigation à part. */
+/* Modale en "bottom sheet" sur mobile (refonte UI moderne) : panneau ancré en bas, à portée du
+   pouce, qui glisse vers le haut ; centrée classiquement dès que l'écran est assez large. */
 .modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, .5);
+    background: rgba(0, 0, 0, .45);
+    backdrop-filter: blur(3px);
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: center;
     z-index: 100;
-    padding: 16px;
+    animation: fade-in 150ms ease-out;
 }
 
 .modal-panel {
     background: var(--surface);
     border: var(--card-border);
-    border-radius: var(--radius-lg);
-    padding: 14px;
+    border-radius: 20px 20px 0 0;
+    padding: 8px 18px calc(20px + env(safe-area-inset-bottom));
     width: 100%;
-    max-width: 420px;
+    max-width: 480px;
+    box-sizing: border-box;
     max-height: calc(100vh - 32px);
     overflow-y: auto;
+    box-shadow: 0 -8px 30px rgba(0, 0, 0, .2);
+    animation: sheet-up 220ms cubic-bezier(.2, .8, .2, 1);
+}
+
+/* Poignée de la feuille : simple repère visuel, pas de geste de glisser. */
+.modal-panel::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 0 auto 12px;
+    border-radius: var(--radius-pill);
+    background: var(--line);
+}
+
+@media (min-width: 600px) {
+    .modal-backdrop {
+        align-items: center;
+        padding: 16px;
+    }
+
+    .modal-panel {
+        border-radius: var(--radius-lg);
+        padding: 18px;
+        max-width: 440px;
+    }
+
+    .modal-panel::before {
+        display: none;
+    }
+}
+
+@keyframes fade-in {
+    from { opacity: 0; }
+}
+
+@keyframes sheet-up {
+    from { transform: translateY(40px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal-backdrop,
+    .modal-panel {
+        animation: none;
+    }
 }
 
 /* Carte Match (#22) : pastille de Compétition, adversaire, adresse en lien Maps.
