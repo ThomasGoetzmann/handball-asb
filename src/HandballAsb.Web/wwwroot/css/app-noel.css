@@ -1146,6 +1146,50 @@ textarea {
     60% { transform: scale(1.15) translateY(-2px); }
 }
 
+/* Tour 1 — Palette : le fond prend franchement les couleurs de Noël (lueur rouge baie en haut à
+   droite, sapin en haut à gauche, les deux reprises en bas), au lieu d'un voile à peine perceptible. */
+:root, [data-theme="light"] {
+    --festive-bg:
+        radial-gradient(900px 520px at 108% -8%, rgba(196, 36, 63, .17), transparent 62%),
+        radial-gradient(900px 560px at -8% 4%, rgba(31, 107, 69, .17), transparent 62%),
+        radial-gradient(1000px 500px at 50% 112%, rgba(196, 36, 63, .08), transparent 65%),
+        var(--bg);
+}
+
+[data-theme="dark"] {
+    --festive-bg:
+        radial-gradient(700px 420px at 15% -8%, rgba(190, 225, 255, .08), transparent 65%),
+        radial-gradient(800px 500px at 112% 4%, rgba(196, 36, 63, .16), transparent 62%),
+        radial-gradient(900px 520px at -10% 108%, rgba(46, 150, 92, .20), transparent 62%),
+        linear-gradient(180deg, #0b1f27 0, var(--bg) 55%);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+        --festive-bg:
+            radial-gradient(700px 420px at 15% -8%, rgba(190, 225, 255, .08), transparent 65%),
+            radial-gradient(800px 500px at 112% 4%, rgba(196, 36, 63, .16), transparent 62%),
+            radial-gradient(900px 520px at -10% 108%, rgba(46, 150, 92, .20), transparent 62%),
+            linear-gradient(180deg, #0b1f27 0, var(--bg) 55%);
+    }
+}
+
+/* Tour 2 — Rubans : le haut des cartes alterne rouge baie et vert sapin, comme des paquets
+   cadeaux alignés. Liseré de 3px, sans incidence sur la mise en page (box-shadow inset). */
+.card-list > .card:not(.muted) { --ribbon: color-mix(in srgb, var(--berry) 70%, transparent); }
+.card-list > .card:nth-child(even):not(.muted) { --ribbon: color-mix(in srgb, var(--pine) 75%, transparent); }
+
+.card-list > .card:not(.muted),
+.card-list > .card:not(.muted):hover {
+    box-shadow: inset 0 3px 0 var(--ribbon), var(--card-shadow);
+}
+
+@media (hover: hover) {
+    .card-list > .card:not(.muted):hover {
+        box-shadow: inset 0 3px 0 var(--ribbon), var(--card-shadow), 0 14px 30px rgba(0, 0, 0, .12);
+    }
+}
+
 /* Mouvement réduit (réglage système) : la règle globale d'app-arrondi.css ramène chaque animation
    à 1 ms, ce qui ferait boucler les décors infinis (neige, guirlande, dorure, boules) à toute
    vitesse — un clignotement. Ici, ils sont figés : décor présent, mais immobile. */
