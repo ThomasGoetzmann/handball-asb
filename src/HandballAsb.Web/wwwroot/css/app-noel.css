@@ -9,6 +9,43 @@
  */
 @import url("app-arrondi.css");
 
+/* Décors en SVG en ligne, regroupés ici : chaque règle plus bas les utilise par leur nom
+   (background, mask). Couleurs fixes dans les SVG (un data-URI ne lit pas les variables CSS) ;
+   ceux qui doivent suivre le thème sont utilisés en masque (mask), rempli d'une couleur du thème. */
+:root {
+    --snowflake: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10'/%3E%3Cpath d='M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5M3.6 10.2l3.3-.9-.9-3.3M20.4 13.8l-3.3.9.9 3.3M3.6 13.8l3.3.9-.9 3.3M20.4 10.2l-3.3-.9.9-3.3'/%3E%3C/svg%3E");
+
+    /* Boule suspendue : fil fin + sphère brillante, en SVG étiré verticalement (le fil s'allonge,
+       la sphère reste ronde grâce à preserveAspectRatio sur une boîte haute). */
+    --ornament-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 100'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3' r='.75'%3E%3Cstop offset='0' stop-color='%23ff8796'/%3E%3Cstop offset='.5' stop-color='%23c4243f'/%3E%3Cstop offset='1' stop-color='%236e0b1e'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M15 0v72' stroke='%23b07a10' stroke-width='1'/%3E%3Crect x='11' y='70' width='8' height='5' rx='1' fill='%23e2ac2f'/%3E%3Ccircle cx='15' cy='86' r='13' fill='url(%23g)'/%3E%3Cellipse cx='10.5' cy='80.5' rx='3.5' ry='2.4' fill='%23fff' fill-opacity='.6'/%3E%3C/svg%3E");
+    --ornament-gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 70'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3' r='.75'%3E%3Cstop offset='0' stop-color='%23fff1c2'/%3E%3Cstop offset='.5' stop-color='%23e2ac2f'/%3E%3Cstop offset='1' stop-color='%23855a00'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M13 0v45' stroke='%23b07a10' stroke-width='1'/%3E%3Crect x='9.5' y='43' width='7' height='4.5' rx='1' fill='%23b07a10'/%3E%3Ccircle cx='13' cy='58' r='11' fill='url(%23g)'/%3E%3Cellipse cx='9' cy='53.5' rx='3' ry='2' fill='%23fff' fill-opacity='.7'/%3E%3C/svg%3E");
+    --ornament-green: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 115'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3' r='.75'%3E%3Cstop offset='0' stop-color='%237fd6a2'/%3E%3Cstop offset='.5' stop-color='%231f6b45'/%3E%3Cstop offset='1' stop-color='%230b3020'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M11 0v94' stroke='%23b07a10' stroke-width='1'/%3E%3Crect x='8' y='92' width='6' height='4' rx='1' fill='%23e2ac2f'/%3E%3Ccircle cx='11' cy='105' r='9.5' fill='url(%23g)'/%3E%3Cellipse cx='7.6' cy='101' rx='2.6' ry='1.7' fill='%23fff' fill-opacity='.6'/%3E%3C/svg%3E");
+    /* Lisière de sapins enneigés (motif de 240px répété) : silhouettes vert sapin, cimes et
+       branches blanchies, sur une congère. */
+    --forest: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 120'%3E%3Cg fill='%231f6b45'%3E%3Cpath d='M40 20 62 60H52L72 92H8L28 60H18Z'/%3E%3Cpath d='M120 40 136 70H129L144 96H96L111 70H104Z' fill-opacity='.75'/%3E%3Cpath d='M190 8 216 54H204L228 94H152L176 54H164Z'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Cpath d='M40 20 48 34 40 31 32 34Z'/%3E%3Cpath d='M190 8 199 24 190 21 181 24Z'/%3E%3Cpath d='M120 40 126 51 120 49 114 51Z'/%3E%3Cpath d='M0 104C40 90 80 98 120 100S200 88 240 104V120H0Z'/%3E%3C/g%3E%3C/svg%3E");
+    --forest-opacity: .9;
+
+    /* Brin de houx : deux feuilles vert sapin dentelées, trois baies rouges brillantes. */
+    --holly: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 26'%3E%3Cdefs%3E%3ClinearGradient id='l' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%2346a370'/%3E%3Cstop offset='1' stop-color='%23154d31'/%3E%3C/linearGradient%3E%3CradialGradient id='b' cx='.35' cy='.3' r='.7'%3E%3Cstop offset='0' stop-color='%23ff8796'/%3E%3Cstop offset='.6' stop-color='%23c4243f'/%3E%3Cstop offset='1' stop-color='%237a0c22'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M22 15 C18 8 10 4 2 6 L5 9 L2 12 L6 13 L4 17 C10 19 17 18 22 15Z' fill='url(%23l)'/%3E%3Cpath d='M22 15 C26 8 34 4 42 6 L39 9 L42 12 L38 13 L40 17 C34 19 27 18 22 15Z' fill='url(%23l)'/%3E%3Ccircle cx='18' cy='18' r='4' fill='url(%23b)'/%3E%3Ccircle cx='26' cy='18' r='4' fill='url(%23b)'/%3E%3Ccircle cx='22' cy='13.5' r='4' fill='url(%23b)'/%3E%3C/svg%3E");
+
+    --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l3.1 6.9 7.4.7-5.6 5 1.7 7.4L12 17.6l-6.6 3.9 1.7-7.4-5.6-5 7.4-.7z'/%3E%3C/svg%3E");
+
+    --snowman: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 72'%3E%3Cdefs%3E%3CradialGradient id='s' cx='.35' cy='.3' r='.8'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23d5e2ea'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='28' cy='54' r='17' fill='url(%23s)'/%3E%3Ccircle cx='28' cy='28' r='12' fill='url(%23s)'/%3E%3Cpath d='M18 37 Q28 42 38 37 L39 40 Q28 46 17 40Z' fill='%23c4243f'/%3E%3Cpath d='M33 39 L37 49 L33 50 L30 41Z' fill='%23a51d35'/%3E%3Cg fill='%231b1512' stroke='%23fff' stroke-opacity='.45' stroke-width='.8'%3E%3Crect x='20' y='2' width='16' height='13' rx='2'/%3E%3Crect x='17' y='14' width='22' height='3' rx='1.5'/%3E%3C/g%3E%3Crect x='20' y='10' width='16' height='3' fill='%23c4243f'/%3E%3Ccircle cx='24' cy='25' r='1.6' fill='%231b1512'/%3E%3Ccircle cx='32' cy='25' r='1.6' fill='%231b1512'/%3E%3Cpath d='M28 28 L36 30 L28 31Z' fill='%23f08a24'/%3E%3Ccircle cx='28' cy='50' r='1.6' fill='%231b1512'/%3E%3Ccircle cx='28' cy='58' r='1.6' fill='%231b1512'/%3E%3C/svg%3E");
+
+    /* Paquet cadeau : boîte rouge brillante, ruban et nœud dorés. */
+    --gift: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='r' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ef4b5f'/%3E%3Cstop offset='1' stop-color='%239b1530'/%3E%3C/linearGradient%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23b07a10'/%3E%3Cstop offset='.5' stop-color='%23f6d77a'/%3E%3Cstop offset='1' stop-color='%23e2ac2f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='3' y='10' width='18' height='12' rx='1.5' fill='url(%23r)'/%3E%3Crect x='2' y='7' width='20' height='4.5' rx='1.2' fill='url(%23r)'/%3E%3Crect x='10.5' y='7' width='3' height='15' fill='url(%23g)'/%3E%3Cpath d='M12 7C9 2 4.5 3.5 6.5 6.2 7.6 7.3 10 7 12 7ZM12 7C15 2 19.5 3.5 17.5 6.2 16.4 7.3 14 7 12 7Z' fill='url(%23g)'/%3E%3Crect x='3' y='7.4' width='18' height='1' fill='%23fff' fill-opacity='.35'/%3E%3C/svg%3E");
+
+    /* Clochette : cloche dorée brillante, nœud rouge, battant. */
+    --bell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 26'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fff1c2'/%3E%3Cstop offset='.45' stop-color='%23e2ac2f'/%3E%3Cstop offset='1' stop-color='%23855a00'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M12 4C7.5 4 6 8 6 12V16L3.5 20H20.5L18 16V12C18 8 16.5 4 12 4Z' fill='url(%23g)'/%3E%3Ccircle cx='12' cy='21.5' r='2.3' fill='%23b07a10'/%3E%3Cpath d='M12 4C10 1.5 7 1.5 7.5 3.5 8 4.8 10.5 4.4 12 4ZM12 4C14 1.5 17 1.5 16.5 3.5 16 4.8 13.5 4.4 12 4Z' fill='%23c4243f'/%3E%3Ccircle cx='12' cy='4' r='1.4' fill='%23a51d35'/%3E%3Cpath d='M8.5 9C9 7 10 6 11 5.6' stroke='%23fff' stroke-opacity='.6' stroke-width='1.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+
+    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23c99520' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+    --check-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath d='M1.5 5.2 4.5 8 10.5 1.8' fill='none' stroke='%232a1a00' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+    /* Cristaux de givre : quelques branches fines qui partent du coin haut gauche. */
+    --frost-crystals: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160' fill='none' stroke='%23000' stroke-linecap='round'%3E%3Cpath d='M0 20 50 32 M18 24 26 12 M30 27 40 16 M18 24 24 34 M34 28 38 40' stroke-width='1.4'/%3E%3Cpath d='M22 0 30 46 M25 16 36 22 M27 28 16 34 M28 36 38 42' stroke-width='1.2'/%3E%3Cpath d='M0 52 28 60 M12 55 16 48 M12 55 18 62' stroke-width='1'/%3E%3Cpath d='M56 0 62 22 M58 10 66 8 M59 14 52 18' stroke-width='1'/%3E%3C/svg%3E");
+}
+
 body {
     background: var(--festive-bg);
     background-attachment: fixed;
@@ -44,15 +81,12 @@ body {
         var(--surface) padding-box;
 }
 
-/* Onglet actif : pastille or brillante (dégradé + reflet interne) au lieu d'un simple voile. */
-.tab-bar a.active {
-    background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 55%, var(--gold-3));
-    color: var(--on-accent);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 2px 8px rgba(176, 122, 16, .35);
-}
-
 /* Or brillant sur tous les fonds pleins --accent d'Arrondi (boutons primaires, puces actives,
-   pastilles) : dégradé vertical + reflet interne en haut + halo doré, façon bouton « bijou ». */
+   onglet actif, pastilles) et sur la pastille Admin : dégradé vertical + reflet interne en haut +
+   halo doré, façon bouton « bijou ». Seule recette « or » du fichier : un nouvel élément doré
+   s'ajoute à cette liste. */
+.tab-bar a.active,
+.admin-badge,
 .login button,
 .manual-training-form > button,
 .cancellation-form > button,
@@ -272,10 +306,6 @@ button,
     animation: spin 2.4s linear infinite;
 }
 
-:root {
-    --snowflake: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10'/%3E%3Cpath d='M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5M3.6 10.2l3.3-.9-.9-3.3M20.4 13.8l-3.3.9.9 3.3M3.6 13.8l3.3.9-.9 3.3M20.4 10.2l-3.3-.9.9-3.3'/%3E%3C/svg%3E");
-}
-
 /* Titre « ASB Handball » en feuille d'or : dégradé or appliqué au texte (background-clip),
    traversé toutes les 7 s par un reflet clair, comme une dorure qui accroche la lumière. Teintes
    sombres en clair pour rester lisible sur la neige. */
@@ -347,18 +377,6 @@ button,
     border: 1px solid color-mix(in srgb, var(--gold-2) 35%, transparent);
 }
 
-:root {
-    /* Boule suspendue : fil fin + sphère brillante, en SVG étiré verticalement (le fil s'allonge,
-       la sphère reste ronde grâce à preserveAspectRatio sur une boîte haute). */
-    --ornament-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 100'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3' r='.75'%3E%3Cstop offset='0' stop-color='%23ff8796'/%3E%3Cstop offset='.5' stop-color='%23c4243f'/%3E%3Cstop offset='1' stop-color='%236e0b1e'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M15 0v72' stroke='%23b07a10' stroke-width='1'/%3E%3Crect x='11' y='70' width='8' height='5' rx='1' fill='%23e2ac2f'/%3E%3Ccircle cx='15' cy='86' r='13' fill='url(%23g)'/%3E%3Cellipse cx='10.5' cy='80.5' rx='3.5' ry='2.4' fill='%23fff' fill-opacity='.6'/%3E%3C/svg%3E");
-    --ornament-gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 70'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3' r='.75'%3E%3Cstop offset='0' stop-color='%23fff1c2'/%3E%3Cstop offset='.5' stop-color='%23e2ac2f'/%3E%3Cstop offset='1' stop-color='%23855a00'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M13 0v45' stroke='%23b07a10' stroke-width='1'/%3E%3Crect x='9.5' y='43' width='7' height='4.5' rx='1' fill='%23b07a10'/%3E%3Ccircle cx='13' cy='58' r='11' fill='url(%23g)'/%3E%3Cellipse cx='9' cy='53.5' rx='3' ry='2' fill='%23fff' fill-opacity='.7'/%3E%3C/svg%3E");
-    --ornament-green: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 115'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3' r='.75'%3E%3Cstop offset='0' stop-color='%237fd6a2'/%3E%3Cstop offset='.5' stop-color='%231f6b45'/%3E%3Cstop offset='1' stop-color='%230b3020'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M11 0v94' stroke='%23b07a10' stroke-width='1'/%3E%3Crect x='8' y='92' width='6' height='4' rx='1' fill='%23e2ac2f'/%3E%3Ccircle cx='11' cy='105' r='9.5' fill='url(%23g)'/%3E%3Cellipse cx='7.6' cy='101' rx='2.6' ry='1.7' fill='%23fff' fill-opacity='.6'/%3E%3C/svg%3E");
-    /* Lisière de sapins enneigés (motif de 240px répété) : silhouettes vert sapin, cimes et
-       branches blanchies, sur une congère. */
-    --forest: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 120'%3E%3Cg fill='%231f6b45'%3E%3Cpath d='M40 20 62 60H52L72 92H8L28 60H18Z'/%3E%3Cpath d='M120 40 136 70H129L144 96H96L111 70H104Z' fill-opacity='.75'/%3E%3Cpath d='M190 8 216 54H204L228 94H152L176 54H164Z'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Cpath d='M40 20 48 34 40 31 32 34Z'/%3E%3Cpath d='M190 8 199 24 190 21 181 24Z'/%3E%3Cpath d='M120 40 126 51 120 49 114 51Z'/%3E%3Cpath d='M0 104C40 90 80 98 120 100S200 88 240 104V120H0Z'/%3E%3C/g%3E%3C/svg%3E");
-    --forest-opacity: .9;
-}
-
 /* Menus flottants (⚙, ⋯) en verre dépoli à liseré doré, qui « poussent » depuis leur bouton
    avec un léger ressort (à la macOS/iOS) au lieu d'un simple fondu. */
 .settings-menu,
@@ -401,11 +419,6 @@ button,
     filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .25));
 }
 
-:root {
-    /* Brin de houx : deux feuilles vert sapin dentelées, trois baies rouges brillantes. */
-    --holly: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 26'%3E%3Cdefs%3E%3ClinearGradient id='l' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%2346a370'/%3E%3Cstop offset='1' stop-color='%23154d31'/%3E%3C/linearGradient%3E%3CradialGradient id='b' cx='.35' cy='.3' r='.7'%3E%3Cstop offset='0' stop-color='%23ff8796'/%3E%3Cstop offset='.6' stop-color='%23c4243f'/%3E%3Cstop offset='1' stop-color='%237a0c22'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M22 15 C18 8 10 4 2 6 L5 9 L2 12 L6 13 L4 17 C10 19 17 18 22 15Z' fill='url(%23l)'/%3E%3Cpath d='M22 15 C26 8 34 4 42 6 L39 9 L42 12 L38 13 L40 17 C34 19 27 18 22 15Z' fill='url(%23l)'/%3E%3Ccircle cx='18' cy='18' r='4' fill='url(%23b)'/%3E%3Ccircle cx='26' cy='18' r='4' fill='url(%23b)'/%3E%3Ccircle cx='22' cy='13.5' r='4' fill='url(%23b)'/%3E%3C/svg%3E");
-}
-
 /* Calendrier : chaque cadre Weekend prend un liseré gauche en sucre d'orge (rayures rouge et
    blanc en biais) au lieu du filet --accent, et le même reflet brillant que les cartes. */
 .calendrier-weekend,
@@ -446,10 +459,6 @@ button,
     background: linear-gradient(135deg, var(--gold-1), var(--gold-3));
     -webkit-mask: var(--star) center / contain no-repeat;
     mask: var(--star) center / contain no-repeat;
-}
-
-:root {
-    --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l3.1 6.9 7.4.7-5.6 5 1.7 7.4L12 17.6l-6.6 3.9 1.7-7.4-5.6-5 7.4-.7z'/%3E%3C/svg%3E");
 }
 
 /* Préférences : option active marquée d'une pastille or brillante plutôt que d'un simple texte
@@ -526,10 +535,6 @@ button,
     50% { transform: rotate(4deg); }
 }
 
-:root {
-    --snowman: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 72'%3E%3Cdefs%3E%3CradialGradient id='s' cx='.35' cy='.3' r='.8'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23d5e2ea'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='28' cy='54' r='17' fill='url(%23s)'/%3E%3Ccircle cx='28' cy='28' r='12' fill='url(%23s)'/%3E%3Cpath d='M18 37 Q28 42 38 37 L39 40 Q28 46 17 40Z' fill='%23c4243f'/%3E%3Cpath d='M33 39 L37 49 L33 50 L30 41Z' fill='%23a51d35'/%3E%3Cg fill='%231b1512' stroke='%23fff' stroke-opacity='.45' stroke-width='.8'%3E%3Crect x='20' y='2' width='16' height='13' rx='2'/%3E%3Crect x='17' y='14' width='22' height='3' rx='1.5'/%3E%3C/g%3E%3Crect x='20' y='10' width='16' height='3' fill='%23c4243f'/%3E%3Ccircle cx='24' cy='25' r='1.6' fill='%231b1512'/%3E%3Ccircle cx='32' cy='25' r='1.6' fill='%231b1512'/%3E%3Cpath d='M28 28 L36 30 L28 31Z' fill='%23f08a24'/%3E%3Ccircle cx='28' cy='50' r='1.6' fill='%231b1512'/%3E%3Ccircle cx='28' cy='58' r='1.6' fill='%231b1512'/%3E%3C/svg%3E");
-}
-
 /* Cartes Match : l'adversaire, titre de la carte, passe en feuille d'or comme le titre de l'app
    (sans le reflet animé : une seule dorure qui bouge à l'écran suffit). Haut des lettres à 30 %
    seulement du reflet : en clair, le reflet pur (#e2ac2f) n'atteint pas 2:1 sur blanc, ce mélange
@@ -565,8 +570,14 @@ button,
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold-3) 60%, transparent);
 }
 
-/* Boutons et pastilles « fantômes » (Domicile/Extérieur, chevron, ✎/✕, ⋯, copie, Sélectionner
-   les joueurs) : verre (reflet haut, liseré clair) sur leur fond --soft-fill. */
+/* Boutons et pastilles « fantômes » : verre (reflet haut, liseré clair) sur leur fond
+   --soft-fill. Seule recette « verre » des boutons du fichier : un nouveau bouton fantôme s'ajoute
+   à cette liste. */
+.push-banner-actions button.secondary,
+.block-toggle,
+.selection-actions button,
+.restore-row button,
+.card .cancelled-badge.status-finished,
 .card .venue,
 .card .chevron,
 .responded-row button,
@@ -627,13 +638,7 @@ button,
     background: var(--holly) center / contain no-repeat;
 }
 
-/* Pastille Admin : étoile dorée de cime de sapin, en or brillant. */
-.admin-badge {
-    background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 55%, var(--gold-3));
-    color: var(--on-accent);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 2px 6px rgba(176, 122, 16, .3);
-}
-
+/* Pastille Admin (or brillant, voir la liste Or ci-dessus) : étoile de cime de sapin en tête. */
 .admin-badge::before {
     content: "★ ";
 }
@@ -684,33 +689,6 @@ button,
     0%, 70%, 100% { transform: translateY(0); }
     80% { transform: translateY(-4px) rotate(-6deg); }
     90% { transform: translateY(0) rotate(3deg); }
-}
-
-:root {
-    /* Paquet cadeau : boîte rouge brillante, ruban et nœud dorés. */
-    --gift: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='r' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ef4b5f'/%3E%3Cstop offset='1' stop-color='%239b1530'/%3E%3C/linearGradient%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23b07a10'/%3E%3Cstop offset='.5' stop-color='%23f6d77a'/%3E%3Cstop offset='1' stop-color='%23e2ac2f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='3' y='10' width='18' height='12' rx='1.5' fill='url(%23r)'/%3E%3Crect x='2' y='7' width='20' height='4.5' rx='1.2' fill='url(%23r)'/%3E%3Crect x='10.5' y='7' width='3' height='15' fill='url(%23g)'/%3E%3Cpath d='M12 7C9 2 4.5 3.5 6.5 6.2 7.6 7.3 10 7 12 7ZM12 7C15 2 19.5 3.5 17.5 6.2 16.4 7.3 14 7 12 7Z' fill='url(%23g)'/%3E%3Crect x='3' y='7.4' width='18' height='1' fill='%23fff' fill-opacity='.35'/%3E%3C/svg%3E");
-}
-
-/* Mouvement réduit (réglage système) : la règle globale d'app-arrondi.css ramène chaque animation
-   à 1 ms, ce qui ferait boucler les décors infinis (neige, guirlande, dorure, boules) à toute
-   vitesse — un clignotement. Ici, ils sont figés : décor présent, mais immobile. */
-@media (prefers-reduced-motion: reduce) {
-    body::before,
-    body::after,
-    .header-divider,
-    .brand-title,
-    .login h1,
-    .login::before,
-    .login-logo,
-    .boot-logo,
-    .loading::before,
-    .settings-gear .gear-button:hover,
-    .card .cancelled-badge.status-live::before,
-    .app-shell > p.empty::before,
-    .app-shell > p.confirmation::before,
-    .push-banner::before {
-        animation: none !important;
-    }
 }
 
 /* Champs de saisie (connexion, formulaires, Profil) : au focus, anneau doré avec un halo doux
@@ -801,13 +779,6 @@ textarea {
     96% { transform: rotate(-3deg); }
 }
 
-.push-banner-actions button.secondary {
-    background:
-        linear-gradient(180deg, rgba(255, 255, 255, .28), transparent 60%),
-        var(--soft-fill);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
-}
-
 /* Bandeau d'erreur : reste un bandeau d'erreur (teinte --absent), seulement passé en verre —
    aucun décor festif sur un message d'échec. */
 .app-shell > p.error {
@@ -815,11 +786,6 @@ textarea {
         linear-gradient(180deg, var(--card-gloss), transparent 70%),
         color-mix(in srgb, var(--absent) 12%, var(--surface));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--absent) 25%, transparent);
-}
-
-:root {
-    /* Clochette : cloche dorée brillante, nœud rouge, battant. */
-    --bell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 26'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fff1c2'/%3E%3Cstop offset='.45' stop-color='%23e2ac2f'/%3E%3Cstop offset='1' stop-color='%23855a00'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M12 4C7.5 4 6 8 6 12V16L3.5 20H20.5L18 16V12C18 8 16.5 4 12 4Z' fill='url(%23g)'/%3E%3Ccircle cx='12' cy='21.5' r='2.3' fill='%23b07a10'/%3E%3Cpath d='M12 4C10 1.5 7 1.5 7.5 3.5 8 4.8 10.5 4.4 12 4ZM12 4C14 1.5 17 1.5 16.5 3.5 16 4.8 13.5 4.4 12 4Z' fill='%23c4243f'/%3E%3Ccircle cx='12' cy='4' r='1.4' fill='%23a51d35'/%3E%3Cpath d='M8.5 9C9 7 10 6 11 5.6' stroke='%23fff' stroke-opacity='.6' stroke-width='1.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
 /* Formulaires en carte (Annuler des Entraînements, Administration) : même reflet que les cartes ;
@@ -846,18 +812,6 @@ textarea {
 .profile-panel input,
 .login input {
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, .06);
-}
-
-/* Bascules secondaires (Bloquer, Anonymiser…) : verre, comme les autres boutons fantômes. */
-.block-toggle {
-    background:
-        linear-gradient(180deg, rgba(255, 255, 255, .28), transparent 60%),
-        var(--soft-fill);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent), inset 0 1px 0 rgba(255, 255, 255, .4);
-}
-
-:root {
-    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23c99520' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 /* Sélection de Match : cases à cocher en boules de Noël. Toujours un vrai <input type=checkbox>
@@ -896,23 +850,12 @@ textarea {
     box-shadow: inset 3px 0 0 var(--gold-2);
 }
 
-.selection-actions button {
-    background:
-        linear-gradient(180deg, rgba(255, 255, 255, .28), transparent 60%),
-        var(--soft-fill);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent), inset 0 1px 0 rgba(255, 255, 255, .4);
-}
-
 .double-selection-dropdown {
     background: color-mix(in srgb, var(--surface-raised) 85%, transparent);
     -webkit-backdrop-filter: blur(18px);
     backdrop-filter: blur(18px);
     border: 1px solid color-mix(in srgb, var(--gold-2) 40%, transparent);
     animation: pop-in 240ms cubic-bezier(.34, 1.56, .64, 1);
-}
-
-:root {
-    --check-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath d='M1.5 5.2 4.5 8 10.5 1.8' fill='none' stroke='%232a1a00' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 /* Arrivée des listes en cascade (à la Things / Météo d'Apple) : chaque carte monte en fondu,
@@ -986,15 +929,78 @@ textarea {
     opacity: .4;
 }
 
-.restore-row button,
-.card .cancelled-badge.status-finished {
-    background:
-        linear-gradient(180deg, rgba(255, 255, 255, .28), transparent 60%),
-        var(--soft-fill);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent), inset 0 1px 0 rgba(255, 255, 255, .4);
+/* Grand écran : les marges de part et d'autre de la colonne restaient vides. On y pose un bokeh —
+   lumières de guirlande floues, comme hors-champ d'une photo — uniquement près des bords, loin
+   du contenu. Dégradés radiaux doux (pas de filter: blur, coûteux), couche fixe sous le contenu. */
+@media (min-width: 900px) {
+    .app-shell::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background:
+            radial-gradient(circle at 4% 18%, color-mix(in srgb, var(--gold-2) var(--bokeh), transparent) 0 34px, transparent 60px),
+            radial-gradient(circle at 9% 46%, color-mix(in srgb, var(--berry) var(--bokeh), transparent) 0 22px, transparent 44px),
+            radial-gradient(circle at 3% 74%, color-mix(in srgb, var(--pine) var(--bokeh), transparent) 0 40px, transparent 70px),
+            radial-gradient(circle at 11% 90%, color-mix(in srgb, var(--gold-1) var(--bokeh), transparent) 0 18px, transparent 36px),
+            radial-gradient(circle at 96% 26%, color-mix(in srgb, var(--pine) var(--bokeh), transparent) 0 30px, transparent 56px),
+            radial-gradient(circle at 91% 58%, color-mix(in srgb, var(--gold-2) var(--bokeh), transparent) 0 24px, transparent 46px),
+            radial-gradient(circle at 97% 82%, color-mix(in srgb, var(--berry) var(--bokeh), transparent) 0 36px, transparent 64px),
+            radial-gradient(circle at 89% 8%, color-mix(in srgb, var(--gold-1) var(--bokeh), transparent) 0 16px, transparent 32px);
+    }
 }
 
-:root {
-    /* Cristaux de givre : quelques branches fines qui partent du coin haut gauche. */
-    --frost-crystals: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160' fill='none' stroke='%23000' stroke-linecap='round'%3E%3Cpath d='M0 20 50 32 M18 24 26 12 M30 27 40 16 M18 24 24 34 M34 28 38 40' stroke-width='1.4'/%3E%3Cpath d='M22 0 30 46 M25 16 36 22 M27 28 16 34 M28 36 38 42' stroke-width='1.2'/%3E%3Cpath d='M0 52 28 60 M12 55 16 48 M12 55 18 62' stroke-width='1'/%3E%3Cpath d='M56 0 62 22 M58 10 66 8 M59 14 52 18' stroke-width='1'/%3E%3C/svg%3E");
+/* Détails de finition : texte sélectionné surligné en or pâle, barre de défilement (ordinateur)
+   fine, au pouce en sucre d'orge sur une piste transparente. */
+::selection {
+    background: color-mix(in srgb, var(--gold-1) 55%, transparent);
+    color: var(--ink);
+}
+
+/* Firefox (pas de ::-webkit-scrollbar) : barre fine dorée. Réservé à lui : dans Chromium,
+   scrollbar-color désactive les pseudo-éléments ci-dessous, et donc le sucre d'orge. */
+@supports not selector(::-webkit-scrollbar) {
+    html {
+        scrollbar-width: thin;
+        scrollbar-color: var(--gold-2) transparent;
+    }
+}
+
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background:
+        repeating-linear-gradient(-45deg, var(--berry) 0 6px, #fff 6px 12px) padding-box;
+}
+
+/* Mouvement réduit (réglage système) : la règle globale d'app-arrondi.css ramène chaque animation
+   à 1 ms, ce qui ferait boucler les décors infinis (neige, guirlande, dorure, boules) à toute
+   vitesse — un clignotement. Ici, ils sont figés : décor présent, mais immobile. */
+@media (prefers-reduced-motion: reduce) {
+    body::before,
+    body::after,
+    .header-divider,
+    .brand-title,
+    .login h1,
+    .login::before,
+    .login-logo,
+    .boot-logo,
+    .loading::before,
+    .settings-gear .gear-button:hover,
+    .card .cancelled-badge.status-live::before,
+    .app-shell > p.empty::before,
+    .app-shell > p.confirmation::before,
+    .push-banner::before {
+        animation: none !important;
+    }
 }
