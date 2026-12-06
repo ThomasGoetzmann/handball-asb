@@ -35,6 +35,7 @@
     /* Flocons : discrets sur la neige claire (teinte or pâle), francs sur la nuit de sapin. */
     --flake: rgba(176, 122, 16, .22);
     --snow-cap: #ffffff;
+    --snow-shadow: rgba(70, 100, 130, .35);
     /* Reflet en haut des cartes : franc sur blanc, très léger sur la nuit de sapin. */
     --card-gloss: rgba(255, 255, 255, .55);
     /* Halo des ampoules de la guirlande : nul de jour (il dessinait un anneau), visible la nuit. */
@@ -69,6 +70,7 @@
     --unknown-text: #b9c4bc;
     --flake: rgba(255, 255, 255, .55);
     --snow-cap: #bccdc6;
+    --snow-shadow: rgba(0, 0, 0, .25);
     --card-gloss: rgba(255, 255, 255, .06);
     --bulb-glow: 35%;
     --bokeh: 22%;
@@ -102,6 +104,7 @@
         --unknown-text: #b9c4bc;
         --flake: rgba(255, 255, 255, .55);
     --snow-cap: #bccdc6;
+    --snow-shadow: rgba(0, 0, 0, .25);
     --card-gloss: rgba(255, 255, 255, .06);
     --bulb-glow: 35%;
     --bokeh: 22%;

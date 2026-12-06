@@ -196,7 +196,9 @@ body::after {
         radial-gradient(ellipse 12px 6px at 50% 100%, var(--snow-cap) 98%, transparent) 19px 2px / 37px 8px repeat-x,
         radial-gradient(ellipse 9px 4px at 50% 100%, var(--snow-cap) 98%, transparent) 8px 4px / 29px 8px repeat-x;
     border-radius: 6px 6px 0 0;
-    filter: drop-shadow(0 -1px 1px rgba(0, 0, 0, .08));
+    /* Ombre bleutée (--snow-shadow) : sans elle, la neige blanche disparaît sur la tab-bar
+       crème du thème clair. */
+    filter: drop-shadow(0 -1px 1.5px var(--snow-shadow));
 }
 
 /* Bonnet de Père Noël posé de travers sur le coin du losange A.S.B (SVG en ligne : pointe
@@ -574,6 +576,7 @@ button,
    --soft-fill. Seule recette « verre » des boutons du fichier : un nouveau bouton fantôme s'ajoute
    à cette liste. */
 .push-banner-actions button.secondary,
+.user-name,
 .block-toggle,
 .selection-actions button,
 .restore-row button,
@@ -643,8 +646,10 @@ button,
     content: "★ ";
 }
 
-/* Membres (Inscrire, fiche Membre) : puces inactives et bouton secondaire en verre, accordéon
-   des Rôles en encart givré à liseré or. */
+/* Puces inactives (filtres Équipe/Compétition, Rôles du Membre) et bouton secondaire en verre ;
+   accordéon des Rôles en encart givré à liseré or. */
+.team-selector button:not(.active),
+.competition-selector button:not(.active),
 .member-role-chips .chip:not(.active),
 .member-wizard-nav .member-wizard-btn-secondary {
     background:
@@ -983,6 +988,62 @@ textarea {
         repeating-linear-gradient(-45deg, var(--berry) 0 6px, #fff 6px 12px) padding-box;
 }
 
+/* Connexion : l'erreur (« Une erreur est survenue ») flottait en texte nu sous la carte ; elle
+   prend le bandeau d'erreur en verre teinté --absent du reste de l'app. */
+.login .error {
+    margin: 12px 0 0;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    background:
+        linear-gradient(180deg, var(--card-gloss), transparent 70%),
+        color-mix(in srgb, var(--absent) 12%, var(--surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--absent) 25%, transparent);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* Bouton doré en cours d'envoi (désactivé) : au lieu de seulement pâlir, un reflet doré le
+   parcourt en boucle — « ça travaille ». */
+.login button:disabled,
+.profile-panel > button:disabled,
+.cancellation-form > button:disabled,
+.manual-training-form > button:disabled {
+    background:
+        linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%) 0 0 / 250% 100%,
+        linear-gradient(180deg, var(--gold-1), var(--gold-2) 55%, var(--gold-3));
+    animation: sheen 1.2s linear infinite;
+}
+
+@keyframes sheen {
+    from { background-position: 100% 0, 0 0; }
+    to { background-position: -150% 0, 0 0; }
+}
+
+/* Survol à la souris (ordinateur uniquement : hover: hover) : une carte active se soulève de 2px
+   et son ombre s'allonge, comme une carte qu'on prend en main. Par top, pas par transform : un
+   transform ferait de la carte le repère des position: fixed de ses descendants, et le calque
+   plein écran du menu ⋯ (.menu-backdrop) n'en couvrirait plus que la carte. */
+@media (hover: hover) {
+    .card-list > .card:not(.muted) {
+        position: relative;
+        top: 0;
+        transition: top 200ms ease, box-shadow 200ms ease;
+    }
+
+    .card-list > .card:not(.muted):hover {
+        top: -2px;
+        box-shadow: var(--card-shadow), 0 14px 30px rgba(0, 0, 0, .12);
+    }
+
+    .card-list > .card:first-child:not(.muted):hover {
+        box-shadow:
+            inset 0 3px 0 var(--berry),
+            var(--card-shadow),
+            0 0 0 1px color-mix(in srgb, var(--berry) 18%, transparent),
+            0 14px 30px rgba(0, 0, 0, .12);
+    }
+}
+
 /* Mouvement réduit (réglage système) : la règle globale d'app-arrondi.css ramène chaque animation
    à 1 ms, ce qui ferait boucler les décors infinis (neige, guirlande, dorure, boules) à toute
    vitesse — un clignotement. Ici, ils sont figés : décor présent, mais immobile. */
@@ -1000,7 +1061,8 @@ textarea {
     .card .cancelled-badge.status-live::before,
     .app-shell > p.empty::before,
     .app-shell > p.confirmation::before,
-    .push-banner::before {
+    .push-banner::before,
+    button:disabled {
         animation: none !important;
     }
 }
