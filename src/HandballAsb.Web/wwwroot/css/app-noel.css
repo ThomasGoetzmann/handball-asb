@@ -527,3 +527,162 @@ button,
 :root {
     --snowman: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 72'%3E%3Cdefs%3E%3CradialGradient id='s' cx='.35' cy='.3' r='.8'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23d5e2ea'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='28' cy='54' r='17' fill='url(%23s)'/%3E%3Ccircle cx='28' cy='28' r='12' fill='url(%23s)'/%3E%3Cpath d='M18 37 Q28 42 38 37 L39 40 Q28 46 17 40Z' fill='%23c4243f'/%3E%3Cpath d='M33 39 L37 49 L33 50 L30 41Z' fill='%23a51d35'/%3E%3Cg fill='%231b1512' stroke='%23fff' stroke-opacity='.45' stroke-width='.8'%3E%3Crect x='20' y='2' width='16' height='13' rx='2'/%3E%3Crect x='17' y='14' width='22' height='3' rx='1.5'/%3E%3C/g%3E%3Crect x='20' y='10' width='16' height='3' fill='%23c4243f'/%3E%3Ccircle cx='24' cy='25' r='1.6' fill='%231b1512'/%3E%3Ccircle cx='32' cy='25' r='1.6' fill='%231b1512'/%3E%3Cpath d='M28 28 L36 30 L28 31Z' fill='%23f08a24'/%3E%3Ccircle cx='28' cy='50' r='1.6' fill='%231b1512'/%3E%3Ccircle cx='28' cy='58' r='1.6' fill='%231b1512'/%3E%3C/svg%3E");
 }
+
+/* Cartes Match : l'adversaire, titre de la carte, passe en feuille d'or comme le titre de l'app
+   (sans le reflet animé : une seule dorure qui bouge à l'écran suffit). */
+.card .club-name {
+    background: linear-gradient(180deg, var(--foil-2), var(--foil-1) 70%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+/* Pastilles Équipe/Compétition en étiquettes de cadeau : fond doré brillant, liseré or, et un
+   petit œillet (rond évidé) côté gauche, comme le trou d'une étiquette. */
+.team-pill,
+.competition-pill {
+    position: relative;
+    padding-left: 16px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--gold-1) 30%, transparent), color-mix(in srgb, var(--gold-2) 18%, transparent));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold-2) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+
+.team-pill::before,
+.competition-pill::before {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    width: 5px;
+    height: 5px;
+    margin-top: -2.5px;
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold-3) 60%, transparent);
+}
+
+/* Boutons et pastilles « fantômes » (Domicile/Extérieur, chevron, ✎/✕, ⋯, copie, Sélectionner
+   les joueurs) : verre (reflet haut, liseré clair) sur leur fond --soft-fill. */
+.card .venue,
+.card .chevron,
+.responded-row button,
+.menu-trigger,
+.calendrier-copy,
+.select-players-btn {
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, .28), transparent 60%),
+        var(--soft-fill);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent), inset 0 1px 0 rgba(255, 255, 255, .4);
+}
+
+/* « En cours » : le point pulsé devient une ampoule de guirlande verte qui scintille avec un
+   halo. */
+.card .cancelled-badge.status-live::before {
+    width: 8px;
+    height: 8px;
+    background: radial-gradient(circle at 35% 30%, #c9ffc0, var(--present) 70%);
+    box-shadow: 0 0 6px 1px color-mix(in srgb, var(--present) 70%, transparent);
+    animation: bulb 1.4s ease-in-out infinite;
+}
+
+@keyframes bulb {
+    50% { opacity: .45; box-shadow: 0 0 1px 0 color-mix(in srgb, var(--present) 40%, transparent); }
+}
+
+/* Tableaux (Membres, Statistiques, Adhésions du Profil) : en-tête en ruban doré brillant, lignes
+   alternées à peine teintées (lecture d'une longue liste), survol or. */
+.members-table th,
+.memberships-table th {
+    background:
+        linear-gradient(180deg, var(--card-gloss), transparent 70%),
+        color-mix(in srgb, var(--gold-2) 16%, var(--surface));
+    color: color-mix(in srgb, var(--accent) 75%, var(--ink));
+    border-bottom: 1px solid color-mix(in srgb, var(--gold-2) 35%, transparent);
+}
+
+.members-table tbody tr:nth-child(even),
+.memberships-table tbody tr:nth-child(even) {
+    background: color-mix(in srgb, var(--ink) 2.5%, transparent);
+}
+
+.members-table tbody tr:hover,
+.memberships-table tbody tr:hover {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+/* Titres d'écran (« Préférences », « Statistiques »…) et de section : brin de houx en tête,
+   rappel discret du décor de la feuille modale. */
+.panel-header b::before,
+.section-heading::before {
+    content: "";
+    display: inline-block;
+    width: 22px;
+    height: 13px;
+    margin-right: 6px;
+    vertical-align: -1px;
+    background: var(--holly) center / contain no-repeat;
+}
+
+/* Pastille Admin : étoile dorée de cime de sapin, en or brillant. */
+.admin-badge {
+    background: linear-gradient(180deg, var(--gold-1), var(--gold-2) 55%, var(--gold-3));
+    color: var(--on-accent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 2px 6px rgba(176, 122, 16, .3);
+}
+
+.admin-badge::before {
+    content: "★ ";
+}
+
+/* Membres (Inscrire, fiche Membre) : puces inactives et bouton secondaire en verre, accordéon
+   des Rôles en encart givré à liseré or. */
+.member-role-chips .chip:not(.active),
+.member-wizard-nav .member-wizard-btn-secondary {
+    background:
+        linear-gradient(180deg, var(--card-gloss), transparent 70%),
+        var(--surface);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 1px 3px rgba(0, 0, 0, .06);
+}
+
+.member-role-accordion {
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+    box-shadow: inset 3px 0 0 var(--gold-2), var(--card-shadow);
+}
+
+/* Confirmation (« Membre inscrit », « Annulation enregistrée »…) : bandeau en carte de vœux —
+   petit cadeau en tête et confettis or/rouge/vert au bord droit, loin du texte. */
+.app-shell > p.confirmation {
+    position: relative;
+    padding-left: 46px;
+    background:
+        radial-gradient(circle, var(--gold-2) 0 1.5px, transparent 2px) 97% 22% / 6px 6px no-repeat,
+        radial-gradient(circle, var(--berry) 0 1.5px, transparent 2px) 90% 80% / 6px 6px no-repeat,
+        radial-gradient(circle, var(--pine) 0 1.5px, transparent 2px) 99% 62% / 6px 6px no-repeat,
+        radial-gradient(circle, var(--gold-1) 0 1.2px, transparent 1.7px) 93% 45% / 6px 6px no-repeat,
+        linear-gradient(180deg, var(--card-gloss), transparent 70%),
+        color-mix(in srgb, var(--present) 12%, var(--surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--present) 25%, transparent);
+}
+
+.app-shell > p.confirmation::before {
+    content: "";
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    width: 22px;
+    height: 22px;
+    margin-top: -12px;
+    background: var(--gift) center / contain no-repeat;
+    animation: hop 2.2s ease-in-out infinite;
+}
+
+@keyframes hop {
+    0%, 70%, 100% { transform: translateY(0); }
+    80% { transform: translateY(-4px) rotate(-6deg); }
+    90% { transform: translateY(0) rotate(3deg); }
+}
+
+:root {
+    /* Paquet cadeau : boîte rouge brillante, ruban et nœud dorés. */
+    --gift: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='r' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ef4b5f'/%3E%3Cstop offset='1' stop-color='%239b1530'/%3E%3C/linearGradient%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23b07a10'/%3E%3Cstop offset='.5' stop-color='%23f6d77a'/%3E%3Cstop offset='1' stop-color='%23e2ac2f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='3' y='10' width='18' height='12' rx='1.5' fill='url(%23r)'/%3E%3Crect x='2' y='7' width='20' height='4.5' rx='1.2' fill='url(%23r)'/%3E%3Crect x='10.5' y='7' width='3' height='15' fill='url(%23g)'/%3E%3Cpath d='M12 7C9 2 4.5 3.5 6.5 6.2 7.6 7.3 10 7 12 7ZM12 7C15 2 19.5 3.5 17.5 6.2 16.4 7.3 14 7 12 7Z' fill='url(%23g)'/%3E%3Crect x='3' y='7.4' width='18' height='1' fill='%23fff' fill-opacity='.35'/%3E%3C/svg%3E");
+}
