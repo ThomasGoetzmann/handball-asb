@@ -638,10 +638,42 @@ a {
     color: var(--ink);
 }
 
+/* Statut d'un Rdv en pastille (refonte UI moderne) : Annulé en --absent teinté (classe seule),
+   Terminé en neutre (.status-finished), En cours en --present avec un point pulsé (.status-live). */
 .card .cancelled-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--absent) 12%, transparent);
     font-size: 12px;
     color: var(--absent-text);
     font-weight: 700;
+}
+
+.card .cancelled-badge.status-finished {
+    background: var(--soft-fill);
+    color: var(--muted);
+}
+
+.card .cancelled-badge.status-live {
+    background: color-mix(in srgb, var(--present) 14%, transparent);
+    color: var(--present-text);
+}
+
+.card .cancelled-badge.status-live::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    50% { opacity: .3; }
 }
 
 /* Résumé replié en puces à pastille de couleur (refonte UI moderne). font-size: 0 masque les

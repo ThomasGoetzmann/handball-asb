@@ -38,13 +38,13 @@
     }
     else if (Match.InProgress)
     {
-        <div class="cancelled-badge">En cours</div>
+        <div class="cancelled-badge status-live">En cours</div>
     }
     else if (Match.Finished)
     {
         @* Distinct d'Annulé (texte différent) : le Match a bien eu lieu, il n'est en lecture seule
            que parce qu'il est passé (issue #137). *@
-        <div class="cancelled-badge">Terminé</div>
+        <div class="cancelled-badge status-finished">Terminé</div>
     }
 
     @* Menu secondaire (Entraîneur/Admin), même pattern que TrainingCard (issue #71). "Modifier"

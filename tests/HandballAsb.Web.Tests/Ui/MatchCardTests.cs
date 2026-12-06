@@ -88,7 +88,10 @@ public sealed class MatchCardTests : ComponentTestContext
         var cut = RenderCard(match, isPlayer: true, isCoachOrAdmin: false);
 
         // Assert
-        Assert.Equal("En cours", cut.Find(".cancelled-badge").TextContent);
+        var badge = cut.Find(".cancelled-badge");
+        Assert.Multiple(
+            () => Assert.Equal("En cours", badge.TextContent),
+            () => Assert.Contains("status-live", badge.ClassList));
     }
 
     [Fact]
@@ -101,7 +104,10 @@ public sealed class MatchCardTests : ComponentTestContext
         var cut = RenderCard(match, isPlayer: true, isCoachOrAdmin: false);
 
         // Assert
-        Assert.Equal("Terminé", cut.Find(".cancelled-badge").TextContent);
+        var badge = cut.Find(".cancelled-badge");
+        Assert.Multiple(
+            () => Assert.Equal("Terminé", badge.TextContent),
+            () => Assert.Contains("status-finished", badge.ClassList));
     }
 
     [Fact]
