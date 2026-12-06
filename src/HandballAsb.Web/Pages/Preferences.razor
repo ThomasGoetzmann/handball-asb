@@ -1,6 +1,7 @@
 @page "/preferences"
 @layout AppLayout
 @inherits AuthenticatedPageBase
+@using HandballAsb.Web.Components.Preferences
 @using HandballAsb.Web.Device
 @using HandballAsb.Web.Home
 @using HandballAsb.Web.Matches
@@ -29,60 +30,11 @@ else
     </div>
 
     <div class="preferences-panel">
-        <span class="settings-section-title">Horizon des Matchs</span>
-        <div class="preferences-options">
-            @foreach (var horizon in HorizonOptions)
-            {
-                <button type="button" class="@(_currentHorizon == horizon.Value ? "active" : "")"
-                        @onclick="() => SetHorizon(horizon.Value)">
-                    @(_currentHorizon == horizon.Value ? "✓ " : "")@horizon.Label
-                </button>
-            }
-        </div>
-
-        <span class="settings-section-title">Cacher les rdv passés</span>
-        <div class="preferences-options">
-            @foreach (var pastVisibility in PastVisibilityOptions)
-            {
-                <button type="button" class="@(_currentPastVisibility == pastVisibility.Value ? "active" : "")"
-                        @onclick="() => SetPastVisibility(pastVisibility.Value)">
-                    @(_currentPastVisibility == pastVisibility.Value ? "✓ " : "")@pastVisibility.Label
-                </button>
-            }
-        </div>
-
-        <span class="settings-section-title">Thème</span>
-        <div class="preferences-options">
-            @foreach (var theme in ThemeOptions)
-            {
-                <button type="button" class="@(_currentTheme == theme.Value ? "active" : "")"
-                        @onclick="() => SetTheme(theme.Value)">
-                    @(_currentTheme == theme.Value ? "✓ " : "")@theme.Label
-                </button>
-            }
-        </div>
-
-        <span class="settings-section-title">Style</span>
-        <div class="preferences-options">
-            @foreach (var style in StyleOptions)
-            {
-                <button type="button" class="@(_currentStyle == style.Value ? "active" : "")"
-                        @onclick="() => SetStyle(style.Value)">
-                    @(_currentStyle == style.Value ? "✓ " : "")@style.Label
-                </button>
-            }
-        </div>
-
-        <span class="settings-section-title">Page d'accueil par défaut</span>
-        <div class="preferences-options">
-            @foreach (var homeView in HomeViewOptions)
-            {
-                <button type="button" class="@(_currentHomeView == homeView.Value ? "active" : "")"
-                        @onclick="() => SetHomeView(homeView.Value)">
-                    @(_currentHomeView == homeView.Value ? "✓ " : "")@homeView.Label
-                </button>
-            }
-        </div>
+        <PreferenceSegments TValue="MatchDisplayHorizon" Title="Horizon des Matchs" Icon="bi-calendar-range" Choices="HorizonOptions" Value="_currentHorizon" OnSelected="SetHorizon" />
+        <PreferenceSegments TValue="PastRdvVisibilityPreference" Title="Cacher les rdv passés" Icon="bi-eye-slash" Choices="PastVisibilityOptions" Value="_currentPastVisibility" OnSelected="SetPastVisibility" />
+        <PreferenceSegments TValue="ThemePreference" Title="Thème" Icon="bi-palette" Choices="ThemeOptions" Value="_currentTheme" OnSelected="SetTheme" />
+        <PreferenceSegments TValue="StylePreference" Title="Style" Icon="bi-brush" Choices="StyleOptions" Value="_currentStyle" OnSelected="SetStyle" />
+        <PreferenceSegments TValue="HomeViewPreference" Title="Page d'accueil par défaut" Icon="bi-house" Choices="HomeViewOptions" Value="_currentHomeView" OnSelected="SetHomeView" />
 
         @if (_pushAvailability == PushAvailability.Available)
         {
@@ -120,41 +72,41 @@ else
     private bool _enablingPush;
     private string? _pushError;
 
-    private static readonly (MatchDisplayHorizon Value, string Label)[] HorizonOptions =
+    private static readonly PreferenceChoice<MatchDisplayHorizon>[] HorizonOptions =
     [
-        (MatchDisplayHorizon.OneMonth, "1 mois"),
-        (MatchDisplayHorizon.ThreeMonths, "3 mois"),
-        (MatchDisplayHorizon.WholeSeason, "Toute la saison"),
+        new(MatchDisplayHorizon.OneMonth, "1 mois", PreferencePreviews.Months(1)),
+        new(MatchDisplayHorizon.ThreeMonths, "3 mois", PreferencePreviews.Months(3)),
+        new(MatchDisplayHorizon.WholeSeason, "Toute la saison", PreferencePreviews.Months(12)),
     ];
 
-    private static readonly (PastRdvVisibilityPreference Value, string Label)[] PastVisibilityOptions =
+    private static readonly PreferenceChoice<PastRdvVisibilityPreference>[] PastVisibilityOptions =
     [
-        (PastRdvVisibilityPreference.NextDay, "Dès le lendemain"),
-        (PastRdvVisibilityPreference.OneDayLater, "Après 1 jour"),
-        (PastRdvVisibilityPreference.OneWeekLater, "Après une semaine"),
-        (PastRdvVisibilityPreference.OneMonthLater, "Après un mois"),
-        (PastRdvVisibilityPreference.Never, "Jamais"),
+        new(PastRdvVisibilityPreference.NextDay, "Dès le lendemain", PreferencePreviews.Marker(10)),
+        new(PastRdvVisibilityPreference.OneDayLater, "Après 1 jour", PreferencePreviews.Marker(20)),
+        new(PastRdvVisibilityPreference.OneWeekLater, "Après une semaine", PreferencePreviews.Marker(34)),
+        new(PastRdvVisibilityPreference.OneMonthLater, "Après un mois", PreferencePreviews.Marker(48)),
+        new(PastRdvVisibilityPreference.Never, "Jamais", PreferencePreviews.Marker(60)),
     ];
 
-    private static readonly (ThemePreference Value, string Label)[] ThemeOptions =
+    private static readonly PreferenceChoice<ThemePreference>[] ThemeOptions =
     [
-        (ThemePreference.Auto, "Auto"),
-        (ThemePreference.Light, "Clair"),
-        (ThemePreference.Dark, "Sombre"),
+        new(ThemePreference.Auto, "Auto", PreferencePreviews.ThemeAuto),
+        new(ThemePreference.Light, "Clair", PreferencePreviews.ThemeLight),
+        new(ThemePreference.Dark, "Sombre", PreferencePreviews.ThemeDark),
     ];
 
-    private static readonly (StylePreference Value, string Label)[] StyleOptions =
+    private static readonly PreferenceChoice<StylePreference>[] StyleOptions =
     [
-        (StylePreference.Rectangulaire, "Classique"),
-        (StylePreference.Arrondi, "Moderne"),
-        (StylePreference.Noel, "Noël"),
+        new(StylePreference.Rectangulaire, "Classique", PreferencePreviews.StyleClassic),
+        new(StylePreference.Arrondi, "Moderne", PreferencePreviews.StyleRounded),
+        new(StylePreference.Noel, "Noël", PreferencePreviews.StyleNoel),
     ];
 
-    private static readonly (HomeViewPreference Value, string Label)[] HomeViewOptions =
+    private static readonly PreferenceChoice<HomeViewPreference>[] HomeViewOptions =
     [
-        (HomeViewPreference.Trainings, "Entraînement"),
-        (HomeViewPreference.Matches, "Match"),
-        (HomeViewPreference.Calendrier, "Calendrier"),
+        new(HomeViewPreference.Trainings, "Entraînement", PreferencePreviews.HomeTrainings),
+        new(HomeViewPreference.Matches, "Match", PreferencePreviews.HomeMatches),
+        new(HomeViewPreference.Calendrier, "Calendrier", PreferencePreviews.HomeCalendrier),
     ];
 
     protected override void OnInitialized()
