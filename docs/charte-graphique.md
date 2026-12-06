@@ -20,9 +20,10 @@ Identité du club mesurée sur les visuels de référence : orange vif (~`#ED5A0
 - Nom du club adverse sur une Carte Match (voir [Disposition de carte](#disposition-de-carte-match--entraînement))
 - Pastille de compétition (SM1/SM2)
 - Icône Domicile/Extérieur, **uniquement** quand le Match est à l'extérieur (déplacement) — l'icône Domicile reste en `--ink`
-- Icône + liseré de l'onglet actif (tab-bar Entraînement/Match)
-- Boutons d'action primaires (ex. connexion)
-- Bouton ← Retour d'un panneau plein écran (Inviter, Annuler des Entraînements)
+- Icône, libellé et pastille teintée de l'onglet actif (tab-bar ; liseré jusqu'à la [refonte UI moderne](#refonte-ui-moderne-v2))
+- Boutons d'action primaires (ex. connexion, « + Créer », « + Inscrire »)
+- Liseré gauche d'une carte Weekend (Calendrier), anneau de focus clavier, option active d'une liste de Préférences, ligne sélectionnée de la Sélection de Match (fond teinté)
+- ~~Bouton ← Retour d'un panneau plein écran~~ : passé en pastille fantôme `--ink` (`--accent` au survol) avec la refonte UI moderne
 
 **Non-usages** : jamais pour "Présent"/"Absent" (restent vert/rouge sémantiques), ni pour le libellé "Domicile"/"Extérieur" lui-même (reste `--ink` en gras — seule son icône change de couleur).
 
@@ -80,6 +81,8 @@ Méthode utilisée pour dériver les 5 nuances "Olivier" à "Menthe" : même sat
 
 ## Ton général
 
+> Remplacé par la [refonte UI moderne](#refonte-ui-moderne-v2) : rayons 14px/10px/pastille entière. Conservé ci-dessous pour l'historique de la décision v1.
+
 - **Cadres légèrement arrondis** (`--radius`, 3px) : cartes, badges, boutons, chevron, icône réglages — nettement moins arrondi que le scaffold initial (16px/10px/6-8px), mais pas des angles droits pour autant (testé, jugé trop dur).
 - **Pastilles rondes** (`--radius-pill`, 8px) : réservé à la pastille de compétition (SM1/SM2) et à toute future puce de statut ronde — reste sensiblement plus arrondie que le reste, comme dans le scaffold initial.
 
@@ -97,6 +100,8 @@ Pas une décision de charte graphique au sens strict, mais actée pendant ce tic
 
 ## Contraste des cartes (#66)
 
+> Remplacé par la [refonte UI moderne](#refonte-ui-moderne-v2) : liseré translucide + ombre douce dans les deux thèmes, plus de cadre `--ink` ni de bordure `--accent`. Conservé ci-dessous pour l'historique.
+
 Une fois la charte en usage réel, le contraste carte/fond restait trop faible (carte qui se fond dans le fond, clair comme sombre) — retravaillé dans [Contraste : cartes Match/Entraînement vs fond (blanc/noir)](https://github.com/ThomasGoetzmann/handball-asb/issues/66) à partir d'un prototype comparant plusieurs teintes de gris et styles de bordure/ombre (branche [`prototype/issue-66-contraste-cartes`](https://github.com/ThomasGoetzmann/handball-asb/tree/prototype/issue-66-contraste-cartes), fichiers `index.html` et `index-sombre.html`).
 
 **Décision retenue**, portée par de nouveaux tokens `--card-border`/`--card-shadow` (theme.css) — le traitement qui détache le mieux la carte du fond diffère entre les deux thèmes :
@@ -113,3 +118,32 @@ Une piste beige plus chaude (`#ece3d6` en clair) a été écartée en cours de r
 - `theme.css` définit déjà tous les tokens ci-dessus (clair + sombre, voir son en-tête) ; ce ticket ne les a pas câblés sur les composants, seulement posés.
 - `app.css` contient encore des couleurs neutres en dur héritées du scaffold (`#fff`, `#fafafa`, `#999`, `#f2f2f2`) à remplacer par `--surface`/`--line`/`--bg` où pertinent, et des rayons en dur (16px/10px/6-8px) à remplacer par `var(--radius)`/`var(--radius-pill)`.
 - Ne pas réintroduire une confusion entre `--accent` et `--present-text` : avant ce ticket, les deux tokens portaient la même valeur (vert) dans le scaffold initial — ce n'est plus le cas, `--accent` est maintenant l'orange de marque.
+
+## Refonte UI moderne (v2)
+
+Branche `ui/modern-redesign`. Garde l'identité v1 (orange `--accent`, noir quasi pur, Chivo 900 en titres, police système pour le texte, Bootstrap Icons, palette Basilic/Groseille) et modernise la forme. Chaque étape est un commit à part sur la branche, à revoir et à garder ou écarter une par une.
+
+### Nouveaux tokens (`theme.css`)
+
+| Token | Rôle |
+|---|---|
+| `--radius-lg` (14px) | Cartes, panneaux, tableaux, listes groupées, tab-bar |
+| `--radius` (10px, était 3px) | Boutons pleins, champs de formulaire |
+| `--radius-pill` (999px, était 8px) | Pastilles, puces, boutons fantômes, filtres |
+| `--soft-fill` | Fond des boutons « fantômes » (chevron, ⋯, crayon, Retour) : `--ink` à 7 %, lisible dans les deux thèmes |
+| `--surface-raised` | Ce qui se pose au-dessus des cartes (menus, modale, tab-bar, infobulles) : un cran plus clair que `--surface` en sombre, où l'ombre ne se voit presque pas |
+| `--on-accent` | Texte sur fond plein `--accent` |
+| `--card-border` / `--card-shadow` | Liseré translucide + ombre douce en deux couches, dans les deux thèmes |
+
+`color-scheme` est posé par thème : les contrôles natifs (date, listes déroulantes, défilement) suivent le thème actif.
+
+### Règles de composants
+
+- **Boutons** : trois familles seulement. Primaire (fond `--accent`, sans bordure), fantôme (`--soft-fill`, sans bordure), destructif (fond `--absent`, ex. « Confirmer » la suppression). Plus aucun cadre `--ink`.
+- **Cibles tactiles** : ≥ 44px pour les actions fréquentes (Présent/Absent, champs, lignes de listes) ; champs en 16px pour éviter le zoom automatique iOS.
+- **Statuts de carte** : pastilles distinctes. Annulé (`--absent` teinté), Terminé (neutre), En cours (`--present` avec point pulsé).
+- **Listes groupées** (Préférences, Sélection de Match) : carte arrondie à lignes séparées par un filet, façon réglages mobiles.
+- **Modale** : « bottom sheet » ancrée en bas sur mobile, centrée au-delà de 600px.
+- **Grand écran** (≥ 900px) : listes de cartes Entraînement/Match sur deux colonnes ; les autres écrans gardent la colonne de lecture.
+- **Mouvement** : transitions courtes (≤ 220ms) ; toutes neutralisées sous `prefers-reduced-motion`.
+- **Focus clavier** : anneau `--accent` sur tout élément interactif via `:focus-visible` (jamais au clic).
