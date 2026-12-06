@@ -445,9 +445,33 @@ body {
     font-weight: 700;
 }
 
+/* Résumé replié en puces à pastille de couleur (refonte UI moderne). font-size: 0 masque les
+   virgules séparatrices du balisage (TrainingCard/MatchCard) sans toucher au texte des puces. */
 .summary-line {
-    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+    font-size: 0;
+}
+
+.summary-line > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--soft-fill);
+}
+
+.summary-line > span::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
 }
 
 .present-text {
