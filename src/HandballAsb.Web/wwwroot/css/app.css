@@ -950,32 +950,58 @@ a {
 
 /* En-tête d'un panneau plein écran (ex. Annuler des Entraînements) — reprend .prefs-row du
    prototype issue #6, remplace la liste centrale le temps d'être ouvert. */
+/* Grille 1fr/auto/1fr (refonte UI moderne) : le titre reste centré sur l'écran quelle que soit la
+   largeur du bouton Retour à gauche (avant, space-between le décalait vers la droite). */
 .panel-header {
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
+    gap: 8px;
     margin-bottom: 18px;
+}
+
+.panel-header > :first-child {
+    justify-self: start;
+}
+
+.panel-header > :last-child {
+    justify-self: end;
 }
 
 .panel-header b {
     font-size: 18px;
+    text-align: center;
 }
 
+/* « ← Retour » en pastille fantôme (même famille que les boutons-icônes des cartes). */
 .panel-header button.back,
 .panel-header a.back {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 0 12px;
     border: none;
-    background: transparent;
+    border-radius: var(--radius-pill);
+    background: var(--soft-fill);
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
-    color: var(--accent);
+    color: var(--ink);
     text-decoration: none;
+    white-space: nowrap;
+}
+
+.panel-header button.back:hover,
+.panel-header a.back:hover {
+    color: var(--accent);
 }
 
 /* ✕ de fermeture d'une modale : bouton rond fantôme, comme les autres boutons-icônes. */
 .modal-panel .panel-header button.back {
+    justify-content: center;
     width: 34px;
     height: 34px;
+    padding: 0;
     border-radius: var(--radius-pill);
     background: var(--soft-fill);
     color: var(--ink);
@@ -999,6 +1025,8 @@ a {
 .modal-panel .manual-training-form {
     padding: 0;
     border: none;
+    background: none;
+    box-shadow: none;
 }
 
 .manual-training-form label,
