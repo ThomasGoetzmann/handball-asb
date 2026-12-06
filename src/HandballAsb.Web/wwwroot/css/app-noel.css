@@ -1190,6 +1190,29 @@ textarea {
     }
 }
 
+/* Tour 3 — Tab-bar : verre teinté sapin (une pointe de vert) avec liseré rouge baie sous la
+   congère, comme une guirlande de houx posée sur le rebord. */
+.tab-bar {
+    border-color: color-mix(in srgb, var(--pine) 35%, transparent);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .16), 0 0 0 1px color-mix(in srgb, var(--berry) 14%, transparent);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .tab-bar {
+        background: color-mix(in srgb, color-mix(in srgb, var(--pine) 10%, var(--surface-raised)) 74%, transparent);
+    }
+}
+
+/* Tour 4 — Titres : le brin de houx des intitulés d'écran passe à la couleur du houx (vert sapin
+   sur la feuille, rouge baie pour la baie) et un filet dégradé rouge→or→vert souligne l'en-tête. */
+.section-heading {
+    background-image: linear-gradient(90deg, var(--berry), var(--gold-2) 50%, var(--pine));
+    background-repeat: no-repeat;
+    background-size: 56px 2px;
+    background-position: 0 100%;
+    padding-bottom: 6px;
+}
+
 /* Mouvement réduit (réglage système) : la règle globale d'app-arrondi.css ramène chaque animation
    à 1 ms, ce qui ferait boucler les décors infinis (neige, guirlande, dorure, boules) à toute
    vitesse — un clignotement. Ici, ils sont figés : décor présent, mais immobile. */
