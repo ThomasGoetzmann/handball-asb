@@ -6,48 +6,6 @@ body {
     color: var(--ink);
 }
 
-/* Retours d'interaction communs (refonte UI moderne) : anneau de focus clavier --accent sur tout
-   élément interactif (jamais au clic/tap, grâce à :focus-visible), pas de flash gris au tap sur
-   mobile, et transition douce des fonds/couleurs au survol. */
-html {
-    -webkit-tap-highlight-color: transparent;
-}
-
-button,
-a,
-input,
-select {
-    font-family: inherit;
-}
-
-button,
-a {
-    transition: background-color 150ms ease, color 150ms ease, opacity 150ms ease;
-}
-
-:where(button, a, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-}
-
-/* Détail d'une carte (breakdown) : apparition en fondu glissé au dépliage, au lieu d'un saut. */
-.breakdown {
-    animation: reveal 180ms ease-out;
-}
-
-@keyframes reveal {
-    from { opacity: 0; transform: translateY(-4px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-        animation-duration: 1ms !important;
-        transition-duration: 1ms !important;
-    }
-}
-
 /* Titres (en-tête de l'app, intitulés de section) : Chivo 900 majuscules (charte graphique #43),
    avec repli sur la police système tant que la police custom n'est pas chargée. */
 .login h1,
@@ -60,86 +18,77 @@ a {
     text-transform: uppercase;
 }
 
-.login {
-    max-width: 400px;
-    margin: 14vh auto 0;
+.login,
+.home {
+    max-width: 480px;
+    margin: 20vh auto 0;
     padding: 0 16px;
     text-align: center;
-}
-
-/* Écran de connexion (refonte UI moderne) : logo, titre Chivo, sous-titre, puis formulaire en
-   carte. */
-.login-logo {
-    width: 96px;
-    height: 50px;
-    display: block;
-    margin: 0 auto 14px;
-}
-
-.login h1 {
-    font-size: 26px;
-    margin: 0;
-}
-
-.login-subtitle {
-    margin: 6px 0 24px;
-    color: var(--muted);
-    font-size: 14px;
 }
 
 .login form {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 20px;
-    background: var(--surface);
-    border: var(--card-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--card-shadow);
+    gap: 8px;
 }
 
 .login input,
-.login button {
-    min-height: 48px;
-    padding: 12px 14px;
-    font-size: 16px;
+.login button,
+.home button {
+    padding: 10px 12px;
+    font-size: 14px;
     border-radius: var(--radius);
     border: 1px solid var(--line);
-    box-sizing: border-box;
 }
 
-.login input {
-    background: var(--bg);
-    color: var(--ink);
-    transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-
-.login input:focus {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
-}
-
-.login button {
+.login button,
+.home button {
     background: var(--accent);
-    color: var(--on-accent);
+    color: #fff;
     border-color: var(--accent);
-    font-weight: 700;
     cursor: pointer;
-    transition: background-color 150ms ease;
-}
-
-.login button:hover:not(:disabled) {
-    background: var(--accent-hover);
-}
-
-.login button:disabled {
-    opacity: .6;
-    cursor: progress;
 }
 
 .login .error {
     color: var(--absent-text);
+}
+
+.login input[type="text"][readonly] {
+    width: 100%;
+    box-sizing: border-box;
+    font-family: monospace;
+    font-size: 12px;
+    background: var(--surface);
+}
+
+.login .link-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.login .link-actions a {
+    display: flex;
+    align-items: center;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 14px;
+}
+
+/* Pas de ".login" en préfixe : réutilisé tel quel par AppShell (bouton "Se déconnecter"). */
+.link-back {
+    background: none;
+    border: none;
+    color: var(--muted);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.login .link-back {
+    margin-top: 12px;
 }
 
 /*
@@ -150,8 +99,7 @@ a {
 .app-shell {
     max-width: 480px;
     margin: 0 auto;
-    /* Bas : hauteur de la tab-bar flottante + sa marge + la zone sûre (encoche/barre iOS). */
-    padding: 12px 12px calc(96px + env(safe-area-inset-bottom));
+    padding: 12px 12px 70px;
     min-height: 100vh;
     box-sizing: border-box;
 }
@@ -165,7 +113,6 @@ a {
 }
 
 .brand-inline {
-    flex-shrink: 0;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -189,7 +136,6 @@ a {
 }
 
 .brand-title {
-    white-space: nowrap;
     font-size: 13px;
     letter-spacing: .3px;
     color: var(--ink);
@@ -197,27 +143,17 @@ a {
 
 /* Cliquable vers /profil (issue #79) : même traitement "pill" au survol/focus que .brand-inline
    (issue #67), en noir (--ink) comme le reste de l'en-tête plutôt qu'en --muted. */
-/* Nom sur une seule ligne, tronqué par « … » plutôt que de passer à la ligne et de pousser la
-   marque (refonte UI moderne) : display block (pas flex) pour que text-overflow s'applique au
-   texte, l'icône restant en ligne devant lui. */
 .user-name {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    display: flex;
+    align-items: center;
+    gap: 4px;
     font-size: 13px;
-    font-weight: 600;
     color: var(--ink);
     text-decoration: none;
-    border-radius: var(--radius-pill);
-    padding: 7px 12px;
-    background: var(--soft-fill);
+    border-radius: var(--radius);
+    padding: 4px 6px;
+    margin-right: -6px;
     transition: background-color 150ms ease-in-out;
-}
-
-.user-name i {
-    margin-right: 6px;
 }
 
 .user-name:hover,
@@ -231,13 +167,12 @@ a {
     outline-offset: 2px;
 }
 
-/* Filet qui clôt l'en-tête (issue #55, refonte UI moderne) : barre fine et arrondie, en --ink
-   pour garder le marquage franc de #55 sans l'aspect "trait de règle" de l'ancienne ligne. */
+/* Filet qui clôt l'en-tête (issue #55) : ligne noire pleine et épaisse, remplace l'ancien
+   liseré --accent de .topline (rejeté au round 2, jugé pas assez marqué). */
 .header-divider {
-    height: 3px;
-    border-radius: var(--radius-pill);
+    height: 4px;
     background: var(--ink);
-    margin: 0 0 14px;
+    margin: 0 0 10px;
 }
 
 /* Marque du club : losange "A.S.B" (issue #62), asset SVG (wwwroot/img/logo-asb.svg) — remplace
@@ -266,119 +201,52 @@ a {
     text-align: center;
 }
 
-/* États de page (refonte UI moderne), au premier niveau de @Body uniquement — un .empty ou .error
-   imbriqué (cellule de tableau, formulaire) garde son traitement texte ci-dessus.
-   - Vide : encart en pointillés avec une icône Bootstrap Icons (bi-inbox) en grand.
-   - Erreur / confirmation : bandeau teinté de la couleur du statut.
-   - Chargement (.loading, aussi hors .app-shell : écran de connexion) : indicateur rotatif. */
-.app-shell > p.empty {
-    margin: 24px 0 0;
-    padding: 32px 20px;
-    border: 2px dashed var(--line);
-    border-radius: var(--radius-lg);
-    font-size: 15px;
-}
-
-.app-shell > p.empty::before {
-    content: "\f42d";
-    display: block;
-    margin-bottom: 10px;
-    font-family: bootstrap-icons;
-    font-size: 32px;
-    line-height: 1;
-    opacity: .7;
-}
-
-.app-shell > p.error,
-.app-shell > p.confirmation {
-    padding: 12px 16px;
-    border-radius: var(--radius);
-    font-size: 14px;
-    font-weight: 600;
-}
-
-.app-shell > p.error {
-    background: color-mix(in srgb, var(--absent) 12%, transparent);
-}
-
-.app-shell > p.confirmation {
-    background: color-mix(in srgb, var(--present) 12%, transparent);
-}
-
-.loading {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    margin-top: 48px;
-    color: var(--muted);
-}
-
-.loading::before {
-    content: "";
-    width: 18px;
-    height: 18px;
-    border: 2px solid var(--line);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 700ms linear infinite;
-}
-
-@keyframes spin {
-    to { transform: rotate(360deg); }
-}
-
-/* Tab-bar flottante (refonte UI moderne) : dock arrondi détaché du bord, icône au-dessus du
-   libellé, onglet actif en pastille teintée --accent (remplace le liseré trois côtés). */
 .tab-bar {
     position: fixed;
-    left: 12px;
-    right: 12px;
-    bottom: calc(10px + env(safe-area-inset-bottom));
-    max-width: 456px;
-    box-sizing: border-box;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: 480px;
     margin: 0 auto;
     display: flex;
-    gap: 4px;
-    padding: 6px;
-    border: var(--card-border);
-    border-radius: var(--radius-lg);
-    background: var(--surface-raised);
-    box-shadow: 0 8px 28px rgba(0, 0, 0, .16);
-    z-index: 10;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
 }
 
-/* Onglets sous forme de vrais liens (routes #74), pas de <button>. */
+/* Onglets sous forme de vrais liens (routes #74), pas de <button> : display/text-align
+   reproduisent le centrage qu'un <button> a par défaut. */
 .tab-bar a {
     flex: 1;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    padding: 7px 0 6px;
-    border-radius: var(--radius);
-    font-size: 12px;
-    font-weight: 600;
+    padding: 12px 0;
+    border: none;
+    box-sizing: border-box;
+    background: var(--surface);
+    font-size: 14px;
     text-decoration: none;
     cursor: pointer;
-    color: var(--muted);
-    transition: background-color 150ms ease, color 150ms ease;
+    color: var(--ink);
 }
 
+/* Liseré en --accent sur les trois côtés hors bas : l'onglet actif se détache du reste de la
+   tab-bar plutôt que de n'avoir qu'un simple filet du dessus. */
 .tab-bar a.active {
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-    color: var(--accent);
+    font-weight: 700;
+    border: 2px solid var(--accent);
+    border-bottom: none;
+    margin-top: -1px;
 }
 
+/* Icône d'onglet : --ink au repos, --accent une fois l'onglet actif (en plus du liseré ci-dessus). */
 .tab-bar a i {
-    font-size: 19px;
-    line-height: 1;
+    color: var(--ink);
+    margin-right: 6px;
 }
 
-.tab-bar a:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+.tab-bar a.active i {
+    color: var(--accent);
 }
 
 .card-list {
@@ -387,60 +255,59 @@ a {
     gap: 14px;
 }
 
-/* Grand écran (tablette paysage, ordinateur) : les listes de cartes Entraînement/Match passent
-   sur deux colonnes plutôt qu'une bande étroite au milieu de l'écran. Limité aux pages qui ont une
-   .card-list (:has) : formulaires, Préférences ou Calendrier gardent la colonne de lecture. */
-@media (min-width: 900px) {
-    .app-shell:has(.card-list) {
-        max-width: 900px;
-    }
-
-    .card-list {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        align-items: start;
-    }
-}
-
-/* Écran Calendrier (issue #190, refonte UI moderne) : chaque bloc (weekend, jour isolé) devient
-   une carte. Le weekend garde la hiérarchie de #194 (plusieurs jours dans une même carte, marqués
-   par un liseré --accent à gauche) ; le jour de semaine isolé est une carte plate, sans ombre.
-   "À confirmer" reste hors carte, atténué, en fin de liste. */
+/* Écran Calendrier (issue #190) : liste plate en-tête/lignes, plus légère qu'une .card-list —
+   lecture seule, aucune action ni breakdown de Réponses à afficher par ligne. Un jour de semaine
+   isolé (Lundi-Jeudi, hors weekend) garde ce traitement plat ci-dessous ; les jours Vendredi/
+   Samedi/Dimanche d'un même weekend et "À confirmer" ont leur propre traitement plus bas
+   (issue #194 : regroupement visuel du weekend et hiérarchie weekend/jour/match). */
 .calendrier-list {
     display: flex;
     flex-direction: column;
-    gap: 12px;
 }
 
-.calendrier-weekend,
+.calendrier-section-header {
+    padding: 14px 0 6px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--line);
+}
+
+.calendrier-row {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+/* Weekend (Vendredi/Samedi/Dimanche consécutifs, éventuellement un seul de ces jours) : une carte
+   commune (même traitement --card-border/--card-shadow que Match/Entraînement, #66) plutôt qu'un
+   en-tête "Weekend" littéral, exclu par #190. Le jour reste en gras système (pas de majuscules
+   Chivo, jugé trop appuyé à ce niveau après comparaison des prototypes) ; le Match est plus petit et
+   atténué pour marquer sa place sous le jour dans la hiérarchie. */
+.calendrier-weekend {
+    position: relative;
+    border: var(--card-border);
+    box-shadow: var(--card-shadow);
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    margin: 10px 0;
+}
+
+/* Wrapper du cadre SoloDay (issue #199) : uniquement pour ancrer l'icône de copie en haut à droite,
+   sans reprendre le traitement carte de .calendrier-weekend (jour de semaine isolé, volontairement
+   resté "plat", voir commentaire plus haut). */
 .calendrier-solo-day {
     position: relative;
-    background: var(--surface);
-    border-radius: var(--radius-lg);
-    padding: 14px 16px 10px;
 }
 
-.calendrier-weekend {
-    border: var(--card-border);
-    border-left: 4px solid var(--accent);
-    box-shadow: var(--card-shadow);
-}
-
-.calendrier-solo-day {
-    border: 1px solid var(--line);
-}
-
-/* Icône de copie d'un cadre Weekend/SoloDay (issue #199) : bouton rond fantôme toujours visible
-   (pas de hover-only, compat mobile), état "copié" porté par l'icône (--accent). */
+/* Icône de copie d'un cadre Weekend/SoloDay (issue #199) : toujours visible (pas de hover-only,
+   compat mobile), en haut à droite du cadre — état "copié" porté par l'icône elle-même
+   (bi-clipboard-check + --accent) plutôt qu'un texte, pour ne pas décaler la mise en page. */
 .calendrier-copy {
     position: absolute;
-    top: 10px;
-    right: 10px;
-    width: 32px;
-    height: 32px;
+    top: 8px;
+    right: 8px;
+    padding: 4px;
     border: none;
-    border-radius: var(--radius-pill);
-    background: var(--soft-fill);
+    background: none;
     color: var(--muted);
     cursor: pointer;
     line-height: 1;
@@ -450,34 +317,24 @@ a {
     color: var(--accent);
 }
 
-.calendrier-section-header,
 .calendrier-day {
-    font-weight: 800;
-    font-size: 15px;
-    padding: 10px 40px 4px 0;
+    font-weight: 700;
+    padding: 8px 0 2px;
 }
 
-.calendrier-section-header,
-.calendrier-day:first-of-type {
-    padding-top: 4px;
+.calendrier-weekend .calendrier-day:first-child {
+    padding-top: 0;
 }
 
-.calendrier-row,
 .calendrier-match {
-    padding: 7px 0;
-    font-size: 14px;
+    padding: 3px 0 3px 10px;
     color: var(--muted);
-    font-variant-numeric: tabular-nums;
-    border-top: 1px solid var(--line);
+    font-size: 13px;
 }
 
-.calendrier-day + .calendrier-match,
-.calendrier-section-header + .calendrier-row {
-    border-top: none;
-}
-
-/* Équipe-Compétition en gras, Adversaire en accent (docs/charte-graphique.md) — voir
-   MatchupLine.razor. */
+/* Équipe-Compétition en gras, Adversaire en accent (docs/charte-graphique.md : même règle déjà
+   décidée pour le nom du club adverse sur une Carte Match) — voir MatchupLine.razor. Appliqué aussi
+   dans .calendrier-row/.calendrier-tail-row ci-dessous, pas seulement dans une carte weekend. */
 .calendrier-club {
     font-weight: 700;
     color: var(--ink);
@@ -488,66 +345,46 @@ a {
     color: var(--accent);
 }
 
+/* "À confirmer" (issue #194) : aucune date, jamais rattachée à un weekend — reste plate et atténuée,
+   nettement après le dernier bloc weekend/jour, hors de la hiérarchie weekend/jour/match. */
 .calendrier-tail-header {
-    margin-top: 8px;
-    padding: 0 4px;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: .6px;
-    text-transform: uppercase;
+    margin-top: 16px;
+    padding: 10px 0 4px;
     color: var(--muted);
+    font-weight: 700;
+    border-top: 1px solid var(--line);
 }
 
 .calendrier-tail-row {
-    padding: 4px;
-    font-size: 14px;
+    padding: 6px 0;
     color: var(--muted);
 }
 
 .card {
     border: var(--card-border);
-    border-radius: var(--radius-lg);
-    padding: 14px 16px;
+    border-radius: var(--radius);
+    padding: 10px 12px;
     background: var(--surface);
     box-shadow: var(--card-shadow);
 }
 
-/* Carte Annulée/Terminée : contenu atténué, mais pas « Rétablir l'Entraînement », seule action
-   encore offerte sur une carte annulée, qui doit rester lisible et visiblement cliquable. La carte
-   elle-même passe à plat (sans ombre) pour reculer dans la liste. */
 .card.muted {
-    box-shadow: none;
-    background: color-mix(in srgb, var(--surface) 60%, transparent);
-}
-
-.card.muted > :not(.restore-row) {
     opacity: .55;
 }
 
 /* Disposition de carte Match/Entraînement (docs/charte-graphique.md) : nom du club adverse
    (Match uniquement), Domicile/Extérieur, date et heure chacun sur leur propre ligne. */
-/* Adversaire : titre de la Carte Match (refonte UI moderne), police système grasse — pas Chivo,
-   jugée trop imposante à cette place (docs/charte-graphique.md). */
 .card .club-name {
-    font-size: 19px;
-    font-weight: 800;
-    letter-spacing: -.2px;
-    line-height: 1.2;
-    margin: 2px 0 8px;
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 4px;
     color: var(--accent);
 }
 
-/* Domicile/Extérieur en pastille, posée entre l'adversaire et la date. */
 .card .venue {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 10px;
-    margin-bottom: 8px;
-    border-radius: var(--radius-pill);
-    background: var(--soft-fill);
     font-weight: 700;
     color: var(--ink);
-    font-size: 12px;
+    font-size: 13px;
 }
 
 /* Icône Domicile/Extérieur : --ink au repos, --accent uniquement à l'extérieur (.venue.away). */
@@ -561,17 +398,15 @@ a {
 }
 
 .card .when-date {
-    font-weight: 800;
-    font-size: 16px;
-    letter-spacing: -.1px;
+    font-weight: 700;
+    font-size: 14px;
     margin-top: 2px;
 }
 
 .card .when-time {
-    font-weight: 600;
-    font-size: 14px;
-    color: var(--muted);
-    margin-top: 3px;
+    font-weight: 700;
+    font-size: 13px;
+    margin-top: 1px;
 }
 
 /* Icônes date/heure à la même taille, même si les deux lignes n'ont pas la même taille de texte. */
@@ -584,83 +419,27 @@ a {
 
 .card .chevron {
     float: right;
-    border: none;
-    border-radius: var(--radius-pill);
-    width: 32px;
-    height: 32px;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius);
+    width: 22px;
+    height: 22px;
     text-align: center;
-    line-height: 32px;
+    line-height: 20px;
     cursor: pointer;
     font-size: 12px;
-    background: var(--soft-fill);
+    background: var(--bg);
     color: var(--ink);
 }
 
-/* Statut d'un Rdv en pastille (refonte UI moderne) : Annulé en --absent teinté (classe seule),
-   Terminé en neutre (.status-finished), En cours en --present avec un point pulsé (.status-live). */
 .card .cancelled-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 8px;
-    padding: 3px 10px;
-    border-radius: var(--radius-pill);
-    background: color-mix(in srgb, var(--absent) 12%, transparent);
     font-size: 12px;
     color: var(--absent-text);
     font-weight: 700;
 }
 
-.card .cancelled-badge.status-finished {
-    background: var(--soft-fill);
-    color: var(--muted);
-}
-
-.card .cancelled-badge.status-live {
-    background: color-mix(in srgb, var(--present) 14%, transparent);
-    color: var(--present-text);
-}
-
-.card .cancelled-badge.status-live::before {
-    content: "";
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: currentColor;
-    animation: pulse 1.4s ease-in-out infinite;
-}
-
-@keyframes pulse {
-    50% { opacity: .3; }
-}
-
-/* Résumé replié en puces à pastille de couleur (refonte UI moderne). font-size: 0 masque les
-   virgules séparatrices du balisage (TrainingCard/MatchCard) sans toucher au texte des puces. */
 .summary-line {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 10px;
-    font-size: 0;
-}
-
-.summary-line > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+    margin-top: 8px;
     font-size: 12px;
-    font-weight: 600;
-    padding: 4px 10px;
-    border-radius: var(--radius-pill);
-    background: var(--soft-fill);
-}
-
-.summary-line > span::before {
-    content: "";
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: currentColor;
 }
 
 .present-text {
@@ -675,19 +454,23 @@ a {
     color: var(--unknown-text);
 }
 
-/* Trois tuiles séparées (refonte UI moderne) plutôt qu'un bloc cloisonné de traits --ink. */
 .breakdown {
     display: flex;
-    gap: 6px;
-    margin-top: 12px;
+    border: 1px solid var(--ink);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-top: 8px;
 }
 
 .breakdown > div {
     flex: 1;
-    min-width: 0;
-    padding: 8px;
-    font-size: 12px;
-    border-radius: var(--radius);
+    padding: 6px;
+    font-size: 11px;
+    border-right: 1px solid var(--ink);
+}
+
+.breakdown > div:last-child {
+    border-right: none;
 }
 
 /* Fond plein --present/--absent : texte --on-present/--on-absent, pas --present-text/--absent-text
@@ -728,29 +511,16 @@ a {
 .respond-row {
     display: flex;
     gap: 8px;
-    margin-top: 12px;
+    margin-top: 8px;
 }
 
-/* Hauteur ≥ 44px : cible tactile recommandée, c'est l'action la plus fréquente de l'app. */
 .respond-row button {
     flex: 1;
-    min-height: 44px;
     border-radius: var(--radius);
-    border: none;
-    padding: 10px 0;
-    font-size: 15px;
-    font-weight: 700;
+    border: 1px solid var(--ink);
+    padding: 8px 0;
+    font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
-    transition: transform 100ms ease, filter 150ms ease;
-}
-
-.respond-row button:hover:not(:disabled) {
-    filter: brightness(1.08);
-}
-
-.respond-row button:active:not(:disabled) {
-    transform: scale(.97);
 }
 
 .btn-present {
@@ -772,11 +542,11 @@ a {
 }
 
 .responded-row button {
-    border: none;
-    background: var(--soft-fill);
-    border-radius: var(--radius-pill);
-    width: 32px;
-    height: 32px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    border-radius: var(--radius);
+    width: 28px;
+    height: 28px;
     cursor: pointer;
     color: var(--ink);
 }
@@ -792,29 +562,19 @@ a {
 .topline-right {
     display: flex;
     align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-
-/* Très petit écran : le logo suffit à porter la marque, le nom de l'Utilisateur garde la place. */
-@media (max-width: 360px) {
-    .brand-title {
-        display: none;
-    }
+    gap: 10px;
 }
 
 .settings-gear {
     position: relative;
-    flex-shrink: 0;
 }
 
 .gear-button {
-    border: var(--card-border);
-    border-radius: var(--radius-pill);
-    width: 34px;
-    height: 34px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    width: 26px;
+    height: 26px;
     background: var(--surface);
-    box-shadow: var(--card-shadow);
     cursor: pointer;
     font-size: 14px;
     display: flex;
@@ -829,11 +589,10 @@ a {
     position: absolute;
     right: 0;
     top: calc(100% + 6px);
-    background: var(--surface-raised);
+    background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
-    padding: 6px;
+    border-radius: var(--radius);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .15);
     width: max-content;
     z-index: 20;
     overflow: hidden;
@@ -849,7 +608,7 @@ a {
     width: 100%;
     text-align: left;
     border: none;
-    background: transparent;
+    background: var(--surface);
     color: var(--ink);
     padding: 9px 12px;
     font-size: 13px;
@@ -858,7 +617,7 @@ a {
 
 .settings-menu button:hover,
 .preferences-options button:hover {
-    background: var(--soft-fill);
+    background: var(--bg);
 }
 
 .settings-menu button.active,
@@ -874,8 +633,6 @@ a {
     align-items: center;
     gap: 12px;
     white-space: nowrap;
-    border-radius: var(--radius);
-    padding: 10px 12px;
 }
 
 .settings-menu button i {
@@ -889,15 +646,8 @@ a {
     display: block;
     padding: 9px 12px 2px;
     font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .6px;
     text-transform: uppercase;
     color: var(--muted);
-}
-
-/* Intitulé de groupe posé au-dessus d'une liste .preferences-options (pas dans le menu ⚙). */
-.preferences-panel .settings-section-title {
-    padding: 4px 16px 8px;
 }
 
 /* Sous-parties de « Fonctionnalités » (À propos, issue #115) : Joueurs/Entraîneurs/Autres — même
@@ -914,30 +664,11 @@ a {
 /* Page Préférences (issue #60, remplace les contrôles horizon/thème auparavant inline dans
    .settings-menu) : chaque groupe d'options a le même cadre que .settings-menu, mais posé en flux
    plutôt qu'en popover. */
-/* Liste groupée façon réglages mobiles (refonte UI moderne) : carte arrondie, lignes de 46px
-   séparées par un filet, option active en --accent. */
 .preferences-options {
-    background: var(--surface);
-    border: var(--card-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--card-shadow);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     overflow: hidden;
-    margin-bottom: 22px;
-}
-
-.preferences-options button {
-    min-height: 46px;
-    padding: 12px 16px;
-    font-size: 15px;
-}
-
-.preferences-options button + button {
-    border-top: 1px solid var(--line);
-}
-
-.preferences-options button.active {
-    color: var(--accent);
-    font-weight: 700;
+    margin-bottom: 14px;
 }
 
 /* Contenu texte statique (page À propos, issue #115) : même retrait et même taille que les
@@ -948,9 +679,9 @@ a {
 .preferences-options ul,
 .version-info {
     margin: 0;
-    padding: 12px 16px;
-    font-size: 14px;
-    line-height: 1.55;
+    padding: 9px 12px;
+    font-size: 13px;
+    line-height: 1.5;
 }
 
 .preferences-options p + p {
@@ -967,61 +698,22 @@ a {
 
 /* En-tête d'un panneau plein écran (ex. Annuler des Entraînements) — reprend .prefs-row du
    prototype issue #6, remplace la liste centrale le temps d'être ouvert. */
-/* Grille 1fr/auto/1fr (refonte UI moderne) : le titre reste centré sur l'écran quelle que soit la
-   largeur du bouton Retour à gauche (avant, space-between le décalait vers la droite). */
 .panel-header {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    display: flex;
+    justify-content: space-between;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 18px;
+    margin-bottom: 14px;
 }
 
-.panel-header > :first-child {
-    justify-self: start;
-}
-
-.panel-header > :last-child {
-    justify-self: end;
-}
-
-.panel-header b {
-    font-size: 18px;
-    text-align: center;
-}
-
-/* « ← Retour » en pastille fantôme (même famille que les boutons-icônes des cartes). */
 .panel-header button.back,
 .panel-header a.back {
-    display: inline-flex;
-    align-items: center;
-    min-height: 34px;
-    padding: 0 12px;
     border: none;
-    border-radius: var(--radius-pill);
-    background: var(--soft-fill);
+    background: transparent;
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
-    color: var(--ink);
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.panel-header button.back:hover,
-.panel-header a.back:hover {
     color: var(--accent);
-}
-
-/* ✕ de fermeture d'une modale : bouton rond fantôme, comme les autres boutons-icônes. */
-.modal-panel .panel-header button.back {
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    border-radius: var(--radius-pill);
-    background: var(--soft-fill);
-    color: var(--ink);
+    text-decoration: none;
 }
 
 /* Création manuelle d'Entraînement (#27) et annulation (#21), réservées Entraîneur/Admin —
@@ -1030,63 +722,27 @@ a {
 .cancellation-form {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 16px;
-    background: var(--surface);
-    border: var(--card-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--card-shadow);
-}
-
-/* Dans une modale, le panneau sert déjà de cadre : pas de second cadre autour du formulaire. */
-.modal-panel .manual-training-form {
-    padding: 0;
-    border: none;
-    background: none;
-    box-shadow: none;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
 }
 
 .manual-training-form label,
 .cancellation-form label {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    font-size: 13px;
-    font-weight: 600;
+    gap: 2px;
+    font-size: 12px;
     color: var(--muted);
 }
 
-/* Champs à 44px et police 16px : cible tactile confortable, pas de zoom automatique iOS. */
 .manual-training-form input,
-.manual-training-form select,
-.cancellation-form input,
-.cancellation-form select {
-    min-height: 44px;
-    box-sizing: border-box;
-    padding: 10px 12px;
-    font-size: 16px;
-    font-weight: 400;
+.cancellation-form input {
+    padding: 8px;
+    font-size: 14px;
     border-radius: var(--radius);
     border: 1px solid var(--line);
-    background: var(--bg);
-    color: var(--ink);
-    transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-
-.manual-training-form input:focus,
-.manual-training-form select:focus,
-.cancellation-form input:focus,
-.cancellation-form select:focus {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
-}
-
-.manual-training-form label.checkbox-row input {
-    min-height: 0;
-    width: 18px;
-    height: 18px;
-    accent-color: var(--accent);
 }
 
 /* Case "Date à confirmer" du formulaire de création manuelle de Match (#27) : ligne inversée
@@ -1099,78 +755,26 @@ a {
 
 .manual-training-form > button,
 .cancellation-form > button {
-    min-height: 48px;
-    margin-top: 4px;
-    padding: 12px 0;
+    padding: 8px 0;
     border-radius: var(--radius);
-    border: none;
+    border: 1px solid var(--ink);
     background: var(--accent);
-    color: var(--on-accent);
-    font-size: 15px;
-    font-weight: 700;
+    color: #fff;
+    font-weight: 600;
     cursor: pointer;
-    transition: background-color 150ms ease;
 }
 
-.manual-training-form > button:hover:not(:disabled),
-.cancellation-form > button:hover:not(:disabled) {
-    background: var(--accent-hover);
-}
-
-/* Tableau en carte (refonte UI moderne) : border-collapse: separate pour que le rayon de la carte
-   s'applique, filets de ligne seulement entre les lignes du corps. Pas d'overflow: hidden (il
-   rognerait les infobulles des en-têtes, écran Statistiques) : les coins sont arrondis sur les
-   cellules d'angle elles-mêmes. */
 .members-table {
     width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    font-size: 14px;
-    background: var(--surface);
-    border: var(--card-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--card-shadow);
-}
-
-.members-table thead tr:first-child th:first-child {
-    border-top-left-radius: var(--radius-lg);
-}
-
-.members-table thead tr:first-child th:last-child {
-    border-top-right-radius: var(--radius-lg);
-}
-
-.members-table tbody tr:last-child td:first-child {
-    border-bottom-left-radius: var(--radius-lg);
-}
-
-.members-table tbody tr:last-child td:last-child {
-    border-bottom-right-radius: var(--radius-lg);
+    border-collapse: collapse;
+    font-size: 13px;
 }
 
 .members-table th,
 .members-table td {
-    padding: 12px;
+    padding: 8px 10px;
     border-bottom: 1px solid var(--line);
     text-align: center;
-    vertical-align: middle;
-}
-
-.members-table th {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .6px;
-    text-transform: uppercase;
-    color: var(--muted);
-    background: var(--soft-fill);
-}
-
-.members-table tbody tr:last-child td {
-    border-bottom: none;
-}
-
-.members-table tbody tr:hover {
-    background: var(--soft-fill);
 }
 
 .members-table th:first-child,
@@ -1181,18 +785,16 @@ a {
 /* Écran Membres (issue #180) : recherche par nom + filtre Équipe au-dessus du tableau. */
 .members-list-search-bar {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: 10px;
-    margin: 0 0 10px;
+    margin: 0 16px 8px;
 }
 
 .members-list-search-bar input {
     width: 100%;
-    min-height: 44px;
-    box-sizing: border-box;
-    padding: 10px 14px;
-    font-size: 16px;
-    border-radius: var(--radius-pill);
+    max-width: 22rem;
+    padding: 8px 10px;
+    border-radius: var(--radius);
     border: 1px solid var(--line);
     background: var(--bg);
     color: var(--ink);
@@ -1206,7 +808,7 @@ a {
 }
 
 .members-list-team-filter {
-    margin: 0 0 14px;
+    margin: 0 16px 12px;
 }
 
 .members-list-team-filter label {
@@ -1218,9 +820,8 @@ a {
 }
 
 .members-list-team-filter select {
-    min-height: 40px;
-    padding: 8px 12px;
-    border-radius: var(--radius-pill);
+    padding: 6px 8px;
+    border-radius: var(--radius);
     border: 1px solid var(--line);
     background: var(--bg);
     color: var(--ink);
@@ -1229,21 +830,16 @@ a {
 
 /* Nom du Membre (issue #180) : ouvre sa fiche d'édition (issue #181, MemberEditForm). */
 .members-list-name-link {
-    color: var(--ink);
-    font-weight: 700;
-    text-decoration: none;
+    color: var(--accent);
+    text-decoration: underline;
     cursor: pointer;
 }
 
-.members-list-name-link:hover {
-    color: var(--accent);
-}
-
-/* Reste une vraie cellule (pas de display: flex sur un <td>, qui la sort du tableau et décale
-   les filets de ligne) : les badges s'enchaînent en inline-block. */
-.members-list-roles-cell .admin-badge {
-    display: inline-block;
-    margin: 2px;
+.members-list-roles-cell {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    justify-content: center;
 }
 
 .members-list-no-role {
@@ -1262,30 +858,19 @@ a {
    pleine largeur, mêmes couleurs/bordure/rayon — pas un style propre à cet écran. */
 .members-inscrire-button {
     display: block;
-    width: 100%;
-    min-height: 48px;
-    margin: 0 0 16px;
-    padding: 12px 0;
+    width: calc(100% - 32px);
+    margin: 0 16px 14px;
+    padding: 8px 0;
     border-radius: var(--radius);
-    border: none;
+    border: 1px solid var(--ink);
     background: var(--accent);
-    color: var(--on-accent);
-    font-size: 15px;
-    font-weight: 700;
+    color: #fff;
+    font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .member-wizard-form {
-    margin-bottom: 16px;
-}
-
-.app-shell .member-wizard-error-banner {
-    text-align: left;
-    padding: 12px 14px;
-    border-radius: var(--radius);
-    background: color-mix(in srgb, var(--absent) 12%, transparent);
-    font-size: 14px;
+    margin-bottom: 14px;
 }
 
 .member-wizard-error-banner ul {
@@ -1296,96 +881,78 @@ a {
 .member-role-chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    margin: 4px 0;
+    gap: 0.4rem;
+    margin: 0.4rem 0;
 }
 
-/* Puce de Rôle/Équipe à bascule : coche devant le libellé une fois active, en plus du fond
-   --accent, pour ne pas reposer sur la seule couleur. */
 .member-role-chips .chip {
-    min-height: 38px;
     border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    background: var(--surface);
+    border-radius: 999px;
+    background: transparent;
     color: var(--ink);
-    padding: 8px 14px;
-    font-size: 14px;
-    font-weight: 600;
+    padding: 0.3rem 0.8rem;
+    font-size: 0.85rem;
     cursor: pointer;
 }
 
 .member-role-chips .chip.active {
     background: var(--accent);
     border-color: var(--accent);
-    color: var(--on-accent);
-}
-
-.member-role-chips .chip.active::before {
-    content: "✓ ";
+    color: #fff;
 }
 
 .member-role-accordion {
-    padding: 12px;
-    border-radius: var(--radius);
-    background: color-mix(in srgb, var(--accent) 7%, transparent);
-    font-size: 14px;
+    margin: 0.3rem 0 0.6rem;
+    padding: 0.5rem;
+    border-left: 3px solid var(--accent);
 }
 
 .member-wizard-nav {
     display: flex;
-    gap: 8px;
-    margin-top: 4px;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
 }
 
 /* Même gabarit que .cancellation-form > button, pour que Confirmer matche visuellement les autres
    boutons d'action primaires ; Modifier reprend le gabarit neutre de .block-toggle. */
 .member-wizard-nav button {
     flex: 1;
-    min-height: 48px;
-    padding: 12px 0;
+    padding: 8px 0;
     border-radius: var(--radius);
-    font-size: 15px;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
 }
 
 .member-wizard-nav .member-wizard-btn-primary {
-    border: none;
+    border: 1px solid var(--ink);
     background: var(--accent);
-    color: var(--on-accent);
+    color: #fff;
 }
 
 .member-wizard-nav .member-wizard-btn-secondary {
-    border: none;
-    background: var(--soft-fill);
+    border: 1px solid var(--line);
+    background: var(--bg);
     color: var(--ink);
 }
 
 .member-wizard-summary p {
-    margin: 0;
-    padding: 10px 0;
-    font-size: 14px;
-}
-
-.member-wizard-summary p + p {
-    border-top: 1px solid var(--line);
+    margin: 0.25rem 0;
 }
 
 .member-wizard-confirmed {
-    margin: 0 0 8px;
+    margin: 0 16px 0.5rem;
 }
 
 .member-wizard-return-link {
     display: block;
-    margin: 8px 0 16px;
+    margin: 0.5rem 16px 1rem;
     color: var(--accent);
-    font-weight: 700;
-    text-decoration: none;
+    text-decoration: underline;
     cursor: pointer;
 }
 
 .member-block-section {
-    margin: 0 0 16px;
+    margin: 0 16px 1rem;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1413,28 +980,24 @@ a {
     vertical-align: middle;
 }
 
-/* « ? » d'aide : pastille ronde teintée --accent, même famille que les autres pastilles (refonte
-   UI moderne) — remplace le cercle cerclé de 15px en serif italique. */
 .info-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
+    width: .95rem;
+    height: .95rem;
     padding: 0;
-    border: none;
+    border: 1px solid var(--accent);
     border-radius: 50%;
-    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    background: none;
     color: var(--accent);
-    font-size: 12px;
-    font-weight: 800;
-    line-height: 1;
+    font: italic 700 .65rem/1 serif;
     cursor: pointer;
 }
 
 .info-button[aria-expanded="true"] {
     background: var(--accent);
-    color: var(--on-accent);
+    color: #fff;
 }
 
 /* Un tap en dehors de l'infobulle la referme. */
@@ -1452,17 +1015,14 @@ a {
     width: max-content;
     max-width: min(16rem, calc(100vw - 2rem));
     margin-top: .3rem;
-    padding: 8px 10px;
+    padding: .3rem .5rem;
     border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--surface-raised);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    border-radius: 4px;
+    background: var(--surface);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .3);
     color: var(--ink);
-    font-size: 13px;
+    font-size: .8rem;
     font-weight: 400;
-    letter-spacing: normal;
-    text-transform: none;
-    line-height: 1.4;
     text-align: left;
     white-space: normal;
 }
@@ -1473,44 +1033,9 @@ a {
     width: auto;
 }
 
-/* Sur mobile le tableau dépasse souvent la largeur d'écran (une colonne par Compétition) : il
-   défile horizontalement dans sa carte plutôt que de déborder de la page. */
-@media (max-width: 600px) {
-    .attendance-stats-table {
-        display: block;
-        max-width: 100%;
-        width: fit-content;
-        overflow-x: auto;
-    }
-}
-
 .attendance-stats-table th,
 .attendance-stats-table td {
     white-space: nowrap;
-}
-
-.attendance-stats-table td:not(:first-child) {
-    font-variant-numeric: tabular-nums;
-}
-
-.stats-start-month {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--muted);
-}
-
-.stats-start-month select {
-    min-height: 40px;
-    padding: 8px 12px;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--ink);
-    font: inherit;
-    font-weight: 600;
 }
 
 .blocked-badge {
@@ -1526,14 +1051,13 @@ a {
 }
 
 .block-toggle {
-    border: none;
-    border-radius: var(--radius-pill);
-    background: var(--soft-fill);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg);
     color: var(--ink);
     cursor: pointer;
-    padding: 7px 12px;
-    font-size: 13px;
-    font-weight: 600;
+    padding: 6px 10px;
+    font-size: 12px;
 }
 
 /* Profil (issue #60) : nom d'affichage self-service, même structure de formulaire que
@@ -1541,103 +1065,65 @@ a {
 .profile-panel {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
 }
 
 .profile-panel label {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    font-size: 13px;
-    font-weight: 600;
+    gap: 2px;
+    font-size: 12px;
     color: var(--muted);
 }
 
-/* Même champ que .manual-training-form (44px, 16px, anneau de focus --accent). */
 .profile-panel input {
-    min-height: 44px;
-    box-sizing: border-box;
-    padding: 10px 12px;
-    font-size: 16px;
-    font-weight: 400;
+    padding: 8px;
+    font-size: 14px;
     border-radius: var(--radius);
     border: 1px solid var(--line);
-    background: var(--bg);
-    color: var(--ink);
-    transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-
-.profile-panel input:focus {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
 .profile-panel > button {
-    min-height: 48px;
-    padding: 12px 0;
+    padding: 8px 0;
     border-radius: var(--radius);
-    border: none;
+    border: 1px solid var(--ink);
     background: var(--accent);
-    color: var(--on-accent);
-    font-size: 15px;
-    font-weight: 700;
+    color: #fff;
+    font-weight: 600;
     cursor: pointer;
 }
 
 /* Email : même position qu'un champ de formulaire, mais texte simple (jamais modifiable, spec #56). */
 .profile-readonly span {
-    padding: 4px 0;
-    font-size: 16px;
-    font-weight: 400;
+    padding: 8px 0;
+    font-size: 14px;
     color: var(--ink);
 }
 
 .admin-badge {
     align-self: flex-start;
-    padding: 3px 9px;
-    border-radius: var(--radius-pill);
-    background: var(--soft-fill);
+    padding: 3px 10px;
+    border-radius: var(--radius);
+    border: 1px solid var(--muted);
     color: var(--muted);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .3px;
+    font-size: 12px;
+    font-weight: 600;
     text-transform: uppercase;
 }
 
 /* Première utilisation d'un <table> dans l'app (spec #56) : pas de convention existante à reprendre
    au-delà des tokens de thème. */
-/* Même carte que .members-table (refonte UI moderne). */
 .memberships-table {
     width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    font-size: 14px;
-    background: var(--surface);
-    border: var(--card-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--card-shadow);
-    overflow: hidden;
+    border-collapse: collapse;
+    font-size: 13px;
 }
 
 .memberships-table th,
 .memberships-table td {
-    padding: 12px;
+    padding: 8px 10px;
     border-bottom: 1px solid var(--line);
     text-align: left;
-}
-
-.memberships-table th {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .6px;
-    text-transform: uppercase;
-    color: var(--muted);
-    background: var(--soft-fill);
-}
-
-.memberships-table tbody tr:last-child td {
-    border-bottom: none;
 }
 
 .memberships-table th:not(:first-child),
@@ -1647,7 +1133,6 @@ a {
 
 .memberships-table .role-held {
     color: var(--accent);
-    font-size: 16px;
     font-weight: 700;
 }
 
@@ -1662,9 +1147,7 @@ a {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-top: 14px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
+    margin-top: 8px;
 }
 
 .card-menu {
@@ -1677,28 +1160,27 @@ a {
     display: flex;
     align-items: center;
     gap: 6px;
-    border: none;
-    border-radius: var(--radius-pill);
-    padding: 0 14px;
-    height: 32px;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius);
+    padding: 0 10px;
+    height: 28px;
     font-size: 13px;
-    font-weight: 600;
-    background: var(--soft-fill);
+    background: var(--bg);
     color: var(--ink);
     text-decoration: none;
     cursor: pointer;
 }
 
 .card .menu-trigger {
-    border: none;
-    border-radius: var(--radius-pill);
-    width: 32px;
-    height: 32px;
+    border: 1px solid var(--muted);
+    border-radius: var(--radius);
+    width: 28px;
+    height: 28px;
     text-align: center;
-    line-height: 32px;
+    line-height: 26px;
     cursor: pointer;
-    font-size: 16px;
-    background: var(--soft-fill);
+    font-size: 14px;
+    background: var(--bg);
     color: var(--ink);
 }
 
@@ -1711,35 +1193,28 @@ a {
 
 .menu-dropdown {
     position: absolute;
-    top: 38px;
+    top: 32px;
     left: 0;
-    padding: 6px;
-    background: var(--surface-raised);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+    background: var(--surface);
+    border: var(--card-border);
+    border-radius: var(--radius);
+    box-shadow: var(--card-shadow);
     z-index: 10;
-    min-width: 240px;
-    animation: fade-in 120ms ease-out;
+    min-width: 220px;
 }
 
 .menu-item {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     width: 100%;
-    padding: 11px 12px;
+    padding: 10px 12px;
     border: none;
-    border-radius: var(--radius);
     background: none;
     text-align: left;
     font-size: 14px;
     cursor: pointer;
     color: var(--ink);
-}
-
-.menu-item:hover:not(:disabled) {
-    background: var(--soft-fill);
 }
 
 .menu-item.danger {
@@ -1782,8 +1257,8 @@ a {
 
 /* Écran de Sélection routé (/matchs/{id}/selection, #118). */
 .selection-count {
-    margin: 0 0 12px;
-    font-size: 14px;
+    margin-bottom: 10px;
+    font-size: 13px;
     color: var(--muted);
 }
 
@@ -1792,9 +1267,9 @@ a {
 .selection-count-highlight {
     display: inline-block;
     padding: 2px 8px;
-    border-radius: var(--radius-pill);
+    border-radius: 999px;
     background: var(--accent);
-    color: var(--on-accent);
+    color: #fff;
     font-weight: 700;
 }
 
@@ -1812,59 +1287,29 @@ a {
     color: var(--ink);
 }
 
-/* Liste groupée en carte (refonte UI moderne), même gabarit que .preferences-options : lignes de
-   48px, toute la ligne cliquable (label en flex: 1), ligne sélectionnée teintée --accent. */
 .selection-list {
     list-style: none;
     margin: 0;
     padding: 0;
-    background: var(--surface);
-    border: var(--card-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--card-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
 }
 
 .selection-list li {
     position: relative;
     display: flex;
     align-items: center;
-    min-height: 48px;
-    padding: 0 14px;
-    font-size: 15px;
-    transition: background-color 150ms ease;
-}
-
-.selection-list li + li {
-    border-top: 1px solid var(--line);
-}
-
-.selection-list li:first-child {
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-}
-
-.selection-list li:last-child {
-    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-}
-
-.selection-list li:has(input:checked) {
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
-    font-weight: 600;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
 }
 
 .selection-list label {
-    flex: 1;
     display: flex;
     align-items: center;
-    gap: 10px;
-    align-self: stretch;
+    gap: 8px;
     cursor: pointer;
-}
-
-.selection-list input[type="checkbox"] {
-    width: 20px;
-    height: 20px;
-    margin: 0;
-    accent-color: var(--accent);
 }
 
 /* Double sélection (issue #170) : icône cliquable/tapable (pas de survol, usage mobile) à côté du
@@ -1904,9 +1349,9 @@ a {
     left: 50%;
     transform: translateX(-50%);
     margin-top: 4px;
-    background: var(--surface-raised);
+    background: var(--surface);
     border: var(--card-border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius);
     box-shadow: var(--card-shadow);
     padding: 8px 12px;
     min-width: 180px;
@@ -1936,19 +1381,13 @@ a {
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 8px 14px;
-    border-radius: var(--radius-pill);
-    border: none;
-    background: var(--soft-fill);
+    padding: 6px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--ink);
+    background: var(--bg);
     color: var(--ink);
     font-size: 13px;
-    font-weight: 600;
     cursor: pointer;
-}
-
-.selection-actions button:disabled {
-    opacity: .45;
-    cursor: default;
 }
 
 /* Pastille de rang (#119) : le combientième Joueur sélectionné, entre la case et le nom. */
@@ -1956,28 +1395,25 @@ a {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 22px;
-    height: 22px;
-    box-sizing: border-box;
+    min-width: 18px;
+    height: 18px;
     padding: 0 4px;
-    border-radius: var(--radius-pill);
+    border-radius: 999px;
     background: var(--accent);
-    color: var(--on-accent);
+    color: #fff;
     font-size: 11px;
     font-weight: 700;
 }
 
 .restore-row button {
     width: 100%;
-    min-height: 44px;
-    padding: 10px 0;
+    padding: 8px 0;
     border-radius: var(--radius);
-    border: none;
-    background: var(--soft-fill);
+    border: 1px solid var(--ink);
+    background: var(--bg);
     color: var(--ink);
     cursor: pointer;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: 13px;
 }
 
 /* Confirmation de suppression inline dans le menu secondaire (#27) : remplace les items normaux
@@ -1999,21 +1435,10 @@ a {
 
 .menu-confirm .menu-confirm-actions button {
     flex: 1;
-    min-height: 40px;
-    padding: 8px 0;
-    border: none;
+    padding: 6px 0;
     border-radius: var(--radius);
-    background: var(--soft-fill);
-    color: var(--ink);
     cursor: pointer;
-    font-size: 14px;
-    font-weight: 600;
-}
-
-/* Premier bouton = « Confirmer » la suppression : action destructrice, en --absent plein. */
-.menu-confirm .menu-confirm-actions button:first-child {
-    background: var(--absent);
-    color: var(--on-absent);
+    font-size: 13px;
 }
 
 /* Bouton "Créer un Entraînement/Match" en haut de liste (Entraîneur/Admin, issue #27) — remplace
@@ -2027,31 +1452,20 @@ a {
 }
 
 .list-actions > button {
-    padding: 9px 16px;
-    border-radius: var(--radius-pill);
-    border: none;
+    padding: 6px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--ink);
     background: var(--accent);
-    color: var(--on-accent);
-    font-weight: 700;
-    font-size: 14px;
+    color: #fff;
+    font-weight: 600;
+    font-size: 13px;
     cursor: pointer;
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
-    transition: background-color 150ms ease, transform 100ms ease;
-}
-
-.list-actions > button:hover {
-    background: var(--accent-hover);
-}
-
-.list-actions > button:active {
-    transform: scale(.97);
 }
 
 /* Écran Entraînement (issue #159) et Match (issue #160, retour Thomas) : le filtre (Équipe ou
    Compétition) et le bouton "+ Créer" empilés, tous deux alignés à gauche, plutôt que côte à côte. */
 .list-actions--stacked {
     flex-direction: column;
-    gap: 12px;
     align-items: flex-start;
     justify-content: flex-start;
 }
@@ -2064,7 +1478,7 @@ a {
     gap: 10px;
     flex-wrap: wrap;
     border: var(--card-border);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius);
     padding: 10px 12px;
     background: var(--surface);
     box-shadow: var(--card-shadow);
@@ -2079,21 +1493,22 @@ a {
 }
 
 .push-banner-actions button {
-    padding: 8px 14px;
-    border: none;
-    border-radius: var(--radius-pill);
+    padding: 6px 12px;
+    border-radius: var(--radius);
     font-weight: 600;
     font-size: 13px;
     cursor: pointer;
 }
 
 .push-banner-actions button:not(.secondary) {
+    border: 1px solid var(--ink);
     background: var(--accent);
-    color: var(--on-accent);
+    color: #fff;
 }
 
 .push-banner-actions button.secondary {
-    background: var(--soft-fill);
+    border: 1px solid var(--line);
+    background: var(--bg);
     color: var(--ink);
 }
 
@@ -2113,12 +1528,11 @@ a {
 .competition-selector button {
     flex-shrink: 0;
     border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius);
     background: var(--surface);
     color: var(--ink);
-    font-size: 13px;
-    font-weight: 600;
-    padding: 6px 14px;
+    font-size: 12px;
+    padding: 4px 8px;
     cursor: pointer;
     white-space: nowrap;
 }
@@ -2127,7 +1541,7 @@ a {
 .competition-selector button.active {
     background: var(--accent);
     border-color: var(--accent);
-    color: var(--on-accent);
+    color: #fff;
     font-weight: 600;
 }
 
@@ -2136,86 +1550,36 @@ a {
 .team-pill {
     float: right;
     font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .3px;
+    font-weight: 600;
     color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 13%, transparent);
+    border: 1px solid var(--accent);
     border-radius: var(--radius-pill);
-    padding: 3px 9px;
-    margin: 6px 6px 0 0;
+    padding: 1px 6px;
+    margin-right: 4px;
 }
 
 /* Modale de création/modification de Rdv manuel (#27) — remplace la page dédiée d'origine, retour
    utilisateur : la fenêtre reste au-dessus de la liste plutôt qu'une navigation à part. */
-/* Modale en "bottom sheet" sur mobile (refonte UI moderne) : panneau ancré en bas, à portée du
-   pouce, qui glisse vers le haut ; centrée classiquement dès que l'écran est assez large. */
 .modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, .45);
-    backdrop-filter: blur(3px);
+    background: rgba(0, 0, 0, .5);
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: center;
     z-index: 100;
-    animation: fade-in 150ms ease-out;
+    padding: 16px;
 }
 
 .modal-panel {
-    background: var(--surface-raised);
+    background: var(--surface);
     border: var(--card-border);
-    border-radius: 20px 20px 0 0;
-    padding: 8px 18px calc(20px + env(safe-area-inset-bottom));
+    border-radius: var(--radius);
+    padding: 14px;
     width: 100%;
-    max-width: 480px;
-    box-sizing: border-box;
+    max-width: 420px;
     max-height: calc(100vh - 32px);
     overflow-y: auto;
-    box-shadow: 0 -8px 30px rgba(0, 0, 0, .2);
-    animation: sheet-up 220ms cubic-bezier(.2, .8, .2, 1);
-}
-
-/* Poignée de la feuille : simple repère visuel, pas de geste de glisser. */
-.modal-panel::before {
-    content: "";
-    display: block;
-    width: 40px;
-    height: 4px;
-    margin: 0 auto 12px;
-    border-radius: var(--radius-pill);
-    background: var(--line);
-}
-
-@media (min-width: 600px) {
-    .modal-backdrop {
-        align-items: center;
-        padding: 16px;
-    }
-
-    .modal-panel {
-        border-radius: var(--radius-lg);
-        padding: 18px;
-        max-width: 440px;
-    }
-
-    .modal-panel::before {
-        display: none;
-    }
-}
-
-@keyframes fade-in {
-    from { opacity: 0; }
-}
-
-@keyframes sheet-up {
-    from { transform: translateY(40px); opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .modal-backdrop,
-    .modal-panel {
-        animation: none;
-    }
 }
 
 /* Carte Match (#22) : pastille de Compétition, adversaire, adresse en lien Maps.
@@ -2224,86 +1588,61 @@ a {
 .competition-pill {
     float: right;
     font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .3px;
+    font-weight: 600;
     color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 13%, transparent);
+    border: 1px solid var(--accent);
     border-radius: var(--radius-pill);
-    padding: 3px 9px;
-    margin: 6px 6px 0 0;
+    padding: 1px 6px;
+    margin-right: 4px;
 }
 
 .card .where {
-    margin-top: 6px;
-    font-size: 13px;
+    margin-top: 2px;
+    font-size: 12px;
     color: var(--muted);
 }
 
-/* Adresse cliquable (Maps) : soulignement discret en pointillé, plein au survol. */
 .card .where a {
     color: inherit;
-    text-decoration: underline dotted;
-    text-underline-offset: 3px;
-}
-
-.card .where a:hover {
-    color: var(--accent);
-    text-decoration-style: solid;
 }
 
 .section-heading {
-    margin: 28px 0 10px;
-    font-size: 14px;
+    margin: 18px 0 8px;
+    font-size: 13px;
     color: var(--muted);
 }
 
-/* Validation des formulaires Blazor (gabarit), aux couleurs des statuts de l'app plutôt que vert et
-   rouge purs. */
 .valid.modified:not([type=checkbox]) {
-    border-color: var(--present);
+    outline: 1px solid #26b050;
 }
 
 .invalid {
-    border-color: var(--absent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--absent) 20%, transparent);
+    outline: 1px solid red;
 }
 
 .validation-message {
-    color: var(--absent-text);
-    font-size: 13px;
+    color: red;
 }
 
-/* Bandeau d'erreur non gérée (gabarit Blazor) en toast flottant aux couleurs de l'app. */
 #blazor-error-ui {
-    background: var(--absent);
-    color: var(--on-absent);
-    bottom: calc(12px + env(safe-area-inset-bottom));
-    left: 12px;
-    right: 12px;
-    max-width: 456px;
-    margin: 0 auto;
-    border-radius: var(--radius-lg);
-    box-shadow: 0 8px 28px rgba(0, 0, 0, .25);
+    color-scheme: light only;
+    background: lightyellow;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
     box-sizing: border-box;
     display: none;
-    padding: 14px 44px 14px 16px;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
     position: fixed;
-    font-size: 14px;
-    font-weight: 600;
+    width: 100%;
     z-index: 1000;
 }
-
-    #blazor-error-ui .reload {
-        color: inherit;
-        margin-left: 6px;
-    }
 
     #blazor-error-ui .dismiss {
         cursor: pointer;
         position: absolute;
         right: 0.75rem;
-        top: 50%;
-        transform: translateY(-50%);
+        top: 0.5rem;
     }
 
 .blazor-error-boundary {
@@ -2316,36 +1655,25 @@ a {
         content: "An error has occurred."
     }
 
-.boot-logo {
-    position: absolute;
-    inset: calc(20vh - 70px) 0 auto 0;
-    width: 96px;
-    height: 50px;
-    margin: 0 auto;
-}
-
-/* Progression du chargement WebAssembly (gabarit Blazor), aux couleurs de l'app : anneau fin
-   --accent sur piste --line, pourcentage en --muted. */
 .loading-progress {
     position: absolute;
     display: block;
-    width: 4.5rem;
-    height: 4.5rem;
+    width: 8rem;
+    height: 8rem;
     inset: 20vh 0 auto 0;
     margin: 0 auto 0 auto;
 }
 
     .loading-progress circle {
         fill: none;
-        stroke: var(--line);
-        stroke-width: 0.3rem;
-        stroke-linecap: round;
+        stroke: #e0e0e0;
+        stroke-width: 0.6rem;
         transform-origin: 50% 50%;
         transform: rotate(-90deg);
     }
 
         .loading-progress circle:last-child {
-            stroke: var(--accent);
+            stroke: #1b6ec2;
             stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
             transition: stroke-dasharray 0.05s ease-in-out;
         }
@@ -2353,12 +1681,44 @@ a {
 .loading-progress-text {
     position: absolute;
     text-align: center;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--muted);
-    inset: calc(20vh + 1.65rem) 0 auto 0;
+    font-weight: bold;
+    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
 }
 
     .loading-progress-text:after {
-        content: var(--blazor-load-percentage-text, "");
+        content: var(--blazor-load-percentage-text, "Loading");
     }
+
+code {
+    color: #c02d76;
+}
+
+.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
+    color: var(--bs-secondary-color);
+    text-align: end;
+}
+
+.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
+    text-align: start;
+}
+
+/*
+ * Style Rectangulaire : compatibilité avec le balisage ajouté pour le style Arrondi (refonte UI).
+ * Le reste de ce fichier est le style d'origine, inchangé ; le style Arrondi vit dans
+ * app-arrondi.css/theme-arrondi.css (bascule : Préférences > Style, voir StylePreferenceStore).
+ * Ces règles ne font que neutraliser les éléments que le style d'origine ne connaît pas.
+ */
+
+/* Logo de l'écran de démarrage et logo/sous-titre de l'écran de connexion : absents du style
+   d'origine, masqués pour le retrouver tel quel. */
+.boot-logo,
+.login-logo,
+.login-subtitle {
+    display: none;
+}
+
+/* index.html déclare viewport-fit=cover (nécessaire au style Arrondi) : la page s'étend alors
+   sous la barre d'accueil iOS. La tab-bar collée en bas réserve cette zone. */
+.tab-bar {
+    padding-bottom: env(safe-area-inset-bottom);
+}

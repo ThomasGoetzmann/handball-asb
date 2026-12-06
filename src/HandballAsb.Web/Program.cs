@@ -94,6 +94,7 @@ builder.Services.AddScoped(sp => (IJSInProcessRuntime)sp.GetRequiredService<IJSR
 builder.Services.AddScoped<IDeviceStorage, LocalStorageDeviceStorage>();
 builder.Services.AddScoped<DevicePreferences>();
 builder.Services.AddScoped<ThemePreferenceStore>();
+builder.Services.AddScoped<StylePreferenceStore>();
 builder.Services.AddScoped(sp => new PushNotificationBannerDismissStore(sp.GetRequiredService<IJSInProcessRuntime>()));
 
 await builder.Build().RunAsync();

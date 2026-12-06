@@ -17,6 +17,10 @@ public sealed class DevicePreferences
     private const string HomeViewKey = "handball-asb.preferences.home-view";
     private const string PastRdvVisibilityKey = "handball-asb.preferences.past-rdv-visibility";
     private const string ThemeKey = "handball-asb.preferences.theme";
+
+    // Aussi lue par index.html (avant le démarrage de l'app, pour charger la bonne feuille de style) :
+    // la clé et la valeur "Arrondi" y sont écrites en dur.
+    private const string StyleKey = "handball-asb.preferences.style";
     private const string StatsStartMonthKey = "handball-asb.preferences.stats-start-month";
 
     private readonly IDeviceStorage _storage;
@@ -52,6 +56,13 @@ public sealed class DevicePreferences
     {
         get => GetEnum(ThemeKey, ThemePreference.Auto);
         set => SetEnum(ThemeKey, value);
+    }
+
+    /// <summary>Rectangulaire par défaut : le style Arrondi est à choisir explicitement.</summary>
+    public StylePreference Style
+    {
+        get => GetEnum(StyleKey, StylePreference.Rectangulaire);
+        set => SetEnum(StyleKey, value);
     }
 
     /// <summary>

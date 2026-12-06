@@ -20,10 +20,10 @@ Identité du club mesurée sur les visuels de référence : orange vif (~`#ED5A0
 - Nom du club adverse sur une Carte Match (voir [Disposition de carte](#disposition-de-carte-match--entraînement))
 - Pastille de compétition (SM1/SM2)
 - Icône Domicile/Extérieur, **uniquement** quand le Match est à l'extérieur (déplacement) — l'icône Domicile reste en `--ink`
-- Icône, libellé et pastille teintée de l'onglet actif (tab-bar ; liseré jusqu'à la [refonte UI moderne](#refonte-ui-moderne-v2))
+- Icône + liseré de l'onglet actif (tab-bar ; en style Arrondi, pastille teintée)
 - Boutons d'action primaires (ex. connexion, « + Créer », « + Inscrire »)
-- Liseré gauche d'une carte Weekend (Calendrier), anneau de focus clavier, option active d'une liste de Préférences, ligne sélectionnée de la Sélection de Match (fond teinté)
-- ~~Bouton ← Retour d'un panneau plein écran~~ : passé en pastille fantôme `--ink` (`--accent` au survol) avec la refonte UI moderne
+- Style Arrondi uniquement : liseré gauche d'une carte Weekend (Calendrier), anneau de focus clavier, option active d'une liste de Préférences, ligne sélectionnée de la Sélection de Match (fond teinté)
+- Bouton ← Retour d'un panneau plein écran (style Rectangulaire ; en style Arrondi, pastille fantôme `--ink`, `--accent` au survol)
 
 **Non-usages** : jamais pour "Présent"/"Absent" (restent vert/rouge sémantiques), ni pour le libellé "Domicile"/"Extérieur" lui-même (reste `--ink` en gras — seule son icône change de couleur).
 
@@ -81,7 +81,7 @@ Méthode utilisée pour dériver les 5 nuances "Olivier" à "Menthe" : même sat
 
 ## Ton général
 
-> Remplacé par la [refonte UI moderne](#refonte-ui-moderne-v2) : rayons 14px/10px/pastille entière. Conservé ci-dessous pour l'historique de la décision v1.
+> Toujours en vigueur pour le style Rectangulaire (par défaut). Le style Arrondi utilise d'autres rayons, voir [refonte UI moderne](#refonte-ui-moderne-v2).
 
 - **Cadres légèrement arrondis** (`--radius`, 3px) : cartes, badges, boutons, chevron, icône réglages — nettement moins arrondi que le scaffold initial (16px/10px/6-8px), mais pas des angles droits pour autant (testé, jugé trop dur).
 - **Pastilles rondes** (`--radius-pill`, 8px) : réservé à la pastille de compétition (SM1/SM2) et à toute future puce de statut ronde — reste sensiblement plus arrondie que le reste, comme dans le scaffold initial.
@@ -100,7 +100,7 @@ Pas une décision de charte graphique au sens strict, mais actée pendant ce tic
 
 ## Contraste des cartes (#66)
 
-> Remplacé par la [refonte UI moderne](#refonte-ui-moderne-v2) : liseré translucide + ombre douce dans les deux thèmes, plus de cadre `--ink` ni de bordure `--accent`. Conservé ci-dessous pour l'historique.
+> Toujours en vigueur pour le style Rectangulaire (par défaut). Le style Arrondi utilise un liseré translucide et une ombre douce, voir [refonte UI moderne](#refonte-ui-moderne-v2).
 
 Une fois la charte en usage réel, le contraste carte/fond restait trop faible (carte qui se fond dans le fond, clair comme sombre) — retravaillé dans [Contraste : cartes Match/Entraînement vs fond (blanc/noir)](https://github.com/ThomasGoetzmann/handball-asb/issues/66) à partir d'un prototype comparant plusieurs teintes de gris et styles de bordure/ombre (branche [`prototype/issue-66-contraste-cartes`](https://github.com/ThomasGoetzmann/handball-asb/tree/prototype/issue-66-contraste-cartes), fichiers `index.html` et `index-sombre.html`).
 
@@ -121,8 +121,9 @@ Une piste beige plus chaude (`#ece3d6` en clair) a été écartée en cours de r
 
 ## Refonte UI moderne (v2)
 
-Branche `ui/modern-redesign`. Garde l'identité v1 (orange `--accent`, noir quasi pur, Chivo 900 en titres, police système pour le texte, Bootstrap Icons, palette Basilic/Groseille) et modernise la forme. Chaque étape est un commit à part sur la branche, à revoir et à garder ou écarter une par une.
+**Style optionnel « Arrondi »**, à choisir dans Préférences > Style ; le style d'origine reste le style par défaut sous le nom « Rectangulaire ». Les deux sont des paires de feuilles complètes et indépendantes (`theme.css`/`app.css` pour Rectangulaire, `theme-arrondi.css`/`app-arrondi.css` pour Arrondi), basculées par `applyAppStyle` (index.html) : une évolution qui doit toucher les deux styles se reporte dans les deux fichiers.
 
+Garde l'identité v1 (orange `--accent`, noir quasi pur, Chivo 900 en titres, police système pour le texte, Bootstrap Icons, palette Basilic/Groseille) et modernise la forme. 
 ### Nouveaux tokens (`theme.css`)
 
 | Token | Rôle |

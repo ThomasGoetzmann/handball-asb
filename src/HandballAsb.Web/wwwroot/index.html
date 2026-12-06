@@ -10,8 +10,25 @@
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="lib/bootstrap-icons/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="css/fonts.css" />
-    <link rel="stylesheet" href="css/theme.css" />
-    <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" id="theme-css" href="css/theme.css" />
+    <link rel="stylesheet" id="app-css" href="css/app.css" />
+    <script>
+        // Style Rectangulaire (défaut : theme.css/app.css) ou Arrondi (theme-arrondi.css/
+        // app-arrondi.css), Préférences > Style. Appelée ici au chargement, avant le démarrage de
+        // l'app, puis par StylePreferenceStore à chaque changement. La clé et la valeur sont celles
+        // de DevicePreferences.Style ; un localStorage bloqué garde le style par défaut.
+        window.applyAppStyle = function (style) {
+            var suffix = style === "arrondi" ? "-arrondi" : "";
+            document.getElementById("theme-css").setAttribute("href", "css/theme" + suffix + ".css");
+            document.getElementById("app-css").setAttribute("href", "css/app" + suffix + ".css");
+        };
+        try {
+            if (localStorage.getItem("handball-asb.preferences.style") === "Arrondi") {
+                window.applyAppStyle("arrondi");
+            }
+        } catch (e) {
+        }
+    </script>
     <!-- If you add any scoped CSS files, uncomment the following to load them
     <link href="HandballAsb.Web.styles.css" rel="stylesheet" /> -->
     <link href="manifest.webmanifest" rel="manifest" />
