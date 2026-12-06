@@ -95,6 +95,7 @@ builder.Services.AddScoped<IDeviceStorage, LocalStorageDeviceStorage>();
 builder.Services.AddScoped<DevicePreferences>();
 builder.Services.AddScoped<ThemePreferenceStore>();
 builder.Services.AddScoped<StylePreferenceStore>();
+builder.Services.AddScoped<HandballAsb.Web.Notices.NoticeStore>();
 builder.Services.AddScoped(sp => new PushNotificationBannerDismissStore(sp.GetRequiredService<IJSInProcessRuntime>()));
 
 await builder.Build().RunAsync();

@@ -13,18 +13,39 @@
     <link rel="stylesheet" id="theme-css" href="css/theme.css" />
     <link rel="stylesheet" id="app-css" href="css/app.css" />
     <script>
-        // Style Rectangulaire (défaut : theme.css/app.css) ou Arrondi (theme-arrondi.css/
-        // app-arrondi.css), Préférences > Style. Appelée ici au chargement, avant le démarrage de
+        // Style Rectangulaire (défaut : theme.css/app.css), Arrondi (theme-arrondi.css/
+        // app-arrondi.css) ou Noël (theme-noel.css/app-noel.css), Préférences > Style. Appelée ici au chargement, avant le démarrage de
         // l'app, puis par StylePreferenceStore à chaque changement. La clé et la valeur sont celles
         // de DevicePreferences.Style ; un localStorage bloqué garde le style par défaut.
         window.applyAppStyle = function (style) {
-            var suffix = style === "arrondi" ? "-arrondi" : "";
+            var suffix = style === "arrondi" || style === "noel" ? "-" + style : "";
+            document.documentElement.setAttribute("data-style", style);
+            // Veille et jour de Noël (24-25 décembre, heure de l'appareil) en style Noël : petit
+            // extra visuel (app-noel.css, [data-noel-jour]). Aucune donnée, purement décoratif.
+            var today = new Date();
+            var noelDay = style === "noel" && today.getMonth() === 11 && (today.getDate() === 24 || today.getDate() === 25);
+            document.documentElement.toggleAttribute("data-noel-jour", noelDay);
+            // Barre d'état du téléphone (PWA) : vert sapin profond en Noël, quel que soit le thème
+            // (cadre festif, lisible avec des icônes blanches), orange du club sinon.
+            document.querySelector('meta[name="theme-color"]')
+                .setAttribute("content", style === "noel" ? "#0f2a1d" : "#ee5a0c");
             document.getElementById("theme-css").setAttribute("href", "css/theme" + suffix + ".css");
             document.getElementById("app-css").setAttribute("href", "css/app" + suffix + ".css");
         };
         try {
-            if (localStorage.getItem("handball-asb.preferences.style") === "Arrondi") {
-                window.applyAppStyle("arrondi");
+            // Noël 2026 : une seule fois par appareil, on force le style Noël même si un autre style
+            // était enregistré. Le drapeau empêche de le re-forcer si l'utilisateur rechoisit ensuite
+            // Classique ou Moderne (message associé : NoticeCatalog, id "noel-2026").
+            if (localStorage.getItem("handball-asb.preferences.noel-2026-applique") === null) {
+                localStorage.setItem("handball-asb.preferences.style", "Noel");
+                localStorage.setItem("handball-asb.preferences.noel-2026-applique", "1");
+            }
+            var savedStyle = localStorage.getItem("handball-asb.preferences.style");
+            // Aucun choix enregistré : Noël par défaut (DevicePreferences.Style).
+            if (savedStyle === null) {
+                window.applyAppStyle("noel");
+            } else if (savedStyle === "Arrondi" || savedStyle === "Noel") {
+                window.applyAppStyle(savedStyle.toLowerCase());
             }
         } catch (e) {
         }

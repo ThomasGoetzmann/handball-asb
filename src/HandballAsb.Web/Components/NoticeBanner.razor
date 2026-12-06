@@ -1,0 +1,47 @@
+@using HandballAsb.Web.Device
+@using HandballAsb.Web.Notices
+@inject NoticeStore NoticeStore
+@inject DevicePreferences DevicePreferences
+
+@* Message ponctuel (vœux, nouveauté) en haut de l'accueil : même présentation que le bandeau
+   d'activation des notifications, affiché une seule fois par appareil (NoticeStore). *@
+@if (_notice is not null)
+{
+    <div class="push-banner notice-banner" role="status">
+        <span><strong>@_notice.Title</strong> @_notice.Text</span>
+        <div class="push-banner-actions">
+            <button type="button" @onclick="Dismiss">OK</button>
+        </div>
+    </div>
+}
+
+@code {
+    private Notice? _notice;
+
+    protected override void OnInitialized()
+    {
+        // Un message lié à un style est écarté définitivement (marqué lu) si l'appareil est sur un
+        // autre style : repasser ensuite à ce style ne le fait pas réapparaître.
+        while (NoticeStore.NextUnseen(NoticeCatalog.All) is { } next)
+        {
+            if (next.RequiredStyle is { } required && required != DevicePreferences.Style)
+            {
+                NoticeStore.MarkSeen(next);
+                continue;
+            }
+
+            _notice = next;
+            return;
+        }
+    }
+
+    private void Dismiss()
+    {
+        if (_notice is not null)
+        {
+            NoticeStore.MarkSeen(_notice);
+        }
+
+        _notice = null;
+    }
+}

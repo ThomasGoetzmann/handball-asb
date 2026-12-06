@@ -58,10 +58,10 @@ public sealed class DevicePreferences
         set => SetEnum(ThemeKey, value);
     }
 
-    /// <summary>Rectangulaire par défaut : le style Arrondi est à choisir explicitement.</summary>
+    /// <summary>Noël par défaut (saison des fêtes) ; « Classique » (Rectangulaire) se choisit dans les Préférences.</summary>
     public StylePreference Style
     {
-        get => GetEnum(StyleKey, StylePreference.Rectangulaire);
+        get => GetEnum(StyleKey, StylePreference.Noel);
         set => SetEnum(StyleKey, value);
     }
 

@@ -1,0 +1,131 @@
+/*
+ * Style Noël (Préférences > Style) : le style Arrondi habillé pour les fêtes. Reprend tous ses
+ * tokens (theme-arrondi.css) et n'en remplace que la palette — voir docs/charte-graphique.md,
+ * section « Style Noël ». app-noel.css fait de même avec app-arrondi.css.
+ *
+ * Accent Or (pas Rouge ni Vert) : rouge et vert restent réservés aux statuts Absent/Présent,
+ * qu'un accent de la même teinte rendrait ambigus (onglet actif "rouge" pris pour un Absent).
+ */
+@import url("theme-arrondi.css");
+
+:root, [data-theme="light"] {
+    /* Or vieilli : assez sombre pour un texte/lien lisible (AA) sur blanc (5.3) comme sur le fond
+       neige --bg (4.8). */
+    --accent: #946000;
+    --accent-hover: #7a4e00;
+    --ink: #1b1512;
+    --muted: #574c44;
+    --line: #ece2d6;
+    /* Neige chaude, légèrement crème : le blanc pur des cartes s'y détache sans ombre forte. */
+    --bg: #f7f2eb;
+    --surface: #ffffff;
+    --surface-raised: #fffdf9;
+
+    --card-border: 1px solid rgba(154, 100, 0, .10);
+    --card-shadow: 0 1px 2px rgba(60, 30, 10, .06), 0 6px 18px rgba(60, 30, 10, .08);
+
+    /* Propres au style Noël (décors) : dégradés de l'Or brillant, rouge baie et vert sapin des
+       guirlandes et de la neige. Jamais utilisés pour un statut. */
+    --gold-1: #f6d77a;
+    --gold-2: #e2ac2f;
+    --gold-3: #b07a10;
+    --berry: #c4243f;
+    --pine: #1f6b45;
+    --snow: #ffffff;
+    /* Flocons : discrets sur la neige claire (teinte or pâle), francs sur la nuit de sapin. */
+    --flake: rgba(176, 122, 16, .22);
+    --snow-cap: #ffffff;
+    --snow-shadow: rgba(70, 100, 130, .35);
+    /* Reflet en haut des cartes : franc sur blanc, très léger sur la nuit de sapin. */
+    --card-gloss: rgba(255, 255, 255, .55);
+    /* Halo des ampoules de la guirlande : nul de jour (il dessinait un anneau), visible la nuit. */
+    --bulb-glow: 0%;
+    /* Intensité du bokeh des marges (grand écran). */
+    --bokeh: 14%;
+    /* Voile de givre des cartes Annulées/Terminées. */
+    --frost: rgba(214, 232, 242, .75);
+    /* Feuille d'or du titre : base sombre lisible + reflet clair qui la traverse. */
+    --foil-1: #6e4500;
+    --foil-2: #e2ac2f;
+    --festive-bg:
+        radial-gradient(1200px 500px at 110% -10%, rgba(196, 36, 63, .10), transparent 60%),
+        radial-gradient(900px 500px at -10% 0%, rgba(31, 107, 69, .10), transparent 60%),
+        var(--bg);
+}
+
+[data-theme="dark"] {
+    --accent: #f2c14e;
+    --accent-hover: #ffd877;
+    --ink: #f6f3ec;
+    --muted: #b9c4bc;
+    --line: #23402f;
+    /* Nuit de sapin : vert très profond plutôt que noir neutre. Ciel du fond : bleu nuit en haut
+       avec un clair de lune à gauche, vers le vert sapin en bas, une lueur rouge baie au coin bas.
+       (Une lueur rouge en haut, mêlée au vert, donnait un brun terne sous l'en-tête.) */
+    --bg: #08150f;
+    --surface: #10241a;
+    --surface-raised: #173226;
+
+    --unknown: #1d3529;
+    --unknown-text: #b9c4bc;
+    --flake: rgba(255, 255, 255, .55);
+    --snow-cap: #bccdc6;
+    --snow-shadow: rgba(0, 0, 0, .25);
+    --card-gloss: rgba(255, 255, 255, .06);
+    --bulb-glow: 35%;
+    --bokeh: 22%;
+    --frost: rgba(190, 225, 255, .10);
+    --foil-1: #e9b949;
+    --foil-2: #fff4cf;
+
+    --card-border: 1px solid rgba(242, 193, 78, .12);
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px rgba(0, 0, 0, .40);
+
+    --festive-bg:
+        radial-gradient(700px 420px at 15% -8%, rgba(190, 225, 255, .10), transparent 65%),
+        radial-gradient(900px 500px at 110% 110%, rgba(196, 36, 63, .12), transparent 60%),
+        linear-gradient(180deg, #0b1f27 0, var(--bg) 55%);
+}
+
+/* Thème Auto : mêmes valeurs que [data-theme="dark"] ci-dessus (à garder synchronisées, comme
+   dans theme-arrondi.css). */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+        --accent: #f2c14e;
+        --accent-hover: #ffd877;
+        --ink: #f6f3ec;
+        --muted: #b9c4bc;
+        --line: #23402f;
+        --bg: #08150f;
+        --surface: #10241a;
+        --surface-raised: #173226;
+
+        --unknown: #1d3529;
+        --unknown-text: #b9c4bc;
+        --flake: rgba(255, 255, 255, .55);
+    --snow-cap: #bccdc6;
+    --snow-shadow: rgba(0, 0, 0, .25);
+    --card-gloss: rgba(255, 255, 255, .06);
+    --bulb-glow: 35%;
+    --bokeh: 22%;
+    --frost: rgba(190, 225, 255, .10);
+    --foil-1: #e9b949;
+    --foil-2: #fff4cf;
+
+        --card-border: 1px solid rgba(242, 193, 78, .12);
+        --card-shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px rgba(0, 0, 0, .40);
+
+        --festive-bg:
+            radial-gradient(700px 420px at 15% -8%, rgba(190, 225, 255, .10), transparent 65%),
+            radial-gradient(900px 500px at 110% 110%, rgba(196, 36, 63, .12), transparent 60%),
+            linear-gradient(180deg, #0b1f27 0, var(--bg) 55%);
+    }
+}
+
+:root {
+    /* Texte posé sur l'Or plein (boutons primaires, puces actives) : brun très sombre, le blanc
+       sur or n'étant pas lisible. */
+    --on-accent: #2a1a00;
+    --radius-lg: 18px;
+    --radius: 12px;
+}
