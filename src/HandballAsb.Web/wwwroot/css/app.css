@@ -378,6 +378,7 @@ a {
     right: 12px;
     bottom: calc(10px + env(safe-area-inset-bottom));
     max-width: 456px;
+    box-sizing: border-box;
     margin: 0 auto;
     display: flex;
     gap: 4px;
@@ -426,6 +427,21 @@ a {
     display: flex;
     flex-direction: column;
     gap: 14px;
+}
+
+/* Grand écran (tablette paysage, ordinateur) : les listes de cartes Entraînement/Match passent
+   sur deux colonnes plutôt qu'une bande étroite au milieu de l'écran. Limité aux pages qui ont une
+   .card-list (:has) : formulaires, Préférences ou Calendrier gardent la colonne de lecture. */
+@media (min-width: 900px) {
+    .app-shell:has(.card-list) {
+        max-width: 900px;
+    }
+
+    .card-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+    }
 }
 
 /* Écran Calendrier (issue #190, refonte UI moderne) : chaque bloc (weekend, jour isolé) devient
