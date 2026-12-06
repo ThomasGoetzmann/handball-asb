@@ -172,10 +172,10 @@ Règles communes : purement visuels (aucune information portée), `pointer-event
 
 | Où | Décor |
 |----|-------|
-| En-tête | Guirlande chenillard à la place du filet ; bonnet sur le losange A.S.B ; titre en feuille d'or traversé d'un reflet ; ⚙ en boule de Noël qui se balance au survol |
+| En-tête | Village enneigé (maisons, église, sapins aux fenêtres allumées ; tuile SVG par thème) à la place du filet ; bonnet sur le losange A.S.B ; titre en feuille d'or traversé d'un reflet ; ⚙ en boule de Noël qui se balance au survol |
 | Fond | Neige en deux couches (tuiles SVG aléatoires en masque, boucle sans saut) |
 | Tab-bar | Congère sur l'arête haute |
-| Listes | Prochain Rdv (première carte active) emballé : ruban + nœud ; adversaire en dorure ; pastilles Équipe/Compétition en étiquettes de cadeau ; « En cours » en ampoule verte |
+| Listes | Chaque carte active est un paquet cadeau : cadre de papier à étoiles (rouge baie / vert sapin en alternance), ruban doré croisant les bords, nœud doré sur le haut (espace entre cartes porté à 40px) ; icônes de date/heure en feuille d'or (sapin, cadeau, étoile, cloche) ; adversaire en dorure ; pastilles Équipe/Compétition en étiquettes de cadeau ; « En cours » en ampoule verte |
 | Calendrier | Liseré sucre d'orge sur les cadres Weekend ; étoile dorée devant chaque jour |
 | Connexion | Boules suspendues, lisière de sapins enneigés, logo qui flotte |
 | Interactions | « Squish » à l'appui ; gerbe de paillettes au relâchement de « Présent » ; menus qui s'ouvrent avec un ressort |
@@ -184,4 +184,4 @@ Règles communes : purement visuels (aucune information portée), `pointer-event
 
 La barre d'état du téléphone (`meta theme-color`) passe en vert sapin `#0f2a1d` en Noël (`applyAppStyle`).
 
-**Veille et jour de Noël** (24-25 décembre, date de l'appareil) : `applyAppStyle` pose l'attribut `data-noel-jour` sur `<html>` (style Noël uniquement, retiré dans les autres styles). La neige devient dorée et un fanion « Joyeux Noël ! » pend sous la guirlande, dans une place réservée sous l'en-tête (il ne recouvre jamais le contenu).
+**Veille et jour de Noël** (24-25 décembre, date de l'appareil) : `applyAppStyle` pose l'attribut `data-noel-jour` sur `<html>` (style Noël uniquement, retiré dans les autres styles). La neige devient dorée et un fanion « Joyeux Noël ! » pend sous le village, dans une place réservée sous l'en-tête (il ne recouvre jamais le contenu).
