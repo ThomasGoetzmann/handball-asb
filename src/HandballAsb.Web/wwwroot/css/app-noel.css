@@ -1213,6 +1213,31 @@ textarea {
     padding-bottom: 6px;
 }
 
+/* Tour 5 — Menus et feuille modale : liseré dégradé rouge baie → sapin en arête basse, comme un
+   ruban de cadeau sous le verre doré. */
+.menu-dropdown,
+.modal-panel {
+    border-bottom: 3px solid transparent;
+    border-image: linear-gradient(90deg, var(--berry), var(--pine)) 1;
+    border-image-slice: 0 0 1 0;
+}
+
+/* Tour 6 — Texte sélectionné et liens : sélection rouge baie pâle ; liens au survol en vert sapin
+   (sur clair) pour que l'or ne porte pas seul toute la couleur interactive. */
+::selection {
+    background: color-mix(in srgb, var(--berry) 28%, transparent);
+}
+
+@media (hover: hover) {
+    .app-shell a:not(.btn):not([class*="tab"]):hover {
+        color: var(--pine);
+    }
+
+    [data-theme="dark"] .app-shell a:not(.btn):not([class*="tab"]):hover {
+        color: #7fd6a2;
+    }
+}
+
 /* Mouvement réduit (réglage système) : la règle globale d'app-arrondi.css ramène chaque animation
    à 1 ms, ce qui ferait boucler les décors infinis (neige, guirlande, dorure, boules) à toute
    vitesse — un clignotement. Ici, ils sont figés : décor présent, mais immobile. */
