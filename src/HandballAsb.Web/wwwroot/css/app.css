@@ -20,25 +20,64 @@ body {
 
 .login,
 .home {
-    max-width: 480px;
-    margin: 20vh auto 0;
+    max-width: 400px;
+    margin: 14vh auto 0;
     padding: 0 16px;
     text-align: center;
+}
+
+/* Écran de connexion (refonte UI moderne) : logo, titre Chivo, sous-titre, puis formulaire en
+   carte. */
+.login-logo {
+    width: 96px;
+    height: 50px;
+    display: block;
+    margin: 0 auto 14px;
+}
+
+.login h1 {
+    font-size: 26px;
+    margin: 0;
+}
+
+.login-subtitle {
+    margin: 6px 0 24px;
+    color: var(--muted);
+    font-size: 14px;
 }
 
 .login form {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
+    padding: 20px;
+    background: var(--surface);
+    border: var(--card-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--card-shadow);
 }
 
 .login input,
 .login button,
 .home button {
-    padding: 10px 12px;
-    font-size: 14px;
+    min-height: 48px;
+    padding: 12px 14px;
+    font-size: 16px;
     border-radius: var(--radius);
     border: 1px solid var(--line);
+    box-sizing: border-box;
+}
+
+.login input {
+    background: var(--bg);
+    color: var(--ink);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.login input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
 .login button,
@@ -46,7 +85,19 @@ body {
     background: var(--accent);
     color: #fff;
     border-color: var(--accent);
+    font-weight: 700;
     cursor: pointer;
+    transition: background-color 150ms ease;
+}
+
+.login button:hover:not(:disabled),
+.home button:hover:not(:disabled) {
+    background: var(--accent-hover);
+}
+
+.login button:disabled {
+    opacity: .6;
+    cursor: progress;
 }
 
 .login .error {

@@ -3,7 +3,10 @@
 @inject IAuthSession AuthSession
 
 <div class="login">
-    <h1>handball-asb</h1>
+    @* En-tête de marque (refonte UI moderne) : même logo que l'en-tête de l'app (AppLayout). *@
+    <img class="login-logo" src="img/logo-asb.svg" alt="A.S.B" />
+    <h1>ASB Handball</h1>
+    <p class="login-subtitle">Présences aux Entraînements et aux Matchs</p>
 
     <form @onsubmit="ConnectAsync" @onsubmit:preventDefault="true">
         @* type="text" et non "email" : le champ accepte aussi les alias « admin » et « entr », que la validation navigateur refuserait. *@
