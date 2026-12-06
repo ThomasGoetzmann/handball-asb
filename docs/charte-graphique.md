@@ -163,7 +163,7 @@ Garde l'identité v1 (orange `--accent`, noir quasi pur, Chivo 900 en titres, po
 
 - Reflet clair en haut des cartes, cadres Calendrier, formulaires et en-têtes de tableau (`--card-gloss`).
 - Or « bijou » (dégradé + reflet interne + halo) sur tous les fonds pleins `--accent` d'Arrondi : boutons primaires, puces actives, onglet actif, pastilles.
-- Verre (reflet haut, liseré clair) sur les boutons fantômes ; verre dépoli (`backdrop-filter`) sur la tab-bar, les menus ⚙/⋯, la feuille modale et la carte de connexion.
+- Verre (reflet haut, liseré clair) sur les boutons fantômes ; verre dépoli (`backdrop-filter`) sur la tab-bar, les menus ⚙/⋯ et la carte de connexion. La feuille modale reste **opaque** (reflet seul) : un formulaire en verre laissait transparaître le texte de la liste derrière ses champs.
 - Présent/Absent gardent leurs couleurs de statut, rendues « bonbon » (reflet + ombre colorée).
 
 ### Décors
