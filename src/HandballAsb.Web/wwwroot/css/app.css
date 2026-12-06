@@ -2125,25 +2125,37 @@ a {
     color: red;
 }
 
+/* Bandeau d'erreur non gérée (gabarit Blazor) en toast flottant aux couleurs de l'app. */
 #blazor-error-ui {
-    color-scheme: light only;
-    background: lightyellow;
-    bottom: 0;
-    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    background: var(--absent);
+    color: var(--on-absent);
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: 12px;
+    right: 12px;
+    max-width: 456px;
+    margin: 0 auto;
+    border-radius: var(--radius-lg);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .25);
     box-sizing: border-box;
     display: none;
-    left: 0;
-    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    padding: 14px 44px 14px 16px;
     position: fixed;
-    width: 100%;
+    font-size: 14px;
+    font-weight: 600;
     z-index: 1000;
 }
+
+    #blazor-error-ui .reload {
+        color: inherit;
+        margin-left: 6px;
+    }
 
     #blazor-error-ui .dismiss {
         cursor: pointer;
         position: absolute;
         right: 0.75rem;
-        top: 0.5rem;
+        top: 50%;
+        transform: translateY(-50%);
     }
 
 .blazor-error-boundary {
@@ -2156,25 +2168,36 @@ a {
         content: "An error has occurred."
     }
 
+.boot-logo {
+    position: absolute;
+    inset: calc(20vh - 70px) 0 auto 0;
+    width: 96px;
+    height: 50px;
+    margin: 0 auto;
+}
+
+/* Progression du chargement WebAssembly (gabarit Blazor), aux couleurs de l'app : anneau fin
+   --accent sur piste --line, pourcentage en --muted. */
 .loading-progress {
     position: absolute;
     display: block;
-    width: 8rem;
-    height: 8rem;
+    width: 4.5rem;
+    height: 4.5rem;
     inset: 20vh 0 auto 0;
     margin: 0 auto 0 auto;
 }
 
     .loading-progress circle {
         fill: none;
-        stroke: #e0e0e0;
-        stroke-width: 0.6rem;
+        stroke: var(--line);
+        stroke-width: 0.3rem;
+        stroke-linecap: round;
         transform-origin: 50% 50%;
         transform: rotate(-90deg);
     }
 
         .loading-progress circle:last-child {
-            stroke: #1b6ec2;
+            stroke: var(--accent);
             stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
             transition: stroke-dasharray 0.05s ease-in-out;
         }
@@ -2182,12 +2205,14 @@ a {
 .loading-progress-text {
     position: absolute;
     text-align: center;
-    font-weight: bold;
-    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    inset: calc(20vh + 1.65rem) 0 auto 0;
 }
 
     .loading-progress-text:after {
-        content: var(--blazor-load-percentage-text, "Loading");
+        content: var(--blazor-load-percentage-text, "");
     }
 
 code {

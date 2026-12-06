@@ -3,7 +3,8 @@
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#ee5a0c" />
     <title>handball-asb</title>
     <base href="/" />
     <link rel="preload" id="webassembly" />
@@ -22,6 +23,9 @@
 
 <body>
     <div id="app">
+        <!-- Écran de démarrage (refonte UI moderne) : logo du club au-dessus de la progression du
+             chargement WebAssembly ; remplacé par l'app dès son premier rendu. -->
+        <img class="boot-logo" src="img/logo-asb.svg" alt="A.S.B" />
         <svg class="loading-progress">
             <circle r="40%" cx="50%" cy="50%" />
             <circle r="40%" cx="50%" cy="50%" />
@@ -30,9 +34,9 @@
     </div>
 
     <div id="blazor-error-ui">
-        An unhandled error has occurred.
-        <a href="." class="reload">Reload</a>
-        <span class="dismiss">🗙</span>
+        Une erreur inattendue s'est produite.
+        <a href="." class="reload">Recharger</a>
+        <span class="dismiss">✕</span>
     </div>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
     <script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>
