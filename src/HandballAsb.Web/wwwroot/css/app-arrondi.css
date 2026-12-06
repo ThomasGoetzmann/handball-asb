@@ -947,6 +947,48 @@ a {
     font-weight: 700;
 }
 
+/* Réglages à segments illustrés (page Préférences) : une rangée de choix, aperçu au-dessus du libellé,
+   le choix actif teinté et souligné en --accent. Les classes pv-* colorent les aperçus SVG. */
+.preferences-options.preferences-segments {
+    display: flex;
+}
+
+.preferences-options.preferences-segments button {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 2px;
+    text-align: center;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
+.preferences-options.preferences-segments button + button {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+}
+
+.preferences-options.preferences-segments button.active {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+.preference-preview svg {
+    display: block;
+    width: 100%;
+    max-width: 64px;
+    height: 34px;
+}
+
+.pv-a { fill: var(--accent); }
+.pv-m { fill: var(--line); }
+.pv-w { fill: #fff; }
+.pv-k { fill: #222; }
+.pv-s { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+
 /* Contenu texte statique (page À propos, issue #115) : même retrait et même taille que les
    boutons pour rester posé dans le cadre .preferences-options, sans le fond/hover propres aux
    boutons. Sans ce font-size explicite, p/ul/.version-info héritent de la taille par défaut du

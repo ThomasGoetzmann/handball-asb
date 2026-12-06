@@ -1,0 +1,23 @@
+@typeparam TValue
+
+@* Réglage à choix unique : titre avec icône, puis segments illustrés (aperçu au-dessus du libellé). *@
+<span class="settings-section-title"><i class="bi @Icon" aria-hidden="true"></i> @Title</span>
+<div class="preferences-options preferences-segments">
+    @foreach (var choice in Choices)
+    {
+        var selected = EqualityComparer<TValue>.Default.Equals(choice.Value, Value);
+        <button type="button" class="@(selected ? "active" : "")" aria-pressed="@(selected ? "true" : "false")"
+                @onclick="() => OnSelected.InvokeAsync(choice.Value)">
+            <span class="preference-preview">@((MarkupString)choice.PreviewSvg)</span>
+            <span>@choice.Label</span>
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Icon { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<PreferenceChoice<TValue>> Choices { get; set; } = [];
+    [Parameter] public TValue? Value { get; set; }
+    [Parameter] public EventCallback<TValue> OnSelected { get; set; }
+}
