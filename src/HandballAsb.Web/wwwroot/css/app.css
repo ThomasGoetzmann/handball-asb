@@ -422,7 +422,15 @@ body {
     box-shadow: var(--card-shadow);
 }
 
+/* Carte Annulée/Terminée : contenu atténué, mais pas « Rétablir l'Entraînement », seule action
+   encore offerte sur une carte annulée, qui doit rester lisible et visiblement cliquable. La carte
+   elle-même passe à plat (sans ombre) pour reculer dans la liste. */
 .card.muted {
+    box-shadow: none;
+    background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+
+.card.muted > :not(.restore-row) {
     opacity: .55;
 }
 
