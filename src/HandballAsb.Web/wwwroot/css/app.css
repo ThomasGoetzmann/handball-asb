@@ -385,7 +385,7 @@ a {
     padding: 6px;
     border: var(--card-border);
     border-radius: var(--radius-lg);
-    background: var(--surface);
+    background: var(--surface-raised);
     box-shadow: 0 8px 28px rgba(0, 0, 0, .16);
     z-index: 10;
 }
@@ -839,7 +839,7 @@ a {
     position: absolute;
     right: 0;
     top: calc(100% + 6px);
-    background: var(--surface);
+    background: var(--surface-raised);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
@@ -859,7 +859,7 @@ a {
     width: 100%;
     text-align: left;
     border: none;
-    background: var(--surface);
+    background: transparent;
     color: var(--ink);
     padding: 9px 12px;
     font-size: 13px;
@@ -1459,7 +1459,7 @@ a {
     padding: 8px 10px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--surface);
+    background: var(--surface-raised);
     box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
     color: var(--ink);
     font-size: 13px;
@@ -1718,7 +1718,7 @@ a {
     top: 38px;
     left: 0;
     padding: 6px;
-    background: var(--surface);
+    background: var(--surface-raised);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
@@ -1908,7 +1908,7 @@ a {
     left: 50%;
     transform: translateX(-50%);
     margin-top: 4px;
-    background: var(--surface);
+    background: var(--surface-raised);
     border: var(--card-border);
     border-radius: var(--radius-lg);
     box-shadow: var(--card-shadow);
@@ -2166,7 +2166,7 @@ a {
 }
 
 .modal-panel {
-    background: var(--surface);
+    background: var(--surface-raised);
     border: var(--card-border);
     border-radius: 20px 20px 0 0;
     padding: 8px 18px calc(20px + env(safe-area-inset-bottom));

@@ -20,6 +20,9 @@
     --line: #e7e3df;
     --bg: #f4f2ef;
     --surface: #ffffff;
+    /* Surface "posée au-dessus" (menus, modales, tab-bar, infobulles) : en clair, l'ombre suffit ;
+       en sombre, un cran plus clair que --surface, l'ombre n'y étant presque pas visible. */
+    --surface-raised: #ffffff;
 
     --present-text: #256b18;
     --absent-text: #9c1f3d;
@@ -40,6 +43,7 @@
     --line: #34302d;
     --bg: #121110;
     --surface: #1e1c1b;
+    --surface-raised: #2a2725;
 
     --present-text: #8fe070;
     --absent-text: #ff6e8e;
@@ -65,6 +69,7 @@
         --line: #34302d;
         --bg: #121110;
         --surface: #1e1c1b;
+        --surface-raised: #2a2725;
 
         --present-text: #8fe070;
         --absent-text: #ff6e8e;
