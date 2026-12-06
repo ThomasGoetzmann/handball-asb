@@ -404,15 +404,17 @@ body {
 }
 
 .card .when-date {
-    font-weight: 700;
-    font-size: 14px;
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: -.1px;
     margin-top: 2px;
 }
 
 .card .when-time {
-    font-weight: 700;
-    font-size: 13px;
-    margin-top: 1px;
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--muted);
+    margin-top: 3px;
 }
 
 /* Icônes date/heure à la même taille, même si les deux lignes n'ont pas la même taille de texte. */
@@ -1472,20 +1474,31 @@ body {
 }
 
 .list-actions > button {
-    padding: 6px 12px;
-    border-radius: var(--radius);
-    border: 1px solid var(--ink);
+    padding: 9px 16px;
+    border-radius: var(--radius-pill);
+    border: none;
     background: var(--accent);
     color: #fff;
-    font-weight: 600;
-    font-size: 13px;
+    font-weight: 700;
+    font-size: 14px;
     cursor: pointer;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
+    transition: background-color 150ms ease, transform 100ms ease;
+}
+
+.list-actions > button:hover {
+    background: var(--accent-hover);
+}
+
+.list-actions > button:active {
+    transform: scale(.97);
 }
 
 /* Écran Entraînement (issue #159) et Match (issue #160, retour Thomas) : le filtre (Équipe ou
    Compétition) et le bouton "+ Créer" empilés, tous deux alignés à gauche, plutôt que côte à côte. */
 .list-actions--stacked {
     flex-direction: column;
+    gap: 12px;
     align-items: flex-start;
     justify-content: flex-start;
 }
@@ -1548,11 +1561,12 @@ body {
 .competition-selector button {
     flex-shrink: 0;
     border: 1px solid var(--line);
-    border-radius: var(--radius);
+    border-radius: var(--radius-pill);
     background: var(--surface);
     color: var(--ink);
-    font-size: 12px;
-    padding: 4px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 14px;
     cursor: pointer;
     white-space: nowrap;
 }
@@ -1570,12 +1584,13 @@ body {
 .team-pill {
     float: right;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 700;
+    letter-spacing: .3px;
     color: var(--accent);
-    border: 1px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
     border-radius: var(--radius-pill);
-    padding: 1px 6px;
-    margin-right: 4px;
+    padding: 3px 9px;
+    margin: 6px 6px 0 0;
 }
 
 /* Modale de création/modification de Rdv manuel (#27) — remplace la page dédiée d'origine, retour
@@ -1608,12 +1623,13 @@ body {
 .competition-pill {
     float: right;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 700;
+    letter-spacing: .3px;
     color: var(--accent);
-    border: 1px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
     border-radius: var(--radius-pill);
-    padding: 1px 6px;
-    margin-right: 4px;
+    padding: 3px 9px;
+    margin: 6px 6px 0 0;
 }
 
 .card .where {
