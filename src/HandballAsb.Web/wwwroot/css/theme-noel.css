@@ -9,9 +9,10 @@
 @import url("theme-arrondi.css");
 
 :root, [data-theme="light"] {
-    /* Or vieilli : assez sombre pour un texte/lien lisible sur blanc (contraste AA). */
-    --accent: #9a6400;
-    --accent-hover: #7d5100;
+    /* Or vieilli : assez sombre pour un texte/lien lisible (AA) sur blanc (5.3) comme sur le fond
+       neige --bg (4.8). */
+    --accent: #946000;
+    --accent-hover: #7a4e00;
     --ink: #1b1512;
     --muted: #574c44;
     --line: #ece2d6;
@@ -36,6 +37,8 @@
     --snow-cap: #ffffff;
     /* Reflet en haut des cartes : franc sur blanc, très léger sur la nuit de sapin. */
     --card-gloss: rgba(255, 255, 255, .55);
+    /* Halo des ampoules de la guirlande : nul de jour (il dessinait un anneau), visible la nuit. */
+    --bulb-glow: 0%;
     /* Feuille d'or du titre : base sombre lisible + reflet clair qui la traverse. */
     --foil-1: #6e4500;
     --foil-2: #e2ac2f;
@@ -61,6 +64,7 @@
     --flake: rgba(255, 255, 255, .55);
     --snow-cap: #e9f1ee;
     --card-gloss: rgba(255, 255, 255, .06);
+    --bulb-glow: 35%;
     --foil-1: #e9b949;
     --foil-2: #fff4cf;
 
@@ -91,6 +95,7 @@
         --flake: rgba(255, 255, 255, .55);
     --snow-cap: #e9f1ee;
     --card-gloss: rgba(255, 255, 255, .06);
+    --bulb-glow: 35%;
     --foil-1: #e9b949;
     --foil-2: #fff4cf;
 

@@ -20,6 +20,10 @@
         window.applyAppStyle = function (style) {
             var suffix = style === "arrondi" || style === "noel" ? "-" + style : "";
             document.documentElement.setAttribute("data-style", style);
+            // Barre d'état du téléphone (PWA) : vert sapin profond en Noël, quel que soit le thème
+            // (cadre festif, lisible avec des icônes blanches), orange du club sinon.
+            document.querySelector('meta[name="theme-color"]')
+                .setAttribute("content", style === "noel" ? "#0f2a1d" : "#ee5a0c");
             document.getElementById("theme-css").setAttribute("href", "css/theme" + suffix + ".css");
             document.getElementById("app-css").setAttribute("href", "css/app" + suffix + ".css");
         };
