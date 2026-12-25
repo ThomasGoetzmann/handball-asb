@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <!-- Même version que HandballAsb.Web.csproj. -->
-    <PackageReference Include="Supabase" Version="8.11.0" />
+    <PackageReference Include="Supabase" Version="8.19.0" />
     <!-- Parsing iCal (RFC 5545 : dépliage de lignes, TZID/VTIMEZONE) : trop de cas limites pour
          un parseur maison fiable, préférer une lib éprouvée (CODING_GUIDELINES). -->
     <PackageReference Include="Ical.Net" Version="5.2.4" />
