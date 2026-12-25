@@ -70,7 +70,7 @@ body { background: linear-gradient(180deg, #050720 0, #111550 58%, #3b2a68 86%, 
 /* Flûte de champagne à gauche de chaque carte, à moitié pleine avec sa propre présence, complétée par les autres Présents sur 15 (canvas posé et dessiné
    par js/nouvelan.js, qui déborde au-dessus pour le jet). Décor : les nombres restent écrits à côté.
    Masquée carte dépliée, le détail prend sa place. */
-.nye-glass { position: absolute; left: 12px; top: -46px; width: 52px; height: 189px; pointer-events: none; }
+.nye-glass { position: absolute; left: 17px; top: -46px; width: 42px; height: 189px; pointer-events: none; }
 .card:has(.breakdown) > .nye-glass { display: none; }
 .card.muted > .nye-glass { opacity: .5; }
 .card[data-nye-flute]:not(:has(.breakdown)) { padding-left: 76px; min-height: 158px; }

@@ -154,7 +154,7 @@
 
     function bowlCenter(canvas) {
         var box = canvas.getBoundingClientRect();
-        return { x: box.left + 19 * SCALE, y: box.top + (PAD + 26) * SCALE };
+        return { x: box.left + box.width / 2, y: box.top + (PAD + 26) * SCALE };
     }
 
     function shatter(x, y) {
