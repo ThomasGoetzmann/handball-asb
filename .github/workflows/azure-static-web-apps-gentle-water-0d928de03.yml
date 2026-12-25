@@ -36,7 +36,7 @@ jobs:
       - name: Publier l'app Blazor
         run: dotnet publish src/HandballAsb.Web/HandballAsb.Web.csproj --configuration Release --output publish
       - name: Install OIDC Client from Core Package
-        run: npm install @actions/core@1.6.0 @actions/http-client
+        run: npm install @actions/core@2.0.3 @actions/http-client
       - name: Get Id Token
         uses: actions/github-script@v9
         id: idtoken
@@ -69,7 +69,7 @@ jobs:
        contents: read
     steps:
       - name: Install OIDC Client from Core Package
-        run: npm install @actions/core@1.6.0 @actions/http-client
+        run: npm install @actions/core@2.0.3 @actions/http-client
       - name: Get Id Token
         uses: actions/github-script@v9
         id: idtoken
