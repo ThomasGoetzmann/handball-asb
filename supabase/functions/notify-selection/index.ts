@@ -7,7 +7,7 @@
 // données passent ensuite par service_role : la table selection_notification n'a aucune policy.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import webpush from "npm:web-push@3";
+import * as webpush from "npm:web-push@4";
 import { createHandler, type NotifySelectionDeps } from "./handler.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
