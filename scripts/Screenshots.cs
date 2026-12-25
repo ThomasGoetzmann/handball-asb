@@ -2,7 +2,7 @@
 #:property PublishAot=false
 // Captures d'écran de l'app locale (./scripts/rundev.sh lancé au préalable), pour contrôler un changement visuel.
 // Chaque écran est pris en mobile (390 px) et ordinateur (1200 px), en clair et en sombre.
-// Usage : dotnet run scripts/Screenshots.cs -- [--user <email>] [--url <url>] [--style Rectangulaire|Arrondi|Noel] [--out <dossier>] [route...]
+// Usage : dotnet run scripts/Screenshots.cs -- [--user <email>] [--url <url>] [--style Rectangulaire|Arrondi|Noel|NouvelAn] [--out <dossier>] [route...]
 // Défauts : joueur01, style de l'appareil, .tmp/screenshots, routes login et entrainements.
 // Tout appel réseau hors de la machine est bloqué : lancé par erreur sur runprod.sh, le script ne touche pas la prod.
 // PublishAot=false : Playwright sérialise par réflexion, coupée par défaut dans un script .cs.
@@ -41,7 +41,7 @@ for (var i = 0; i < args.Length; i++)
     }
 }
 
-if (style is not (null or "Rectangulaire" or "Arrondi" or "Noel"))
+if (style is not (null or "Rectangulaire" or "Arrondi" or "Noel" or "NouvelAn"))
 {
     Console.Error.WriteLine($"screenshots : style inconnu : {style}");
     return 2;

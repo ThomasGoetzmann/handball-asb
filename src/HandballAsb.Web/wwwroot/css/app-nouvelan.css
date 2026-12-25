@@ -1,0 +1,78 @@
+/*
+ * Style Nouvel An, « Minuit sur le village » : app-arrondi.css plus l'habillage.
+ * Le compte à rebours, les flûtes et les feux d'artifice sont dessinés par js/nouvelan.js.
+ */
+@import url("app-arrondi.css");
+
+/* Pas de fond sur html : le fond de body couvrirait alors les décors en z-index négatif. */
+body { background: linear-gradient(180deg, #050720 0, #111550 58%, #3b2a68 86%, #7a3f62 100%) fixed; }
+
+.app-shell { padding-bottom: 190px; }
+
+/* Village : silhouettes et fenêtres allumées, sous le contenu et sous la tab-bar. */
+.app-shell::after {
+    content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 150px; z-index: -1; pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 150'%3E%3Cg fill='%23070922'%3E%3Cpath d='M0 150V92L34 52 68 92V150ZM74 150V78L112 34 150 78V150ZM160 150V70H168L184 0 200 70H208V150ZM216 150V96L250 60 284 96V150ZM290 150V74L330 30 370 74V150ZM376 150V100L398 72 420 100V150Z'/%3E%3Crect y='136' width='420' height='14'/%3E%3C/g%3E%3Cg stroke='%232b2f66' stroke-width='2' fill='none'%3E%3Cpath d='M4 94H64M20 94V136M48 94V136M4 116H64M78 80H146M96 80V136M128 80V136M78 108H146M96 108L128 80M220 98H280M238 98V136M262 98V136M294 76H366M314 76V136M346 76V136M294 106H366M314 76L346 106M380 102H416'/%3E%3C/g%3E%3Cg fill='%23ffcf5c'%3E%3Crect x='28' y='100' width='12' height='12'/%3E%3Crect x='82' y='88' width='10' height='14'/%3E%3Crect x='106' y='114' width='12' height='14'/%3E%3Crect x='132' y='88' width='10' height='14'/%3E%3Ccircle cx='184' cy='84' r='6'/%3E%3Crect x='244' y='104' width='12' height='12'/%3E%3Crect x='298' y='84' width='11' height='14'/%3E%3Crect x='324' y='112' width='12' height='14'/%3E%3Crect x='351' y='84' width='11' height='14'/%3E%3Crect x='392' y='110' width='11' height='12'/%3E%3C/g%3E%3C/svg%3E") 50% 100% / 420px 150px repeat-x;
+}
+
+.header-divider { height: auto; margin: 10px 0 26px; background: none; text-align: center; }
+.nye-year i {
+    font: 900 84px/1 'Chivo', sans-serif; letter-spacing: -3px; font-variant-numeric: tabular-nums;
+    color: #fff3cf; text-shadow: 0 0 6px #ffcf5c, 0 0 30px rgba(255, 170, 60, .75), 0 0 80px rgba(255, 90, 140, .6);
+}
+[data-nye-midnight] .nye-year i { display: inline-block; font-size: 120px; animation: nye-boom 700ms cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes nye-boom { from { transform: scale(.2); opacity: 0; } }
+.nye-count { margin: 8px 0 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.nye-resolution {
+    width: fit-content; max-width: 90%; margin: 16px auto 0; padding: 10px 16px; transform: rotate(-1.5deg);
+    background: rgba(19, 23, 64, .86); color: var(--ink); border: var(--card-border); border-radius: 4px 16px 6px 12px; box-shadow: var(--card-shadow);
+    font: 700 17px/1.35 'Segoe Print', 'Bradley Hand', cursive; user-select: none;
+}
+.nye-resolution small { display: block; font-size: 12px; color: var(--accent); }
+.nye-again {
+    display: block; margin: 6px auto 0; padding: 3px 12px; cursor: pointer;
+    font: 600 12px 'Chivo', sans-serif; color: var(--muted); background: none; border: var(--card-border); border-radius: 999px;
+}
+.nye-again:hover, .nye-again:focus-visible { color: var(--accent); border-color: var(--accent); }
+
+/* Mèche : court le long des cartes, l'étincelle brûle en tête, chaque Rdv est un nœud. */
+.card-list { gap: 16px; position: relative; padding-left: 30px; }
+.card-list::before {
+    content: ""; position: absolute; left: 9px; top: 0; bottom: 20px; width: 4px;
+    background: repeating-linear-gradient(135deg, #d9b071 0 4px, #8a5f35 4px 8px); border-radius: 4px;
+}
+.card-list::after {
+    content: ""; position: absolute; left: -4px; top: -15px; width: 30px; height: 30px; border-radius: 50%;
+    background: radial-gradient(circle, #fff 0 12%, #ffe58f 25%, #ff9a3c 42%, transparent 70%);
+    animation: nye-burn 260ms steps(2) infinite alternate;
+}
+@keyframes nye-burn { from { transform: scale(.8); } to { transform: scale(1.2) rotate(40deg); } }
+/* Deux colonnes (même seuil qu'app-arrondi.css) : une seconde mèche, dans la gouttière, porte les nœuds de droite. */
+@media (min-width: 900px) {
+    .card-list { column-gap: 30px; }
+    .card-list::before {
+        right: 0; width: auto;
+        mask-image: linear-gradient(90deg, #000 4px, transparent 0 calc(50% + 4.5px), #000 0 calc(50% + 8.5px), transparent 0);
+    }
+}
+/* Pas de backdrop-filter : il limiterait à la carte le calque plein écran du menu ⋯ (.menu-backdrop). */
+.card { position: relative; background: rgba(19, 23, 64, .86); }
+.card-list > .card:has(.menu-dropdown) { z-index: 5; }
+.card-list > .card::before {
+    content: ""; position: absolute; left: -27px; top: 22px; width: 12px; height: 12px; border-radius: 50%;
+    background: #080b26; border: 3px solid #ffcf5c;
+}
+.card.muted::before { border-color: #6b6f9e; }
+.card.muted { background: rgba(19, 23, 64, .62); }
+.tab-bar { background: rgba(27, 32, 84, .92); }
+.push-banner { background: var(--surface-raised); }
+
+/* Flûte de champagne à gauche de chaque carte, à moitié pleine avec sa propre présence, complétée par les autres Présents sur 15 (canvas posé et dessiné
+   par js/nouvelan.js, qui déborde au-dessus pour le jet). Décor : les nombres restent écrits à côté.
+   Masquée carte dépliée, le détail prend sa place. */
+.nye-glass { position: absolute; left: 12px; top: -46px; width: 52px; height: 189px; pointer-events: none; }
+.card:has(.breakdown) > .nye-glass { display: none; }
+.card.muted > .nye-glass { opacity: .5; }
+.card[data-nye-flute]:not(:has(.breakdown)) { padding-left: 76px; min-height: 158px; }
+
+@media (prefers-reduced-motion: reduce) { .card-list::after { animation: none !important; } }

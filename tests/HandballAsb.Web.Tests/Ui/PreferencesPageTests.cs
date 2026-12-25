@@ -132,6 +132,21 @@ public sealed class PreferencesPageTests : ComponentTestContext
             () => Assert.Contains(JSInterop.Invocations["applyAppStyle"], invocation => Equals(invocation.Arguments[0], "noel")));
     }
 
+    [Fact]
+    public void ChoisirNouvelAn_BasculeLesFeuillesDeStyleEtEstRetenu()
+    {
+        // Arrange
+        OptionButton(Render<Preferences>(), "Nouvel An").Click();
+
+        // Act
+        var cut = Render<Preferences>();
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.True(IsActive(OptionButton(cut, "Nouvel An"))),
+            () => Assert.Contains(JSInterop.Invocations["applyAppStyle"], invocation => Equals(invocation.Arguments[0], "nouvelan")));
+    }
+
     // Libellé exact, coche « ✓ » de l'option active retirée.
     private static IElement OptionButton(IRenderedComponent<Preferences> cut, string label) =>
         cut.FindAll(".preferences-options button").Single(button => button.TextContent.Trim().TrimStart('✓').Trim() == label);

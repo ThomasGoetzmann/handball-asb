@@ -35,6 +35,7 @@ public sealed class NoticeBannerTests : ComponentTestContext
     [Theory]
     [InlineData(StylePreference.Rectangulaire)]
     [InlineData(StylePreference.Arrondi)]
+    [InlineData(StylePreference.NouvelAn)]
     public void StyleClassiqueOuModerne_NAffichePasLesVoeux_MemeSiOnRevientEnNoel(StylePreference style)
     {
         // Arrange

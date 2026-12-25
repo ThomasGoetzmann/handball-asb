@@ -149,6 +149,12 @@ Garde l'identité v1 (orange `--accent`, noir quasi pur, Chivo 900 en titres, po
 - **Mouvement** : transitions courtes (≤ 220ms) ; toutes neutralisées sous `prefers-reduced-motion`.
 - **Focus clavier** : anneau `--accent` sur tout élément interactif via `:focus-visible` (jamais au clic).
 
+## Style Nouvel An
+
+**Style optionnel « Nouvel An »** (valeur stockée `NouvelAn`), « Minuit sur le village ». Comme Noël, `theme-nouvelan.css` et `app-nouvelan.css` importent Arrondi et n'ajoutent que l'habillage. Scène de nuit unique : le thème Clair/Sombre est sans effet.
+
+Décors (`js/nouvelan.js`) : compte à rebours sous l'en-tête (vœux en janvier), résolution du jour (la même pour tous, sur une note manuscrite, « Une autre » en tire une suivante), feux d'artifice (aussi lancés en touchant le ciel, plus gros si l'on maintient), mèche le long des cartes, village en pied d'écran, flûte par carte (remplie par les Présents, brisée par « Absent »). Aucun décor ne porte d'information à lui seul ; les animations s'arrêtent avec `prefers-reduced-motion`.
+
 ## Style Noël
 
 **Style optionnel « Noël »**, à choisir dans Préférences > Style (valeur stockée `Noel`). Contrairement à Rectangulaire et Arrondi, ce n'est **pas** une paire de feuilles complètes : `theme-noel.css` et `app-noel.css` importent `theme-arrondi.css`/`app-arrondi.css` (`@import`) et n'ajoutent que l'habillage. Une évolution d'Arrondi profite donc automatiquement à Noël ; seules les règles propres aux fêtes vivent dans les fichiers `-noel`.

@@ -1,0 +1,18 @@
+/*
+ * Style Nouvel An (Préférences > Style) : tokens d'Arrondi, palette de nuit.
+ * Voir docs/charte-graphique.md, section « Style Nouvel An ».
+ */
+@import url("theme-arrondi.css");
+
+/* Scène de nuit quel que soit le thème Clair/Sombre/Auto :
+   le doublement de :root l'emporte sur les valeurs de theme-arrondi.css. */
+:root:root {
+    color-scheme: dark;
+    --accent: #ffcf5c; --accent-hover: #ffdf90; --on-accent: #1d1503;
+    --ink: #f4f2ff; --muted: #b4b6da; --line: #343a72;
+    --bg: #080b26; --surface: #131740; --surface-raised: #1b2054;
+    --present-text: #8fe88a; --absent-text: #ff8da6; --unknown: #262b5e; --unknown-text: #c3c5e6;
+    --card-border: 1px solid rgba(170, 180, 255, .20);
+    --card-shadow: 0 10px 30px rgba(0, 0, 20, .35);
+    --radius-lg: 16px;
+}

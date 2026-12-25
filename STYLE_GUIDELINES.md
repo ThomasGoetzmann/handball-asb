@@ -7,6 +7,7 @@ Repères pour modifier l'apparence de l'app. Les décisions de design (palette, 
 - Dossier : `src/HandballAsb.Web/wwwroot/css/`. `theme*.css` pose les tokens (couleurs, rayons, ombres), `app*.css` la disposition.
 - Rectangulaire (`theme.css`, `app.css`) et Arrondi (`*-arrondi.css`) sont complets et indépendants : une évolution commune se reporte dans les deux.
 - Noël (`*-noel.css`) importe Arrondi et n'ajoute que l'habillage.
+- Nouvel An (`*-nouvelan.css`) importe aussi Arrondi ; ses décors animés sont dans `wwwroot/js/nouvelan.js`, démarré et retiré par `setNouvelAn`.
 - Le style est appliqué par `applyAppStyle` dans `index.html`, et choisi dans Préférences (`StylePreference`).
 - Ne pas lire `app-arrondi.css`, `app.css` ou `app-noel.css` en entier (1 400 à 2 400 lignes, SVG encodés dans Noël) : chercher le sélecteur, puis lire la plage utile.
 
