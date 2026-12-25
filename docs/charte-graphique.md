@@ -155,7 +155,7 @@ Garde l'identité v1 (orange `--accent`, noir quasi pur, Chivo 900 en titres, po
 
 Forcé une fois par appareil pour le Nouvel An 2027 (`index.html`, à la place du forçage de Noël), avec un message qui indique comment changer de style.
 
-Décors (`js/nouvelan.js`) : compte à rebours sous l'en-tête (vœux en janvier), résolution du jour (la même pour tous, sur une note manuscrite, « Une autre » en tire une suivante), feux d'artifice (aussi lancés en touchant le ciel, plus gros si l'on maintient), mèche le long des cartes, village en pied d'écran, flûte par carte (remplie par les Présents, brisée par « Absent »). Aucun décor ne porte d'information à lui seul ; les animations s'arrêtent avec `prefers-reduced-motion`.
+Décors (`js/nouvelan.js`) : compte à rebours sous l'en-tête (vœux en janvier), résolution du jour (la même pour tous, sur une note manuscrite, « Une autre » en tire une suivante), feux d'artifice (aussi lancés en touchant le ciel, plus gros si l'on maintient), mèche le long des cartes, village en pied d'écran, flûte par carte (remplie par les Présents, brisée par « Absent »), étoiles scintillantes, chapeau de fête sur le logo, pétard à la place de l'engrenage, éclat sur l'onglet courant. Aucun décor ne porte d'information à lui seul ; les animations s'arrêtent avec `prefers-reduced-motion`.
 
 ## Style Noël
 

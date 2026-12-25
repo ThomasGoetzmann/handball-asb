@@ -75,4 +75,40 @@ body { background: linear-gradient(180deg, #050720 0, #111550 58%, #3b2a68 86%, 
 .card.muted > .nye-glass { opacity: .5; }
 .card[data-nye-flute]:not(:has(.breakdown)) { padding-left: 76px; min-height: 158px; }
 
-@media (prefers-reduced-motion: reduce) { .card-list::after { animation: none !important; } }
+/* Pétard à la place de l'engrenage, mèche allumée (rose et or : rouge et vert restent aux statuts). */
+.gear-button i::before {
+    content: ""; display: block; width: 22px; height: 22px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='rotate(40 10 15)'%3E%3Crect x='6.5' y='8' width='7' height='15' rx='1.5' fill='%23e0529c'/%3E%3Cpath d='M6.5 13l7-3v3l-7 3ZM6.5 19l7-3v3l-7 3Z' fill='%23ffcf5c'/%3E%3Crect x='6.5' y='8' width='7' height='2' rx='1' fill='%23ffe9ad'/%3E%3C/g%3E%3Cpath d='M15 9.500Q15.500 5 18.500 5.500' fill='none' stroke='%23d9b071' stroke-width='1.500' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.gear-button { position: relative; }
+.gear-button::after {
+    content: ""; position: absolute; right: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, #fff 0 14%, #ffe58f 30%, #ff9a3c 50%, transparent 70%);
+    animation: nye-burn 260ms steps(2) infinite alternate;
+}
+
+/* Chapeau de fête posé sur le losange du club. */
+.brand-inline { position: relative; }
+.brand-inline::before {
+    content: ""; position: absolute; left: 0; top: -7px; width: 18px; height: 20px; transform: rotate(-28deg); pointer-events: none; z-index: 1;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 20'%3E%3Cpath d='M9 3L16 18H2Z' fill='%23ffcf5c'/%3E%3Cpath d='M7 7.300L12 9 13 11.200 6 8.800ZM4.800 12L14.400 14.400 15.400 16.400 3.800 14.200Z' fill='%23e0529c'/%3E%3Ccircle cx='9' cy='3' r='2.500' fill='%23fff3cf'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Étoiles qui scintillent dans le ciel, au-dessus du village. */
+body::before {
+    content: ""; position: fixed; inset: 0 0 150px; z-index: -1; pointer-events: none;
+    background:
+        radial-gradient(1.5px 1.5px at 20px 30px, #fff, transparent),
+        radial-gradient(1px 1px at 130px 90px, #ffe9ad, transparent),
+        radial-gradient(1px 1px at 75px 170px, #fff, transparent),
+        radial-gradient(1.5px 1.5px at 190px 215px, #cfd4ff, transparent);
+    background-size: 230px 260px;
+    animation: nye-twinkle 2.6s ease-in-out infinite alternate;
+}
+@keyframes nye-twinkle { from { opacity: .25; } to { opacity: .8; } }
+
+/* Éclat au-dessus de l'onglet courant. */
+.tab-bar a { position: relative; }
+.tab-bar a.active::after { content: "✦"; position: absolute; top: 3px; left: calc(50% + 14px); font-size: 10px; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) { .card-list::after, .gear-button::after, body::before { animation: none !important; } }
