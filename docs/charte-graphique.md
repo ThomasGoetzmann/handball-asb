@@ -153,6 +153,8 @@ Garde l'identité v1 (orange `--accent`, noir quasi pur, Chivo 900 en titres, po
 
 **Style optionnel « Nouvel An »** (valeur stockée `NouvelAn`), « Minuit sur le village ». Comme Noël, `theme-nouvelan.css` et `app-nouvelan.css` importent Arrondi et n'ajoutent que l'habillage. Scène de nuit unique : le thème Clair/Sombre est sans effet.
 
+Forcé une fois par appareil pour le Nouvel An 2027 (`index.html`, à la place du forçage de Noël), avec un message qui indique comment changer de style.
+
 Décors (`js/nouvelan.js`) : compte à rebours sous l'en-tête (vœux en janvier), résolution du jour (la même pour tous, sur une note manuscrite, « Une autre » en tire une suivante), feux d'artifice (aussi lancés en touchant le ciel, plus gros si l'on maintient), mèche le long des cartes, village en pied d'écran, flûte par carte (remplie par les Présents, brisée par « Absent »). Aucun décor ne porte d'information à lui seul ; les animations s'arrêtent avec `prefers-reduced-motion`.
 
 ## Style Noël

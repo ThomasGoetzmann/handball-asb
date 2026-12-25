@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HandballAsb.Web.Tests.Ui;
 
-/// <summary>Message de vœux de Noël : affiché une fois, uniquement en style Noël.</summary>
+/// <summary>Messages liés à un style : affichés une fois, uniquement dans ce style.</summary>
 public sealed class NoticeBannerTests : ComponentTestContext
 {
     [Fact]
@@ -32,10 +32,22 @@ public sealed class NoticeBannerTests : ComponentTestContext
         Assert.Empty(cut.FindAll(".notice-banner"));
     }
 
+    [Fact]
+    public void StyleNouvelAn_AfficheLAnnonceDuNouvelAn()
+    {
+        // Arrange
+        Services.GetRequiredService<DevicePreferences>().Style = StylePreference.NouvelAn;
+
+        // Act
+        var cut = Render<NoticeBanner>();
+
+        // Assert
+        Assert.Contains("Place au Nouvel An", cut.Find(".notice-banner").TextContent);
+    }
+
     [Theory]
     [InlineData(StylePreference.Rectangulaire)]
     [InlineData(StylePreference.Arrondi)]
-    [InlineData(StylePreference.NouvelAn)]
     public void StyleClassiqueOuModerne_NAffichePasLesVoeux_MemeSiOnRevientEnNoel(StylePreference style)
     {
         // Arrange
