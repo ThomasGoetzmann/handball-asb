@@ -53,6 +53,7 @@ public class DevicePreferencesTests
     [Theory]
     [InlineData(StylePreference.Arrondi, "Arrondi")]
     [InlineData(StylePreference.Noel, "Noel")]
+    [InlineData(StylePreference.NouvelAn, "NouvelAn")]
     public void StyleChoisi_EcritLaCleEtLaValeurLuesParIndexHtml(StylePreference style, string storedValue)
     {
         // Arrange

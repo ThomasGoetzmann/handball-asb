@@ -12,13 +12,14 @@
     <link rel="stylesheet" href="css/fonts.css" />
     <link rel="stylesheet" id="theme-css" href="css/theme.css" />
     <link rel="stylesheet" id="app-css" href="css/app.css" />
+    <script src="js/nouvelan.js"></script>
     <script>
-        // Style Rectangulaire (défaut : theme.css/app.css), Arrondi (theme-arrondi.css/
-        // app-arrondi.css) ou Noël (theme-noel.css/app-noel.css), Préférences > Style. Appelée ici au chargement, avant le démarrage de
+        // Style Rectangulaire (défaut : theme.css/app.css), Arrondi, Noël ou Nouvel An
+        // (theme-<style>.css/app-<style>.css), Préférences > Style. Appelée ici au chargement, avant le démarrage de
         // l'app, puis par StylePreferenceStore à chaque changement. La clé et la valeur sont celles
         // de DevicePreferences.Style ; un localStorage bloqué garde le style par défaut.
         window.applyAppStyle = function (style) {
-            var suffix = style === "arrondi" || style === "noel" ? "-" + style : "";
+            var suffix = style === "arrondi" || style === "noel" || style === "nouvelan" ? "-" + style : "";
             document.documentElement.setAttribute("data-style", style);
             // Veille et jour de Noël (24-25 décembre, heure de l'appareil) en style Noël : petit
             // extra visuel (app-noel.css, [data-noel-jour]). Aucune donnée, purement décoratif.
@@ -26,25 +27,26 @@
             var noelDay = style === "noel" && today.getMonth() === 11 && (today.getDate() === 24 || today.getDate() === 25);
             document.documentElement.toggleAttribute("data-noel-jour", noelDay);
             // Barre d'état du téléphone (PWA) : vert sapin profond en Noël, quel que soit le thème
-            // (cadre festif, lisible avec des icônes blanches), orange du club sinon.
+            // (cadre festif, lisible avec des icônes blanches), bleu nuit en Nouvel An, orange du club sinon.
             document.querySelector('meta[name="theme-color"]')
-                .setAttribute("content", style === "noel" ? "#0f2a1d" : "#ee5a0c");
+                .setAttribute("content", style === "noel" ? "#0f2a1d" : style === "nouvelan" ? "#080b26" : "#ee5a0c");
+            window.setNouvelAn(style === "nouvelan");
             document.getElementById("theme-css").setAttribute("href", "css/theme" + suffix + ".css");
             document.getElementById("app-css").setAttribute("href", "css/app" + suffix + ".css");
         };
         try {
-            // Noël 2026 : une seule fois par appareil, on force le style Noël même si un autre style
-            // était enregistré. Le drapeau empêche de le re-forcer si l'utilisateur rechoisit ensuite
-            // Classique ou Moderne (message associé : NoticeCatalog, id "noel-2026").
-            if (localStorage.getItem("handball-asb.preferences.noel-2026-applique") === null) {
-                localStorage.setItem("handball-asb.preferences.style", "Noel");
-                localStorage.setItem("handball-asb.preferences.noel-2026-applique", "1");
+            // Nouvel An 2027 : une seule fois par appareil, on force le style Nouvel An même si un autre
+            // style était enregistré. Le drapeau empêche de le re-forcer si l'utilisateur en rechoisit un
+            // autre ensuite (message associé : NoticeCatalog, id "nouvelan-2027").
+            if (localStorage.getItem("handball-asb.preferences.nouvelan-2027-applique") === null) {
+                localStorage.setItem("handball-asb.preferences.style", "NouvelAn");
+                localStorage.setItem("handball-asb.preferences.nouvelan-2027-applique", "1");
             }
             var savedStyle = localStorage.getItem("handball-asb.preferences.style");
             // Aucun choix enregistré : Noël par défaut (DevicePreferences.Style).
             if (savedStyle === null) {
                 window.applyAppStyle("noel");
-            } else if (savedStyle === "Arrondi" || savedStyle === "Noel") {
+            } else if (savedStyle === "Arrondi" || savedStyle === "Noel" || savedStyle === "NouvelAn") {
                 window.applyAppStyle(savedStyle.toLowerCase());
             }
         } catch (e) {

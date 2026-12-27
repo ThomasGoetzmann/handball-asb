@@ -14,5 +14,8 @@ public static class NoticeCatalog
             "Le club vous souhaite de belles fêtes de fin d'année. L'application s'est habillée pour " +
             "l'occasion ; pour retrouver l'ancien look, choisissez le style « Classique » dans " +
             "Préférences > Style.", StylePreference.Noel),
+        new("nouvelan-2027", "Place au Nouvel An !",
+            "L'application a enfilé sa tenue de réveillon. Pour changer de look, choisissez un autre " +
+            "style dans Préférences > Style.", StylePreference.NouvelAn),
     ];
 }

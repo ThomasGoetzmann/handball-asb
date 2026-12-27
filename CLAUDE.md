@@ -7,6 +7,7 @@ App de gestion de présence pour les équipes de handball du club de Betschdorf.
 - Le travail de planification est suivi via **wayfinder** sur les issues GitHub de ce repo (label `wayfinder:map`), ses tickets sont ses sub-issues.
 - Vocabulaire du domaine : [CONTEXT.md](./CONTEXT.md).
 - Règles de style de code (notamment les commentaires) : [CODING_GUIDELINES.md](./CODING_GUIDELINES.md).
+- Apparence (feuilles de style, pièges, captures d'écran) : [STYLE_GUIDELINES.md](./STYLE_GUIDELINES.md). Le lire avant de toucher au CSS ou au balisage.
 - Règles de test (structure, assertions) : [TESTING_GUIDELINES.md](./TESTING_GUIDELINES.md).
 - Niveau de qualité chiffré (couverture, sécurité, architecture) : [CONSTRAINTS.md](./CONSTRAINTS.md). Le lire avant d'écrire du code, et ne pas l'affaiblir pour faire passer un changement.
 

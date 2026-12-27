@@ -51,6 +51,9 @@ public static class PreferencePreviews
     public static readonly string StyleNoel = Wrap(
         "<rect class=\"pv-s\" x=\"8\" y=\"6\" width=\"48\" height=\"28\" rx=\"9\"/><rect class=\"pv-a\" x=\"14\" y=\"22\" width=\"20\" height=\"8\" rx=\"4\"/><polygon fill=\"#2e7d32\" points=\"46,9 39,22 53,22\"/><circle class=\"pv-a\" cx=\"46\" cy=\"8\" r=\"2\"/><circle fill=\"#fff\" cx=\"20\" cy=\"12\" r=\"1.5\"/><circle fill=\"#fff\" cx=\"30\" cy=\"16\" r=\"1.5\"/>");
 
+    public static readonly string StyleNouvelAn = Wrap(
+        "<rect fill=\"#131740\" x=\"8\" y=\"6\" width=\"48\" height=\"28\" rx=\"9\"/><rect fill=\"#ffcf5c\" x=\"14\" y=\"22\" width=\"20\" height=\"8\" rx=\"4\"/><path stroke=\"#ffcf5c\" stroke-width=\"1.5\" stroke-linecap=\"round\" d=\"M45 9v4M45 21v4M37 17h4M49 17h4M39 11l3 3M48 20l3 3M51 11l-3 3M42 20l-3 3\"/>");
+
     public static readonly string HomeTrainings = Screen("pv-w",
         "<rect class=\"pv-a\" x=\"20\" y=\"7\" width=\"24\" height=\"5\" rx=\"1\"/><rect class=\"pv-m\" x=\"20\" y=\"16\" width=\"24\" height=\"5\" rx=\"1\"/><rect class=\"pv-m\" x=\"20\" y=\"25\" width=\"24\" height=\"5\" rx=\"1\"/>");
 
