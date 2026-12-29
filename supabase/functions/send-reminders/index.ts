@@ -6,7 +6,7 @@
 // Edge Functions (comme VAPID_PRIVATE_KEY, issue #101) et dans Vault côté SQL — jamais dans le repo.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import webpush from "npm:web-push@3";
+import * as webpush from "npm:web-push@4";
 import {
   createHandler,
   type MatchDue,
