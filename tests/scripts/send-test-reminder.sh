@@ -14,9 +14,9 @@ Usage : $(basename "$0") <email> [type] [rdvId]
          prochain à venir (choisi automatiquement par défaut).
 
 Exemples :
-  $(basename "$0") thomas.goetzmann@gmail.com
-  $(basename "$0") thomas.goetzmann@gmail.com training
-  $(basename "$0") thomas.goetzmann@gmail.com match <uuid>
+  $(basename "$0") joueur@example.test
+  $(basename "$0") joueur@example.test training
+  $(basename "$0") joueur@example.test match <uuid>
 EOF
 }
 
